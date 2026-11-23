@@ -20,7 +20,7 @@ Legenda de perfis: **E** = Engenharia · **C** = Configuração (só painéis ag
 │  Cobertura 97% · amostra insuficiente: nenhuma família               │
 └──────────────────────────────────────────────────────────────────────┘
 ```
-Fonte: [M-07](../01-requisitos/apis-necessarias-dos-modulos.md#m-07), [M-14](../01-requisitos/apis-necessarias-dos-modulos.md#m-14). FC sem as métricas do cliente oficial aparece como "não informado". Vazio: "Ainda não há respostas validadas neste mês."
+Fonte: [M-07](../01-requisitos/apis-necessarias-dos-modulos.md#m-07) e `GET /api/v1/indicadores/saude` ([M-14](../01-requisitos/apis-necessarias-dos-modulos.md#m-14)), pelo BFF em `GET /v1/mqd/saude`. FC sem as métricas do cliente oficial aparece como "não informado". Vazio: "Ainda não há respostas validadas neste mês."
 
 ### <a id="t11"></a>T11 — Conformidade por endpoint (E, C)
 Tabela por endpoint e versão, `role` `SERVER`: recebidas, validadas, IC, cobertura, conformidade ampliada, semáforo e "amostra insuficiente". Gráfico por hora nas últimas 24 h. Fonte: [M-08](../01-requisitos/apis-necessarias-dos-modulos.md#m-08). Para a Configuração, sem link para erros nem chamadas.
@@ -62,7 +62,7 @@ Fonte: [P-04](../01-requisitos/apis-necessarias-dos-modulos.md#p-04). As cores s
 Contagem regressiva até as 08:00 (GMT) de D+1, eventos ainda sem envio por endpoint e método, projeção do SLA D+1 e dias de tolerância usados no mês. Fonte: [P-05](../01-requisitos/apis-necessarias-dos-modulos.md#p-05). Vazio: "Tudo o que foi medido hoje já está em lote enviado."
 
 ### <a id="t22"></a>T22 — Ocorrências (E)
-Lista filtrável por severidade, estado, validação, `role`, contraparte, endpoint e dia. Abrir mostra a regra, a evidência (até 5 `fapiInteractionId`) e o histórico. Mudar o estado (`EM_TRATAMENTO`, `RESOLVIDA`, `ACEITA`, `FALSO_POSITIVO`) pede motivo ([RN47](../01-requisitos/regras-de-negocio.md#rn47)). Fonte: [P-06](../01-requisitos/apis-necessarias-dos-modulos.md#p-06).
+Lista filtrável por severidade, estado, validação, `role`, contraparte, endpoint e dia. Abrir mostra a regra, a evidência (até 5 `fapiInteractionId`) e o histórico. Mudar o estado (`EM_TRATAMENTO`, `RESOLVIDA`, `ACEITA`, `FALSO_POSITIVO`) pede motivo e usa a versão lida da ocorrência ([RN47](../01-requisitos/regras-de-negocio.md#rn47)). Se outra pessoa mudou antes: "Alguém mudou este item antes de você. Recarregue para ver o valor atual." Estado não permitido: "Esta mudança não é permitida para o estado atual da ocorrência." Fonte: [P-06](../01-requisitos/apis-necessarias-dos-modulos.md#p-06).
 
 ### <a id="t23"></a>T23 — Investigar chamada (E)
 Campo de `fapiInteractionId` que abre o [T07](engenharia.md#t07). Fonte: [P-03](../01-requisitos/apis-necessarias-dos-modulos.md#p-03).
@@ -71,7 +71,7 @@ Campo de `fapiInteractionId` que abre o [T07](engenharia.md#t07). Fonte: [P-03](
 Uma linha por participante: volume, pareamento estimado e divergências abertas, "para levar ao fórum do ecossistema". Fonte: [P-07](../01-requisitos/apis-necessarias-dos-modulos.md#p-07).
 
 ### <a id="t26"></a>T26 — Reprocessar (E)
-Período, versão da regra e motivo; progresso e resumo do que abriu e fechou. Fonte: [P-10](../01-requisitos/apis-necessarias-dos-modulos.md#p-10).
+Período, versão da regra e motivo; lista dos pedidos, progresso e resumo do que abriu e fechou. Fonte: [P-10](../01-requisitos/apis-necessarias-dos-modulos.md#p-10).
 
 ## Menu Coletor
 
@@ -93,4 +93,4 @@ Período, versão da regra e motivo; progresso e resumo do que abriu e fechou. F
 Fonte: [C-05](../01-requisitos/apis-necessarias-dos-modulos.md#c-05), [C-10](../01-requisitos/apis-necessarias-dos-modulos.md#c-10). Os nomes de banco do exemplo são fictícios, como no Coletor.
 
 ### <a id="t31"></a>T31 — Fluxos com atenção (E)
-Abas "Em quarentena" e "Bloqueados", com filtros por transmissora e família e paginação. "Reativar" por linha ou em lote, sempre com motivo obrigatório. As linhas mostram `consentId` e `resourceId` (classe `tecnico`). Fonte: [C-06](../01-requisitos/apis-necessarias-dos-modulos.md#c-06). Vazio: "Nenhum fluxo em quarentena."
+Abas "Em quarentena" e "Bloqueados", com filtros por transmissora e família e paginação. "Reativar" por linha ou em lote, sempre com motivo obrigatório. O resultado aparece por fluxo: reativado, não estava parado, autorização sem validade ou não encontrado. As linhas mostram `consentId` e `resourceId` (classe `tecnico`). Fonte: [C-06](../01-requisitos/apis-necessarias-dos-modulos.md#c-06). Vazio: "Nenhum fluxo em quarentena."

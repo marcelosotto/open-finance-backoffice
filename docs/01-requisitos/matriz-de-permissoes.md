@@ -45,13 +45,13 @@ Todo campo de resposta do BFF tem uma classe, marcada no contrato com `x-classe`
 ## Menu MQD
 | Tela | Ação | Rota do BFF | Atendimento | Configuração | Engenharia |
 |---|---|---|---|---|---|
-| [T10 Prévia do IQD](../08-telas/menus-dos-modulos.md#t10) | Ver IC, IR, FC, IQF e IQD do mês | `GET /v1/mqd/previa-iqd` | — | Ver | Ver |
+| [T10 Prévia do IQD](../08-telas/menus-dos-modulos.md#t10) | Ver IC, IR, FC, IQF e IQD do mês | `GET /v1/mqd/previa-iqd`, `GET /v1/mqd/saude` | — | Ver | Ver |
 | [T11 Conformidade por endpoint](../08-telas/menus-dos-modulos.md#t11) | Ver IC, cobertura e semáforo por endpoint (`SERVER`) | `GET /v1/mqd/conformidade` | — | Ver | Ver |
 | [T12 Outras instituições](../08-telas/menus-dos-modulos.md#t12) | Ver a qualidade das transmissoras (`CLIENT`) | `GET /v1/mqd/instituicoes` | — | — | Ver |
 | [T13 Erros](../08-telas/menus-dos-modulos.md#t13) | Ver erros, ciclo de vida e evidência | `GET /v1/mqd/erros`, `GET /v1/mqd/erros/{chave}` | — | — | Ver |
 | [T14 Alertas](../08-telas/menus-dos-modulos.md#t14) | Ver e reconhecer alertas | `GET /v1/mqd/alertas`, `POST /v1/mqd/alertas/{alertaId}/reconhecimento` | — | — | Ver, Fazer |
 | [T15 Retorno oficial](../08-telas/menus-dos-modulos.md#t15) | Registrar tickets e IQD oficiais | `POST /v1/mqd/retornos-oficiais` | — | — | Fazer |
-| [T16 Reprocessar](../08-telas/menus-dos-modulos.md#t16) | Pedir reprocessamento com outra régua | `POST /v1/mqd/reprocessamentos` | — | — | Fazer |
+| [T16 Reprocessar](../08-telas/menus-dos-modulos.md#t16) | Pedir reprocessamento com outra régua | `POST /v1/mqd/reprocessamentos`, `GET /v1/mqd/reprocessamentos/{reprocessamentoId}` | — | — | Fazer |
 | [T17 Configuração do MQD](../08-telas/configuracao.md#t17) | Limiares, gatilhos, amostragem, máscara e régua | `GET /v1/configuracao/itens/{chave}`, `POST /v1/configuracao/propostas` | — | Ver, Propor, Aprovar | Ver |
 
 ## Menu PCM
@@ -63,7 +63,7 @@ Todo campo de resposta do BFF tem uma classe, marcada no contrato com `x-classe`
 | [T23 Investigar chamada](../08-telas/menus-dos-modulos.md#t23) | Tudo sobre um `fapiInteractionId` | `GET /v1/engenharia/chamadas/{fapiInteractionId}` | — | — | Ver |
 | [T24 Contrapartes](../08-telas/menus-dos-modulos.md#t24) | Divergências por participante | `GET /v1/pcm/contrapartes` | — | — | Ver |
 | [T25 Regras e metas do PCM](../08-telas/configuracao.md#t25) | Metas, margem amarela, antecedência dos alertas e regras versionadas | `GET /v1/configuracao/itens/{chave}`, `POST /v1/configuracao/propostas` | — | Ver, Propor, Aprovar | Ver |
-| [T26 Reprocessar](../08-telas/menus-dos-modulos.md#t26) | Aplicar uma versão de regra ao passado | `POST /v1/pcm/reprocessamentos` | — | — | Fazer |
+| [T26 Reprocessar](../08-telas/menus-dos-modulos.md#t26) | Aplicar uma versão de regra ao passado | `POST` e `GET /v1/pcm/reprocessamentos`, `GET /v1/pcm/reprocessamentos/{reprocessamentoId}` | — | — | Fazer |
 
 ## Menu Coletor
 | Tela | Ação | Rota do BFF | Atendimento | Configuração | Engenharia |
@@ -71,7 +71,7 @@ Todo campo de resposta do BFF tem uma classe, marcada no contrato com `x-classe`
 | [T30 Saúde](../08-telas/menus-dos-modulos.md#t30) | Semáforo, transmissoras, captura, envio, instâncias | `GET /v1/coletor/saude` | — | Ver | Ver |
 | [T31 Fluxos com atenção](../08-telas/menus-dos-modulos.md#t31) | Ver e reativar fluxos em quarentena ou bloqueados | `GET /v1/coletor/fluxos`, `POST /v1/coletor/fluxos/reativacoes` | — | — | Ver, Fazer |
 | [T32 Configuração do Coletor](../08-telas/configuracao.md#t32) | Cota da coleta, filtros da biblioteca, famílias, semáforo | `GET /v1/configuracao/itens/{chave}`, `POST /v1/configuracao/propostas` | — | Ver, Propor, Aprovar | Ver |
-| [T33 Instituições e endpoints](../08-telas/configuracao.md#t33) | URL base, QCA e referência do certificado de cada transmissora | `GET /v1/configuracao/itens/{chave}`, `POST /v1/configuracao/propostas` | — | Ver, Propor | Ver |
+| [T33 Instituições e endpoints](../08-telas/configuracao.md#t33) | URL base, QCA, referência do certificado e inativar (não há apagar) | `GET /v1/configuracao/itens/{chave}`, `POST /v1/configuracao/propostas` | — | Ver, Propor | Ver |
 
 ## Menu Simulador
 Só onde o Simulador existe ([RN40](regras-de-negocio.md#rn40)).

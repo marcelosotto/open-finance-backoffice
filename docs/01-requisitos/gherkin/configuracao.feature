@@ -17,6 +17,31 @@ Funcionalidade: Configuração da plataforma
     Então a mudança deve valer na hora no Coletor
     E a auditoria deve registrar Caio, a hora, o antes, o depois e o motivo
 
+  # RN32, C-08
+  Cenário: Tirar uma transmissora da coleta
+    Dado a transmissora "Banco Beta" ativa
+    Quando Caio inativa o "Banco Beta" com o motivo "banco saiu do ecossistema"
+    Então o Coletor deve receber "ativa" igual a falso
+    E a transmissora não deve ser apagada
+
+  # RN35, C-08
+  Cenário: Referência de certificado inexistente
+    Quando Caio informa a referência "cofre://open-finance/coleta/banco-inexistente"
+    Então o Coletor deve recusar
+    E Caio deve ver a mensagem do Coletor
+
+  # RN32, M-12
+  Cenário: Retenção do MQD só leitura
+    Quando Caio abre a retenção do Validador MQD
+    Então ele deve ver os prazos atuais
+    E não deve ver o botão "Salvar"
+
+  # RN32, P-09
+  Cenário: Regras do PCM viram uma versão nova
+    Quando Caio muda a tolerância do pareamento com o motivo "release nova da PCM oficial"
+    Então o Validador PCM deve criar uma versão nova das regras
+    E a versão anterior deve continuar consultável
+
   # RN37
   Cenário: Certificado só por referência ao cofre
     Quando Caio cola no campo do certificado um texto que começa com "-----BEGIN CERTIFICATE-----"
@@ -86,6 +111,11 @@ Funcionalidade: Configuração da plataforma
     Quando Caio escolhe para o vermelho do Validador PCM o serviço "plataforma-open-finance" da ferramenta de incidentes e a cópia para conformidade
     Então a mudança deve valer no Validador PCM
     E o informativo deve continuar só no painel
+
+  # C-07, Q11
+  Cenário: Filtro da biblioteca vale em até 30 segundos
+    Quando Caio muda o filtro do MQD da biblioteca
+    Então a tela deve dizer "vale na biblioteca em até 30 segundos"
 
   # RN40
   Cenário: Mudar um banco do Simulador

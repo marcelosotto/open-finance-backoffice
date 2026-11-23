@@ -46,6 +46,6 @@ Lida em 23/11/2026, só para entender. Este repositório não altera os módulos
 | ID | Repositório | Commit lido | O que o BFF usa |
 |---|---|---|---|
 | <a id="m01"></a>M01 | `open-finance-simulator` | `8048e91` | API de administração (porta 8081): instituições, perfis de comportamento, perfis de massa, cenários, anomalias e histórico, com o autor em `x-sim-autor` |
-| <a id="m02"></a>M02 | `open-finance-coletor` | `097077f` | Contrato de envio 0.4.0, modelo de dados (consentimentos, recursos, fluxos, auditoria, configuração), API de operação e o guia de operação do menu Coletor (`docs/08-operacao/README.md`) |
-| <a id="m03"></a>M03 | `open-finance-mqd` | `d387bd8` | Contrato de entrada, modelo de dados (`validacoes`, `erros_validacao`, `amostras`, agregados), regras RN44, RN55, RN65 a RN69, RN80 e RN81 |
-| <a id="m04"></a>M04 | `open-finance-pcm` | `2e29b38` | Contrato de entrada, modelo de dados (`eventos_medicao`, ocorrências, metas, canais de alerta), telas UI01 a UI09, regras RN23, RN61, RN70 a RN74 e RN80 |
+| <a id="m02"></a>M02 | `open-finance-coletor` | `097077f`; resposta ao BFF em `34658d4` (`openapi/coletor-operacao.yaml`, `api-de-operacao.md`, contrato de envio 0.5.0, ADR-009) | Contrato de envio 0.4.0, modelo de dados (consentimentos, recursos, fluxos, auditoria, configuração), API de operação e o guia de operação do menu Coletor (`docs/08-operacao/README.md`) |
+| <a id="m03"></a>M03 | `open-finance-mqd` | `d387bd8`; resposta ao BFF em `6e03070` (`openapi/validador-mqd.yaml`, ADR-009) | Contrato de entrada, modelo de dados (`validacoes`, `erros_validacao`, `amostras`, agregados), regras RN44, RN55, RN65 a RN69, RN80 e RN81 |
+| <a id="m04"></a>M04 | `open-finance-pcm` | `2e29b38`; resposta ao BFF em `30ca249` (`openapi/validador-pcm.yaml`, ADR-008) | Contrato de entrada, modelo de dados (`eventos_medicao`, ocorrências, metas, canais de alerta), telas UI01 a UI09, regras RN23, RN61, RN70 a RN74 e RN80 |

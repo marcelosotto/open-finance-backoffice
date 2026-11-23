@@ -36,6 +36,20 @@ Funcionalidade: Atendimento ao cliente
     Então o BFF deve consultar os módulos só com o HMAC da conta
     E a tela deve mostrar a conta como "agência 1234, conta ****89-0"
 
+  # RN12, C-01
+  Cenário: Busca por conta mostra só o produto Conta
+    Dado que o cliente tem conta e cartão de crédito no Banco Alfa
+    Quando Bruna busca pela conta do cliente no "Banco Alfa"
+    Então ela deve ver o produto "Conta" do "Banco Alfa"
+    E não deve ver o produto "Cartão de crédito", porque só a conta tem pseudônimo
+
+  # RN14, M-01
+  Cenário: Validador MQD ainda sem pseudônimo gravado
+    Dado que a gravação de pseudônimos do Validador MQD está desligada
+    Quando Bruna busca pelo CPF "123.456.789-09"
+    Então ela deve ver o aviso "Parte das informações está indisponível agora"
+    E a qualidade dos dados não deve deixar nenhum produto verde
+
   # RN10
   Cenário: Busca pelo protocolo
     Quando Bruna busca pelo protocolo "8f2b6d1e-4c3a-4b8e-9f5d-2a1c7e9b0d34"

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: BFF do back-office — plataforma de consumo de Open Finance
-  version: 0.1.0-rascunho
+  version: 0.2.0-rascunho
   summary: Porta única do portal interno da instituição para os módulos Validador MQD, Validador PCM, Coletor e Simulador.
   description: |
     Contrato do BFF do back-office (ADR-001, ADR-003). Rascunho: as rotas e os campos seguem
@@ -12,6 +12,13 @@ info:
       Fora da lista, 403 (RN03).
     - `x-classe` em cada propriedade de resposta: `agregado`, `cliente`, `tecnico`, `corpo`, `corpo-bruto`
       ou `configuracao`. O BFF corta da resposta a classe que o perfil não vê (RN03, ADR-004).
+    - `x-rota-no-modulo`: as rotas finais dos módulos que a operação usa, dos contratos publicados por eles
+      (Validador MQD `openapi/validador-mqd.yaml`, commit 6e03070; Validador PCM `openapi/validador-pcm.yaml`,
+      commit 30ca249; Coletor `openapi/coletor-operacao.yaml`, commit 34658d4; Simulador, administração na
+      porta 8081). Ver docs/01-requisitos/apis-necessarias-dos-modulos.md.
+
+    Nas escritas, o BFF envia aos módulos `X-Usuario`, `X-Perfil` (só informativo), `X-Motivo` (obrigatório),
+    `X-Correlation-Id` e, nas mudanças aprovadas, `X-Aprovador` e `X-Proposta-Id`.
 
     Identidade: token assinado do portal interno (RN01). No modo local, e só nele, os cabeçalhos
     `X-Perfil-Teste` e `X-Usuario-Teste` (RN05).
@@ -69,6 +76,7 @@ paths:
         Um critério por vez. CPF, CNPJ e conta viram HMAC no BFF, com todas as versões válidas da chave,
         e são descartados. O valor em claro nunca vai para log nem volta na resposta.
       x-perfis: [atendimento, engenharia]
+      x-rota-no-modulo: ['coletor POST /api/v1/consentimentos/consultas', 'pcm POST /api/v1/chamadas/consultas', 'mqd POST /api/v1/validacoes/consultas', 'pcm GET /api/v1/participantes']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       requestBody:
@@ -100,6 +108,7 @@ paths:
       operationId: obterBusca
       summary: Reabre o resultado de uma busca registrada (24 h) (RN15)
       x-perfis: [atendimento, engenharia]
+      x-rota-no-modulo: ['coletor POST /api/v1/consentimentos/consultas', 'pcm POST /api/v1/chamadas/consultas', 'mqd POST /api/v1/validacoes/consultas']
       parameters:
         - $ref: '#/components/parameters/BuscaId'
         - $ref: '#/components/parameters/CorrelationId'
@@ -178,6 +187,7 @@ paths:
       operationId: obterCaso
       summary: Caso escalado, aberto pelo link do chamado (RN30a)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['coletor POST /api/v1/consentimentos/consultas', 'pcm POST /api/v1/chamadas/consultas', 'mqd POST /api/v1/validacoes/consultas']
       parameters:
         - name: casoId
           in: path
@@ -199,6 +209,7 @@ paths:
       operationId: listarChamadasDaBusca
       summary: Lista técnica das chamadas da busca (RN41)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm POST /api/v1/chamadas/consultas', 'mqd POST /api/v1/validacoes/consultas']
       parameters:
         - $ref: '#/components/parameters/BuscaId'
         - name: role
@@ -230,6 +241,7 @@ paths:
       operationId: obterDetalheDaChamada
       summary: Medição, duas pontas, regras do PCM e do MQD (RN42)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm GET /api/v1/chamadas/{fapiInteractionId}', 'mqd GET /api/v1/validacoes/{fapiInteractionId}']
       parameters:
         - $ref: '#/components/parameters/FapiInteractionId'
         - $ref: '#/components/parameters/CorrelationId'
@@ -248,6 +260,7 @@ paths:
       operationId: obterCorpoMascarado
       summary: Corpo da resposta mascarado pelo Validador MQD (RN43)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['mqd GET /api/v1/respostas/{fapiInteractionId}/corpo']
       parameters:
         - $ref: '#/components/parameters/FapiInteractionId'
         - $ref: '#/components/parameters/CorrelationId'
@@ -268,7 +281,10 @@ paths:
       tags: [Engenharia]
       operationId: registrarAcessoAoCorpoBruto
       summary: Registra a justificativa e libera o corpo bruto por 15 minutos (RN44)
-      description: Desligado até a aprovação do jurídico (Q03); responde 403 enquanto desligado.
+      description: |
+        Desligado até a aprovação do jurídico (Q03) por duas chaves: a do BFF (Bff__CorpoBruto__Habilitado)
+        e a chave de implantação do Validador MQD. Com qualquer uma desligada, 403. O BFF chama o MQD com
+        `X-Perfil: engenharia`, `X-Usuario` e `X-Motivo`.
       x-perfis: [engenharia]
       parameters:
         - $ref: '#/components/parameters/FapiInteractionId'
@@ -294,6 +310,7 @@ paths:
       operationId: obterCorpoBruto
       summary: Corpo sem máscara, dentro do acesso liberado (RN44, RN45)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['mqd POST /api/v1/respostas/{fapiInteractionId}/corpo-bruto']
       parameters:
         - name: acessoId
           in: path
@@ -318,6 +335,7 @@ paths:
       operationId: obterPreviaIqd
       summary: Prévia do IQD do mês (Validador MQD, M-07)
       x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['mqd GET /api/v1/indicadores/previa-iqd']
       parameters:
         - name: mes
           in: query
@@ -332,12 +350,42 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
         '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
+  /v1/mqd/saude:
+    get:
+      tags: [MQD]
+      operationId: obterSaudeDoMqd
+      summary: Cobertura, atraso de ingestão e saúde do cliente oficial (Validador MQD, M-14)
+      x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['mqd GET /api/v1/indicadores/saude']
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Saúde do Validador MQD
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cobertura: { type: [number, 'null'], x-classe: agregado }
+                  atrasoDeIngestaoSegundos: { type: [integer, 'null'], x-classe: agregado }
+                  clienteOficial:
+                    type: object
+                    x-classe: agregado
+                    properties:
+                      diasSemReporteNoMes: { type: [integer, 'null'], x-classe: agregado }
+                      fc: { type: [number, 'null'], x-classe: agregado }
+                      fcNaoInformado: { type: boolean, x-classe: agregado }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+
   /v1/mqd/conformidade:
     get:
       tags: [MQD]
       operationId: obterConformidade
       summary: IC, cobertura e semáforo por endpoint (Validador MQD, M-08)
       x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['mqd GET /api/v1/indicadores/conformidade', 'mqd GET /api/v1/endpoints-nao-suportados']
       parameters:
         - name: role
           in: query
@@ -368,6 +416,7 @@ paths:
       operationId: listarQualidadeDasInstituicoes
       summary: Qualidade das outras instituições, role CLIENT (Validador MQD, M-09)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['mqd GET /api/v1/instituicoes']
       parameters:
         - name: mes
           in: query
@@ -390,6 +439,7 @@ paths:
       operationId: listarErrosMqd
       summary: Erros de qualidade e ciclo de vida (Validador MQD, M-10)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['mqd GET /api/v1/erros']
       parameters:
         - name: estado
           in: query
@@ -418,6 +468,7 @@ paths:
       operationId: obterErroMqd
       summary: Detalhe do erro com evidência (Validador MQD, M-10)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['mqd GET /api/v1/erros/{chave}']
       parameters:
         - name: chave
           in: path
@@ -439,6 +490,7 @@ paths:
       operationId: listarAlertasMqd
       summary: Alertas do Validador MQD (M-11)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['mqd GET /api/v1/alertas']
       parameters:
         - name: estado
           in: query
@@ -467,6 +519,7 @@ paths:
       operationId: reconhecerAlertaMqd
       summary: Reconhece um alerta, com motivo (RN47)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['mqd POST /api/v1/alertas/{alertaId}/reconhecimento']
       parameters:
         - name: alertaId
           in: path
@@ -493,6 +546,7 @@ paths:
       operationId: registrarRetornoOficial
       summary: Carga do arquivo de tickets ou IQD oficial, como veio (M-15)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['mqd POST /api/v1/retornos-oficiais']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       requestBody:
@@ -518,6 +572,7 @@ paths:
       operationId: pedirReprocessamentoMqd
       summary: Reprocessar um período com outra régua (M-15, RN47)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['mqd POST /api/v1/reprocessamentos']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       requestBody:
@@ -534,12 +589,32 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
         '422': { $ref: '#/components/responses/Invalido' }
 
+  /v1/mqd/reprocessamentos/{reprocessamentoId}:
+    get:
+      tags: [MQD]
+      operationId: obterReprocessamentoMqd
+      summary: Situação de um reprocessamento do MQD (M-15)
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['mqd GET /api/v1/reprocessamentos/{id}']
+      parameters:
+        - $ref: '#/components/parameters/ReprocessamentoId'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Reprocessamento
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reprocessamento' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
   /v1/pcm/indicadores:
     get:
       tags: [PCM]
       operationId: listarIndicadoresPcm
       summary: Indicadores do dia com meta interna e oficial (Validador PCM, P-04)
       x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['pcm GET /api/v1/indicadores']
       parameters:
         - name: dia
           in: query
@@ -568,6 +643,7 @@ paths:
       operationId: obterPrazoDeHoje
       summary: O que falta enviar antes do corte de D+1 (Validador PCM, P-05)
       x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['pcm GET /api/v1/prazos/hoje']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       responses:
@@ -584,6 +660,7 @@ paths:
       operationId: listarOcorrencias
       summary: Ocorrências do Validador PCM (P-06)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm GET /api/v1/ocorrencias']
       parameters:
         - name: severidade
           in: query
@@ -615,12 +692,16 @@ paths:
       operationId: obterOcorrencia
       summary: Ocorrência com evidência e histórico (P-06)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm GET /api/v1/ocorrencias/{ocorrenciaId}']
       parameters:
         - $ref: '#/components/parameters/OcorrenciaId'
         - $ref: '#/components/parameters/CorrelationId'
       responses:
         '200':
           description: Ocorrência
+          headers:
+            ETag:
+              schema: { type: string }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Ocorrencia' }
@@ -631,10 +712,13 @@ paths:
     post:
       tags: [PCM]
       operationId: mudarEstadoDaOcorrencia
-      summary: Muda o estado da ocorrência, com motivo (P-06, RN47)
+      summary: Muda o estado da ocorrência, com motivo e If-Match (P-06, RN47)
+      description: O BFF repassa o If-Match ao Validador PCM e põe o motivo em X-Motivo (o PCM não aceita motivo no corpo).
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm POST /api/v1/ocorrencias/{ocorrenciaId}/transicoes']
       parameters:
         - $ref: '#/components/parameters/OcorrenciaId'
+        - $ref: '#/components/parameters/IfMatch'
         - $ref: '#/components/parameters/CorrelationId'
       requestBody:
         required: true
@@ -649,11 +733,20 @@ paths:
       responses:
         '200':
           description: Ocorrência atualizada
+          headers:
+            ETag:
+              schema: { type: string }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Ocorrencia' }
         '403': { $ref: '#/components/responses/SemPermissao' }
-        '409': { $ref: '#/components/responses/Conflito' }
+        '409':
+          description: '"Esta mudança não é permitida para o estado atual da ocorrência."'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+        '412': { $ref: '#/components/responses/VersaoMudou' }
+        '428': { $ref: '#/components/responses/Invalido' }
 
   /v1/pcm/contrapartes:
     get:
@@ -661,6 +754,7 @@ paths:
       operationId: listarContrapartes
       summary: Divergências por participante (P-07)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm GET /api/v1/contrapartes']
       parameters:
         - $ref: '#/components/parameters/De'
         - $ref: '#/components/parameters/Ate'
@@ -677,11 +771,33 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
 
   /v1/pcm/reprocessamentos:
+    get:
+      tags: [PCM]
+      operationId: listarReprocessamentosPcm
+      summary: Reprocessamentos pedidos ao Validador PCM (P-10)
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm GET /api/v1/reprocessamentos']
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limite'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Reprocessamentos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/Reprocessamento' }, x-classe: tecnico }
+                  proximoCursor: { type: [string, 'null'], x-classe: tecnico }
+        '403': { $ref: '#/components/responses/SemPermissao' }
     post:
       tags: [PCM]
       operationId: pedirReprocessamentoPcm
       summary: Aplicar uma versão de regra ao passado (P-10, RN47)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm POST /api/v1/reprocessamentos']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       requestBody:
@@ -697,12 +813,32 @@ paths:
               schema: { $ref: '#/components/schemas/Reprocessamento' }
         '403': { $ref: '#/components/responses/SemPermissao' }
 
+  /v1/pcm/reprocessamentos/{reprocessamentoId}:
+    get:
+      tags: [PCM]
+      operationId: obterReprocessamentoPcm
+      summary: Progresso e resumo de um reprocessamento do PCM (P-10)
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm GET /api/v1/reprocessamentos/{id}']
+      parameters:
+        - $ref: '#/components/parameters/ReprocessamentoId'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Reprocessamento
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reprocessamento' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
   /v1/coletor/saude:
     get:
       tags: [Coletor]
       operationId: obterSaudeDoColetor
       summary: Semáforo, transmissoras, captura, envio e instâncias (C-05)
       x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['coletor GET /api/v1/saude', 'coletor GET /api/v1/saude/series', 'coletor GET /api/v1/alertas']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       responses:
@@ -719,6 +855,7 @@ paths:
       operationId: listarFluxosComAtencao
       summary: Fluxos em quarentena ou bloqueados (C-06)
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['coletor GET /api/v1/fluxos']
       parameters:
         - name: estado
           in: query
@@ -750,7 +887,9 @@ paths:
       tags: [Coletor]
       operationId: reativarFluxos
       summary: Reativa fluxos, com motivo (C-06, RN47)
+      description: Sem If-Match. O resultado vem por fluxo, com fluxoId.
       x-perfis: [engenharia]
+      x-rota-no-modulo: ['coletor POST /api/v1/fluxos/reativacoes']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       requestBody:
@@ -778,7 +917,7 @@ paths:
                       type: object
                       properties:
                         fluxoId: { type: string, x-classe: tecnico }
-                        resultado: { type: string, enum: [reativado, consentimento_sem_validade, nao_encontrado], x-classe: tecnico }
+                        resultado: { type: string, enum: [reativado, nao_estava_parado, consentimento_sem_validade, nao_encontrado], x-classe: tecnico }
         '403': { $ref: '#/components/responses/SemPermissao' }
 
   /v1/simulador/bancos:
@@ -787,6 +926,7 @@ paths:
       operationId: listarBancosSimulados
       summary: Bancos do Simulador (S-01); só onde o Simulador existe (RN40)
       x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['simulador GET /admin/instituicoes']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       responses:
@@ -811,6 +951,7 @@ paths:
       operationId: listarPerfisDoSimulador
       summary: Perfis de comportamento (leitura) e perfis de massa (S-01)
       x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['simulador GET /admin/perfis-de-comportamento', 'simulador GET /admin/massa/perfis']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       responses:
@@ -831,6 +972,7 @@ paths:
       operationId: listarCenariosDoSimulador
       summary: Regras de cenário, pacotes e anomalias por banco (S-01)
       x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['simulador GET /admin/cenarios/regras', 'simulador GET /admin/cenarios/pacotes', 'simulador GET /admin/cenarios/anomalias/{banco}']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       responses:
@@ -874,6 +1016,7 @@ paths:
       operationId: obterItemDeConfiguracao
       summary: Valor atual, lido do módulo dono, com a versão (RN31)
       x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['mqd GET /api/v1/configuracao/{secao}', 'mqd GET /api/v1/reguas', 'pcm GET /api/v1/metas', 'pcm GET /api/v1/configuracao/antecedencias-de-alerta', 'pcm GET /api/v1/canais-alerta', 'pcm GET /api/v1/versoes-regras/{versao}', 'coletor GET /api/v1/configuracao/{secao}', 'coletor GET /api/v1/transmissoras/{organisationId}', 'simulador GET /admin/instituicoes/{endereco}']
       parameters:
         - $ref: '#/components/parameters/Chave'
         - $ref: '#/components/parameters/CorrelationId'
@@ -922,6 +1065,7 @@ paths:
       operationId: proporMudanca
       summary: Propõe uma mudança; aplica na hora se o item não pede segundo aprovador (RN31 a RN38)
       x-perfis: [configuracao]
+      x-rota-no-modulo: ['mqd PUT /api/v1/configuracao/{secao} (retencao responde 405)', 'mqd POST /api/v1/reguas/{reguaId}/ativacao', 'pcm PUT /api/v1/metas', 'pcm PUT /api/v1/configuracao/antecedencias-de-alerta', 'pcm PUT /api/v1/canais-alerta', 'pcm POST /api/v1/versoes-regras', 'coletor PUT /api/v1/configuracao/{secao}', 'coletor POST /api/v1/transmissoras', 'coletor PATCH /api/v1/transmissoras/{organisationId}', 'simulador /admin/instituicoes, /admin/massa/perfis, /admin/cenarios']
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/CorrelationId'
@@ -978,6 +1122,7 @@ paths:
       operationId: aprovarProposta
       summary: Segundo aprovador aprova; o BFF relê a versão e aplica (RN33 a RN35)
       x-perfis: [configuracao]
+      x-rota-no-modulo: ['as mesmas de proporMudanca']
       parameters:
         - $ref: '#/components/parameters/PropostaId'
         - $ref: '#/components/parameters/CorrelationId'
@@ -1042,6 +1187,7 @@ paths:
       operationId: listarAuditoria
       summary: Quem mudou o quê, quando, antes e depois (RN36)
       x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['mqd GET /api/v1/configuracao/historico', 'pcm GET /api/v1/historico', 'coletor GET /api/v1/configuracao/historico', 'coletor GET /api/v1/auditoria', 'simulador GET /admin/instituicoes/{endereco}/historico']
       parameters:
         - name: modulo
           in: query
@@ -1120,6 +1266,17 @@ components:
       in: header
       required: true
       schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag lido. Versão mudada responde 412.
+      schema: { type: string }
+    ReprocessamentoId:
+      name: reprocessamentoId
+      in: path
+      required: true
+      schema: { type: string }
     BuscaId:
       name: buscaId
       in: path
@@ -1144,7 +1301,7 @@ components:
       name: chave
       in: path
       required: true
-      description: Chave do item, por exemplo pcm.metas, coletor.cota, mqd.semaforo, coletor.transmissoras.{organisationId}, simulador.instituicoes.{endereco}, alertas.destinos.pcm, bff.semaforo-do-cliente.
+      description: Chave do item, por exemplo pcm.metas, pcm.antecedencias-de-alerta, pcm.versoes-regras, coletor.cota, coletor.filtro-mqd, mqd.semaforo, mqd.retencao (só leitura), coletor.transmissoras.{organisationId}, simulador.instituicoes.{endereco}, alertas.destinos.pcm, bff.semaforo-do-cliente.
       schema: { type: string }
     Cursor:
       name: cursor
@@ -1771,6 +1928,7 @@ components:
         modulo: { $ref: '#/components/schemas/Modulo', x-classe: configuracao }
         nome: { type: string, x-classe: configuracao }
         pedeSegundoAprovador: { type: boolean, x-classe: configuracao }
+        somenteLeitura: { type: boolean, description: 'Ex.: mqd.retencao', x-classe: configuracao }
         versao: { type: [string, 'null'], description: ETag do módulo dono, x-classe: configuracao }
         valor: { type: [object, 'null'], x-classe: configuracao }
         propostaPendente: { type: [string, 'null'], description: propostaId, x-classe: configuracao }
@@ -1787,7 +1945,10 @@ components:
       required: [chave, operacao, motivo]
       properties:
         chave: { type: string }
-        operacao: { type: string, enum: [alterar, criar, remover] }
+        operacao:
+          type: string
+          enum: [alterar, criar, remover]
+          description: pcm.versoes-regras aceita só criar (nova versão). coletor.transmissoras não aceita remover (use alterar com ativa = false). mqd.retencao não aceita proposta (405 no módulo, 422 no BFF).
         versaoBase: { type: [string, 'null'], description: ETag lido; obrigatório em alterar e remover }
         depois: { type: [object, 'null'] }
         motivo: { type: string, minLength: 10, maxLength: 1000 }

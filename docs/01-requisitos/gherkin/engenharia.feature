@@ -61,6 +61,13 @@ Funcionalidade: Investigação pela Engenharia
     Quando Igor clica em "Ver sem máscara"
     Então ele deve ver "Ver sem máscara está desligado até a aprovação do jurídico."
 
+  # RN44, M-06
+  Cenário: Corpo bruto desligado no Validador MQD
+    Dado que o acesso ao corpo bruto está ligado no BFF
+    E desligado na chave de implantação do Validador MQD
+    Quando Igor registra a justificativa e pede o corpo bruto
+    Então ele deve ver "Ver sem máscara está desligado até a aprovação do jurídico."
+
   # RN44, RN45
   Cenário: Corpo bruto com justificativa
     Dado que o acesso ao corpo bruto está ligado
@@ -99,6 +106,25 @@ Funcionalidade: Investigação pela Engenharia
     Quando Igor reativa o fluxo com o motivo "banco confirmou a correção"
     Então o Coletor deve receber a reativação com o usuário de Igor e o motivo
     E a auditoria deve registrar a ação
+
+  # RN47, P-06
+  Cenário: Ocorrência mudou antes
+    Dado que Igor abriu a ocorrência na versão "v3"
+    E que outra pessoa mudou a ocorrência para a versão "v4"
+    Quando Igor muda o estado para "EM_TRATAMENTO"
+    Então ele deve ver "Alguém mudou este item antes de você. Recarregue para ver o valor atual."
+
+  # RN47, P-06
+  Cenário: Estado de ocorrência inválido
+    Dado uma ocorrência "RESOLVIDA"
+    Quando Igor tenta mudar o estado para "ABERTA"
+    Então ele deve ver que a mudança não é permitida para o estado atual
+
+  # RN47, C-06
+  Cenário: Reativação em lote com resultado por fluxo
+    Dado dois fluxos do Banco Alfa, um em quarentena e outro já ativo
+    Quando Igor reativa os dois com o motivo "banco confirmou a correção"
+    Então ele deve ver "reativado" no primeiro e "nao_estava_parado" no segundo
 
   # RN48
   Cenário: Painel das outras instituições

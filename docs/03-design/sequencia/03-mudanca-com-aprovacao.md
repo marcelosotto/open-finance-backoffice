@@ -56,5 +56,11 @@ sequenceDiagram
 ## Mudança sem segundo aprovador
 Para os itens que não pedem aprovação ([RN32](../../01-requisitos/regras-de-negocio.md#rn32)), o `POST /v1/configuracao/propostas` aplica na hora: o BFF chama o módulo com `If-Match`, sem `X-Aprovador`, e responde 200 com `situacao: APLICADA`. A auditoria fica igual.
 
+## Particularidades dos módulos
+- **Validador PCM, regras versionadas:** não há `PUT`. A proposta usa `operacao: criar`, e o BFF aplica com `POST /api/v1/versoes-regras`, que cria uma versão nova ([P-09](../../01-requisitos/apis-necessarias-dos-modulos.md#p-09)).
+- **Validador MQD, retenção:** a seção `retencao` é só leitura (`PUT` responde 405); o BFF não aceita proposta para ela ([M-12](../../01-requisitos/apis-necessarias-dos-modulos.md#m-12)).
+- **Coletor, transmissoras:** não há `DELETE`. "Remover" vira `PATCH` com `ativa = false`. Referência de certificado inexistente no cofre responde 422, e a proposta fica `RECUSADA_PELO_MODULO` ([C-08](../../01-requisitos/apis-necessarias-dos-modulos.md#c-08)).
+- **Motivo:** vai sempre em `X-Motivo`, obrigatório no MQD e único lugar aceito pelo PCM.
+
 ## Simulador
 O Simulador ainda não tem `If-Match` ([S-05](../../01-requisitos/apis-necessarias-dos-modulos.md#s-05)). O BFF relê o banco ou a regra logo antes de aplicar e compara com o "antes" da proposta. O autor vai em `x-sim-autor`.

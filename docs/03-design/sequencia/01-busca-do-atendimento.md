@@ -29,7 +29,7 @@ sequenceDiagram
     PCM-->>BFF: chamadas (role, statusCode, outcome, ...)
   and
     BFF->>MQD: POST /api/v1/validacoes/consultas { documentHashes, de, ate }
-    MQD-->>BFF: validações (resultado por fapiInteractionId)
+    MQD-->>BFF: validações (family, apiVersion, clientOrgId, serverOrgId, resultado)<br/>ou 422 criterio-indisponivel
   end
   BFF->>PCM: GET /api/v1/participantes (com cache)
   PCM-->>BFF: nomes dos bancos (RN26)
@@ -44,6 +44,10 @@ sequenceDiagram
 ## Variações
 - **Busca por consentimento:** o passo do pseudônimo não existe. O BFF chama o Coletor com `consentId`, e o PCM e o MQD também com `consentId` ([M-01](../../01-requisitos/apis-necessarias-dos-modulos.md#m-01), [P-01](../../01-requisitos/apis-necessarias-dos-modulos.md#p-01)).
 - **Busca por protocolo:** o BFF chama o PCM e o MQD com o `fapiInteractionId`. Do resultado, tira o `consentId` (em `additionalInfo`) e completa com o Coletor.
-- **Busca por conta:** o pseudonimizador calcula o `accountHash`. Depende de a biblioteca enviar o HMAC da conta ([C-01](../../01-requisitos/apis-necessarias-dos-modulos.md#c-01)).
+- **Busca por conta:** o pseudonimizador calcula o `accountHash` sobre `conta|{compeCode}|{branchCode}|{number}|{checkDigit}`. Só a família Contas tem `accountHash`, então o resultado mostra só o produto Conta ([C-01](../../01-requisitos/apis-necessarias-dos-modulos.md#c-01)).
+- **MQD sem pseudônimo gravado:** enquanto a chave de implantação do Validador MQD estiver desligada, a consulta por pseudônimo responde 422 `criterio-indisponivel`. O BFF trata como módulo sem informação: aviso e cinza no que dependia do MQD ([M-01](../../01-requisitos/apis-necessarias-dos-modulos.md#m-01)).
+- **`role` no MQD:** o BFF não manda `role` na busca do Atendimento. Se o MQD responder 409 por pedido ambíguo, o BFF repete com `role=CLIENT` e `role=SERVER`.
+- **Um critério por consulta:** o PCM e o MQD aceitam um critério só e janela de até 90 dias; fora disso, 422 ([P-02](../../01-requisitos/apis-necessarias-dos-modulos.md#p-02)).
+- **Fora do ambiente local:** o cálculo do HMAC depende de o time de segurança liberar a chave ao BFF ([Q19](../../07-gerenciamento/perguntas.md#q19)).
 - **Módulo fora do ar ou lento:** o ramo do `par` termina por tempo; a resposta sai com `avisos` e os produtos dependentes ficam cinza ([RN14](../../01-requisitos/regras-de-negocio.md#rn14)).
 - **Perfil Engenharia:** a mesma sequência; o corte do passo 19 deixa os campos `tecnico`. A lista técnica sai em `GET /v1/engenharia/buscas/{buscaId}/chamadas`, sem consultar de novo o documento.

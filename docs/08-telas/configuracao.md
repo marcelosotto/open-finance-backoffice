@@ -33,6 +33,7 @@ Perfis: `configuracao` altera; `engenharia` só vê, sem os botões de mudar ([R
 | Máscara | Lista de atributos mascarados | Não | Não tira `companyCnpj` |
 | Limites | Tamanho máximo do corpo (padrão 2 MB), amostras por erro (1 a 10, padrão 5) | Não | 1 a 10 |
 | Régua | Réguas disponíveis, ativa, "Ativar" | Não | Uma ativa por vez |
+| Retenção | Prazos do corpo bruto, das amostras, dos resultados e dos agregados | Só leitura | Muda por implantação, depois do jurídico |
 
 Fonte: [M-12](../01-requisitos/apis-necessarias-dos-modulos.md#m-12), [M-13](../01-requisitos/apis-necessarias-dos-modulos.md#m-13).
 
@@ -41,7 +42,7 @@ Fonte: [M-12](../01-requisitos/apis-necessarias-dos-modulos.md#m-12), [M-13](../
 |---|---|---|---|
 | Metas | Por indicador: meta oficial (só leitura) e meta interna; margem amarela (padrão 80% da folga) | **Sim** | Interna nunca mais frouxa que a oficial |
 | Antecedência dos alertas | Antes das 08:00 (GMT) de D+1 (padrão 2 h); antes do 7º dia (padrão 24 h) | **Sim** | Maior que zero e menor que o prazo |
-| Regras versionadas | Endpoints aceitos, matriz de `additionalInfo`, tolerâncias, margem da marca d'água: "Nova versão" | Não | — |
+| Regras versionadas | Endpoints aceitos, matriz de `additionalInfo`, tolerâncias, margem da marca d'água: "Nova versão". Não há edição da versão vigente; versões anteriores ficam para consulta | Não | — |
 
 Fonte: [P-09](../01-requisitos/apis-necessarias-dos-modulos.md#p-09).
 
@@ -49,7 +50,7 @@ Fonte: [P-09](../01-requisitos/apis-necessarias-dos-modulos.md#p-09).
 | Seção | Campos | Aprovação | Limite conferido |
 |---|---|---|---|
 | Cota da coleta | Teto da coleta (padrão 20% da cota mensal); parada pelo total (padrão 70%) | **Sim** | 1% a 100%, teto menor que a parada |
-| Filtros da biblioteca | Filtro do MQD: métodos (`GET`), faixa de status (2XX), corpo não vazio, endpoint do catálogo | Não | — |
+| Filtros da biblioteca | Filtro do MQD: métodos (`GET`), faixa de status (2XX), corpo não vazio, endpoint do catálogo. Aviso: "vale na biblioteca em até 30 segundos" | Não | — |
 | Famílias da coleta | Lista de famílias (padrão: transações, faturas e pagamentos) | Não | Só famílias do catálogo |
 | Semáforo do Coletor | Vermelho (padrão 60 min de atraso), amarelo (15 min ou 5% de erro) | Não | Amarelo menor que vermelho |
 | Coleta | Lease, teto por claim, fração do TPM, timeout (15 s), backoff, falhas até a quarentena | Não | Timeout ≤ 15 s ([F07](../00-visao-geral/referencias.md#f07)) |
@@ -73,7 +74,8 @@ Fonte: [C-07](../01-requisitos/apis-necessarias-dos-modulos.md#c-07).
 │   Ativa                     [x]                                          │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
-- Sem segundo aprovador. O campo de certificado recusa conteúdo de certificado ou chave: "Informe só a referência do cofre" ([RN37](../01-requisitos/regras-de-negocio.md#rn37)).
+- Sem segundo aprovador. O campo de certificado recusa conteúdo de certificado ou chave: "Informe só a referência do cofre" ([RN37](../01-requisitos/regras-de-negocio.md#rn37)). Referência que não existe no cofre: o Coletor recusa, e a tela mostra a mensagem dele.
+- Não há "Apagar": o botão é **"Inativar"**, que tira a transmissora da coleta (`ativa = false`) e mantém o histórico.
 - Fonte: [C-08](../01-requisitos/apis-necessarias-dos-modulos.md#c-08).
 
 ## <a id="t40"></a>T40 — Bancos simulados

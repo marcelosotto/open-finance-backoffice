@@ -2,7 +2,7 @@
 
 Caso de uso: [UC06](../../01-requisitos/casos-de-uso/README.md#uc06). Regras: [RN43](../../01-requisitos/regras-de-negocio.md#rn43) a [RN45](../../01-requisitos/regras-de-negocio.md#rn45). Pedidos ao Validador MQD: [M-02](../../01-requisitos/apis-necessarias-dos-modulos.md#m-02), [M-05](../../01-requisitos/apis-necessarias-dos-modulos.md#m-05), [M-06](../../01-requisitos/apis-necessarias-dos-modulos.md#m-06).
 
-> **Pendente do jurídico** ([Q03](../../07-gerenciamento/perguntas.md#q03)). Até a aprovação, `Bff__CorpoBruto__Habilitado=false` e o passo 8 responde 403 com "Ver sem máscara está desligado até a aprovação do jurídico".
+> **Pendente do jurídico** ([Q03](../../07-gerenciamento/perguntas.md#q03)). Há duas chaves desligadas até a aprovação: `Bff__CorpoBruto__Habilitado=false` no BFF (o passo 8 responde 403) e a chave de implantação do Validador MQD (a chamada do passo 12 responde 403, e o BFF devolve o mesmo 403). A frase é "Ver sem máscara está desligado até a aprovação do jurídico".
 
 ```mermaid
 sequenceDiagram
@@ -25,7 +25,7 @@ sequenceDiagram
   BFF-->>P: 201 { acessoId, expiraEm }
   P->>BFF: GET /v1/engenharia/acessos-ao-corpo-bruto/{acessoId}/corpo
   BFF->>DB: acesso válido, do mesmo usuário e não vencido?
-  BFF->>MQD: POST /api/v1/respostas/{fapiInteractionId}/corpo-bruto<br/>{ acessoId, usuario, justificativa, chamado }
+  BFF->>MQD: POST /api/v1/respostas/{fapiInteractionId}/corpo-bruto<br/>X-Perfil: engenharia, X-Usuario: igor, X-Motivo<br/>{ acessoId, justificativa, chamado }
   MQD->>MQD: lê do log pela posição gravada (M-02) e registra o acesso no histórico
   MQD-->>BFF: corpo bruto (Cache-Control: no-store)
   BFF->>DB: registra a leitura (quem, quando, acessoId), sem o corpo

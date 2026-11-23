@@ -79,7 +79,7 @@ erDiagram
     string propostaId PK
     string chave "ex.: pcm.metas, coletor.cota"
     string modulo
-    string operacao "alterar, criar, remover"
+    string operacao "alterar, criar, remover (transmissora: remover vira ativa = false; regras do PCM: sempre criar)"
     string versaoBase "ETag lido"
     json antes
     json depois
@@ -99,6 +99,7 @@ erDiagram
   }
   REGISTRO_DE_AUDITORIA {
     string id PK
+    string tipo "configuracao ou operacao"
     string propostaId FK
     string propostoPor
     string aprovadoPor
@@ -109,6 +110,7 @@ erDiagram
     json depois
     string motivo
     string resultado "aplicada, recusada_pelo_modulo"
+    json resultadoPorItem "ex.: reativação por fluxoId"
     string versaoNova "ETag devolvido"
     string correlationId
   }
@@ -148,6 +150,8 @@ erDiagram
 | `auditoria` | `{ em: -1 }`, `{ modulo: 1, chave: 1, em: -1 }`, `{ propostoPor: 1 }`, `{ aprovadoPor: 1 }`; só inserção, sem permissão de update ou delete para o usuário da aplicação | 5 anos |
 | `justificativas_de_acesso`, `acessos_ao_corpo`, `leituras_do_corpo` | `{ acessoId: 1 }` único; `{ usuario: 1, em: -1 }`; `{ fapiInteractionId: 1 }` | 5 anos |
 | `contadores_de_busca` | Contador por usuário e janela de 10 minutos, com TTL ([RN17](../01-requisitos/regras-de-negocio.md#rn17)) | 10 minutos |
+
+**Operação da Engenharia:** reconhecer alerta, mudar estado de ocorrência, reativar fluxo, reprocessar e registrar retorno oficial gravam um registro de auditoria com `tipo = operacao`, sem proposta. A reativação do Coletor guarda o resultado por `fluxoId` em `resultadoPorItem` ([RN47](../01-requisitos/regras-de-negocio.md#rn47)).
 
 **Transações:** proposta e auditoria, chamado e caixa de saída, e justificativa e acesso são gravados na mesma transação do MongoDB.
 
