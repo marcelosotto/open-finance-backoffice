@@ -1,0 +1,66 @@
+# Catálogo de frases
+
+**Versão do catálogo:** `2026.11-rascunho`. Regras: [RN21](../01-requisitos/regras-de-negocio.md#rn21) a [RN27](../01-requisitos/regras-de-negocio.md#rn27). Decisão: [ADR-008](../05-adr/ADR-008-frases-do-atendimento-no-bff.md).
+
+As frases saem do BFF. Marcadores: `{quando}` ("Ontem às 10:15", "20/11 às 14:02", "Hoje"), `{banco}` (nome do cadastro de participantes), `{produto}` ([produtos](../01-requisitos/regras-de-negocio.md#produtos)), `{quantidade}` e `{quem}` ([RN21](../01-requisitos/regras-de-negocio.md#rn21)). A frase começa com `{quando}` e termina com ponto. Os fatos de origem usam os nomes e os valores oficiais ([F01](../00-visao-geral/referencias.md#f01), [F02](../00-visao-geral/referencias.md#f02), [F06](../00-visao-geral/referencias.md#f06), [F07](../00-visao-geral/referencias.md#f07)); a frase não.
+
+## Linha do tempo — dados que o cliente trouxe de outros bancos (`role` `CLIENT`)
+| Código | Fato de origem | Cor | Frase |
+|---|---|---|---|
+| FR-01 | Consentimento `AWAITING_AUTHORISATION` | Amarelo | {quando}, o pedido de compartilhamento com o {banco} foi criado e ainda espera a confirmação do cliente no {banco}. |
+| FR-02 | Consentimento `AUTHORISED` | Verde | {quando}, o cliente autorizou o compartilhamento dos dados de {produto} do {banco}. |
+| FR-03 | `REJECTED` com `CUSTOMER_MANUALLY_REVOKED` | Vermelho | {quando}, o cliente cancelou a autorização de compartilhamento dos dados com o {banco}. |
+| FR-04 | `REJECTED` com `CUSTOMER_MANUALLY_REJECTED` | Vermelho | {quando}, o cliente não confirmou o compartilhamento no {banco}. |
+| FR-05 | `REJECTED` com `CONSENT_EXPIRED` | Vermelho | {quando}, o pedido de compartilhamento com o {banco} venceu antes de ser confirmado. |
+| FR-06 | `REJECTED` com `CONSENT_MAX_DATE_REACHED` | Vermelho | {quando}, a autorização de compartilhamento com o {banco} chegou ao fim do prazo escolhido pelo cliente. |
+| FR-07 | `REJECTED` com `CONSENT_TECHNICAL_ISSUE` ou `INTERNAL_SECURITY_REASON` | Vermelho | {quando}, a autorização com o {banco} foi encerrada por {quem}, por um motivo técnico ou de segurança. |
+| FR-08 | Recurso `UNAVAILABLE` | Vermelho | {quando}, o {banco} informou que este {produto} não está mais disponível (por exemplo, foi encerrado). |
+| FR-09 | Recurso `TEMPORARILY_UNAVAILABLE` | Amarelo | {quando}, o {banco} informou que este {produto} está indisponível por um tempo. |
+| FR-10 | Recurso `PENDING_AUTHORISATION` | Amarelo | {quando}, o {banco} informou que falta a confirmação de outra pessoa para compartilhar este {produto}. |
+| FR-11 | Respostas 2XX agrupadas no dia | Verde | {quando}, buscamos os dados de {produto} no {banco} {quantidade} vezes e deu tudo certo. |
+| FR-12 | 429 (`TOO_MANY_REQUESTS`) | Amarelo | {quando}, o {banco} pediu para esperarmos um pouco, porque recebeu pedidos demais ao mesmo tempo. |
+| FR-13 | 529 (`SITE_IS_OVERLOADED`) | Amarelo | {quando}, o {banco} estava sobrecarregado e pediu para tentarmos mais tarde. |
+| FR-14 | 423 (`LOCKED`, limite mensal) | Amarelo | {quando}, o limite de atualizações do mês para os dados de {produto} no {banco} foi atingido. Os dados voltam a ser atualizados no mês que vem. |
+| FR-15 | 408 (`outcome` `timeout`) | Amarelo | {quando}, o {banco} demorou demais para responder, e a busca dos dados de {produto} não terminou. |
+| FR-16 | 5XX da contraparte | Amarelo | {quando}, o {banco} estava com problema e não entregou os dados de {produto}. |
+| FR-17 | Erro com `statusOrigin` `intermediary` | Amarelo | {quando}, houve uma falha no caminho entre nós e o {banco}, e os dados de {produto} não chegaram. |
+| FR-18 | `connection-failure` | Amarelo | {quando}, não conseguimos falar com o {banco} para buscar os dados de {produto}. |
+| FR-19 | 401 ou 403 por autorização sem validade | Vermelho | {quando}, o {banco} informou que a autorização de compartilhamento não vale mais para os dados de {produto}. |
+| FR-20 | 404 | Amarelo | {quando}, o {banco} não encontrou os dados de {produto} que pedimos. |
+| FR-21 | 422 ou 400 | Amarelo | {quando}, o {banco} recusou o nosso pedido dos dados de {produto}. Isso é com a nossa equipe técnica. |
+| FR-22 | `cancelled-before-send` | — (não muda a cor) | {quando}, um pedido dos dados de {produto} ao {banco} foi cancelado antes de sair. |
+| FR-23 | Validador MQD: resposta `invalid` | Amarelo | {quando}, o {banco} enviou parte dos dados de {produto} incompleta ou num formato errado. |
+| FR-24 | Coletor: fluxo `em_quarentena` | Vermelho | {quando}, paramos de buscar os dados de {produto} no {banco} depois de várias falhas seguidas. A nossa equipe técnica vai olhar. |
+| FR-25 | Coletor: fluxo `bloqueado` | Vermelho | {quando}, paramos de buscar os dados de {produto} no {banco}, porque a autorização não estava valendo. |
+| FR-26 | Coletor: fluxo reativado | Verde | {quando}, voltamos a buscar os dados de {produto} no {banco}. |
+| FR-27 | Coletor: atraso acima do limite | Amarelo | {quando}, a atualização dos dados de {produto} do {banco} está atrasada. |
+
+## Linha do tempo — dados que o cliente levou para outros bancos (`role` `SERVER`)
+| Código | Fato de origem | Cor | Frase |
+|---|---|---|---|
+| FR-40 | Respostas 2XX agrupadas no dia | Verde | {quando}, o {banco} buscou aqui os dados de {produto} do cliente {quantidade} vezes, e entregamos tudo certo. |
+| FR-41 | 5XX ou 408 do nosso lado | Amarelo | {quando}, o nosso sistema teve um problema ao entregar os dados de {produto} ao {banco}. |
+| FR-42 | 429 ou 529 nossos | Amarelo | {quando}, pedimos ao {banco} que esperasse um pouco, porque recebemos pedidos demais ao mesmo tempo. |
+| FR-43 | 423 nosso (limite mensal) | Amarelo | {quando}, o {banco} chegou ao limite de atualizações do mês para os dados de {produto} do cliente. |
+| FR-44 | Validador MQD: resposta nossa `invalid` | Amarelo | {quando}, entregamos ao {banco} parte dos dados de {produto} num formato errado. A nossa equipe técnica já foi avisada. |
+
+## Genérica
+| Código | Fato de origem | Cor | Frase |
+|---|---|---|---|
+| FR-99 | Fato sem frase no catálogo | Cinza | {quando}, aconteceu algo com os dados de {produto} no {banco} que a nossa equipe técnica precisa olhar. |
+
+## O que dizer ao cliente
+Escolhido pela pior situação do caso ([RN25](../01-requisitos/regras-de-negocio.md#rn25)). Com mais de um banco com problema, acrescenta "Vimos também algo em mais {n} banco(s)".
+
+| Código | Situação | Texto |
+|---|---|---|
+| OD-01 | Tudo verde | Está tudo funcionando com o {banco}. Se os dados ainda não aparecem, peça para atualizar o app ou entrar de novo. |
+| OD-02 | Banco pediu para esperar (FR-12, FR-13) | O {banco} está recebendo muitos pedidos e pediu um tempo. Os dados de {produto} devem aparecer nas próximas horas, sem o cliente precisar fazer nada. |
+| OD-03 | Limite do mês (FR-14) | Os dados de {produto} do {banco} já foram atualizados o máximo de vezes permitido neste mês. Eles voltam a ser atualizados no mês que vem. |
+| OD-04 | Banco instável (FR-15 a FR-18) | O {banco} está com instabilidade. Estamos tentando de novo e os dados devem aparecer assim que o {banco} voltar ao normal. |
+| OD-05 | Autorização cancelada ou vencida (FR-03 a FR-07, FR-19, FR-25) | A autorização para trazer os dados do {banco} não está mais valendo. Para voltar a ver esses dados, o cliente precisa fazer um novo compartilhamento pelo app. |
+| OD-06 | Esperando confirmação (FR-01, FR-10) | O compartilhamento com o {banco} ainda espera uma confirmação no próprio {banco}. Peça para o cliente conferir o app do {banco}. |
+| OD-07 | Produto indisponível no banco (FR-08, FR-09) | O {banco} informou que este {produto} não está disponível para compartilhamento agora. Se o cliente achar estranho, ele pode procurar o {banco}. |
+| OD-08 | Dados com erro (FR-23) ou falha nossa (FR-24, FR-41, FR-44) | Encontramos um problema na forma como esses dados chegam, e a nossa equipe técnica já está olhando. Os dados devem voltar ao normal sem o cliente precisar fazer nada. |
+| OD-09 | Sem informação (cinza) | Não encontramos registro recente com o {banco}. Confirme com o cliente se o compartilhamento foi feito e, se foi, escale para a Engenharia. |
+| OD-10 | Nada encontrado | Não encontramos compartilhamento de dados para este cliente nos últimos 30 dias. Confirme o número ou busque por outro dado. |

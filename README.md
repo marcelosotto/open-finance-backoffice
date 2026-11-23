@@ -1,0 +1,65 @@
+# Back-office da plataforma de Open Finance
+
+Back-office comum da plataforma de consumo de Open Finance Brasil da instituição, nos papéis `CLIENT` (receptora) e `SERVER` (transmissora). As telas ficam **dentro do portal interno da instituição**, que já tem login, perfis, permissões e menu; aqui não há front-end nem login a desenvolver. Este repositório documenta **o que cada perfil vê** e o **BFF do back-office**, a porta única do portal para as APIs de consulta e configuração dos módulos.
+
+| Perfil | Código | O que faz |
+|---|---|---|
+| Atendimento (N1) | `atendimento` | Busca o cliente por CPF/CNPJ, consentimento, protocolo ou conta; vê o semáforo por banco e produto, a linha do tempo em frases e o que dizer ao cliente; escala para a Engenharia. Nada técnico |
+| Configuração | `configuracao` | Altera endpoints e instituições, limites e metas, o Simulador e os destinos de alerta. Não vê dado de cliente. Toda mudança é auditada; metas, prazos de alerta e cota pedem segundo aprovador |
+| Engenharia | `engenharia` | Vê tudo do Atendimento e o detalhe técnico: a chamada, as regras do MQD e do PCM, o cruzamento das duas pontas, os painéis das outras instituições e o corpo da resposta (mascarado; bruto só com justificativa). Vê a configuração, sem alterar |
+
+## Situação
+**Só documentação.** Nenhum código foi escrito. Tudo está em **rascunho**, à espera de revisão. As [perguntas](docs/07-gerenciamento/perguntas.md) em aberto dependem do time de infra (ferramenta de chamados, identidade de serviço, produção), do time do portal (formato da identidade), do jurídico (corpo bruto e retenção) e dos módulos ([APIs necessárias](docs/01-requisitos/apis-necessarias-dos-modulos.md)).
+
+## Módulos da plataforma
+| Módulo | Papel | O que o BFF usa |
+|---|---|---|
+| Simulador | Faz o papel das outras instituições fora de produção | Bancos, perfis e cenários |
+| Coletor | Captura o tráfego, coleta ativamente e envia aos Validadores; dono da função do HMAC | Consentimentos, fluxos, saúde, cota, filtros, instituições da coleta |
+| Validador MQD | Qualidade do conteúdo das respostas | Validações, erros, corpo mascarado e bruto, prévia do IQD, alertas, limiares |
+| Validador PCM | Métricas, prazos, pareamento e ocorrências | Chamadas, investigação, indicadores, ocorrências, metas, participantes |
+| **Back-office** | BFF, perfis, matriz, frases, aprovações e auditoria (este repositório) | — |
+
+Decidido para a plataforma: um ingestor por módulo, com Kafka compartilhado e tópicos por módulo; ClickHouse BYOC e MongoDB; documento do cliente só em HMAC; tudo 100% local com `docker compose`; três níveis de alerta; back-office comum.
+
+## Por onde começar
+| Preciso… | Onde encontrar |
+|---|---|
+| Entender o objetivo e o escopo | [Termo de abertura](docs/00-visao-geral/termo-de-abertura.md) · [Premissas](docs/00-visao-geral/premissas.md) · [Personas](docs/00-visao-geral/personas.md) |
+| Ver as fontes oficiais | [Referências](docs/00-visao-geral/referencias.md) |
+| Ler as regras | [Regras de negócio](docs/01-requisitos/regras-de-negocio.md) · [Requisitos](docs/01-requisitos/requisitos.md) · [Glossário](docs/01-requisitos/glossario.md) |
+| Saber quem vê o quê | [Matriz perfil × tela × ação](docs/01-requisitos/matriz-de-permissoes.md) |
+| Ver as telas | [Telas no portal](docs/08-telas/README.md) · [Atendimento](docs/08-telas/atendimento.md) · [Engenharia](docs/08-telas/engenharia.md) · [Configuração](docs/08-telas/configuracao.md) · [Menus dos módulos](docs/08-telas/menus-dos-modulos.md) · [Catálogo de frases](docs/08-telas/catalogo-de-frases.md) · [Estados comuns](docs/08-telas/estados-comuns.md) |
+| Ler o contrato do BFF | [`openapi/bff.yaml`](openapi/bff.yaml) (OpenAPI 3.1, Swagger UI no local) |
+| Saber o que pedir a cada módulo | [APIs necessárias dos módulos](docs/01-requisitos/apis-necessarias-dos-modulos.md) |
+| Discutir os casos de uso | [Casos de uso](docs/01-requisitos/casos-de-uso/README.md) · Gherkin: [atendimento](docs/01-requisitos/gherkin/atendimento.feature), [configuração](docs/01-requisitos/gherkin/configuracao.feature), [engenharia](docs/01-requisitos/gherkin/engenharia.feature), [perfis e matriz](docs/01-requisitos/gherkin/perfis-e-matriz.feature), [privacidade](docs/01-requisitos/gherkin/privacidade.feature) |
+| Entender a arquitetura | [C1](docs/02-arquitetura/c4/C1-contexto.md) · [C2](docs/02-arquitetura/c4/C2-conteineres.md) · [C3](docs/02-arquitetura/c4/C3-componentes.md) · [C4](docs/02-arquitetura/c4/C4-codigo.md) · [Execução local](docs/02-arquitetura/execucao-local.md) |
+| Ver os fluxos | [Sequências](docs/03-design/sequencia/README.md): [busca do Atendimento](docs/03-design/sequencia/01-busca-do-atendimento.md), [escalar](docs/03-design/sequencia/02-escalar-para-engenharia.md), [mudança com aprovação](docs/03-design/sequencia/03-mudanca-com-aprovacao.md), [ver corpo bruto](docs/03-design/sequencia/04-ver-corpo-bruto.md) · [Domínio](docs/03-design/classes/modelo-de-dominio.md) |
+| Ver os dados | [Modelo de dados (MER)](docs/04-dados/modelo-de-dados.md): auditoria, aprovações, chamados, justificativas de acesso ao corpo |
+| Ver as decisões | [ADRs](docs/05-adr/README.md) |
+| Testar | [Estratégia de testes](docs/06-testes/estrategia-de-testes.md) |
+| Ver riscos, specs e o que falta decidir | [Riscos](docs/07-gerenciamento/riscos.md) · [Sequência de specs](docs/07-gerenciamento/sequencia-de-specs.md) · [Insumo da constituição](docs/07-gerenciamento/insumo-da-constituicao.md) · [Perguntas](docs/07-gerenciamento/perguntas.md) |
+
+## Estrutura
+```
+docs/
+  00-visao-geral/          Termo de abertura, premissas, personas, referências
+  01-requisitos/           Regras, requisitos, matriz de permissões, APIs necessárias dos módulos,
+                           casos de uso, Gherkin por perfil, glossário
+  02-arquitetura/          C4 (C1 a C4) e execução local
+  03-design/               Modelo de domínio e diagramas de sequência
+  04-dados/                Modelo de dados (MER)
+  05-adr/                  Architecture Decision Records
+  06-testes/               Estratégia de testes
+  07-gerenciamento/        Perguntas, riscos, sequência de specs, insumo da constituição
+  08-telas/                O que cada perfil vê no portal interno: wireframes, textos, estados
+openapi/
+  bff.yaml                 Contrato do BFF em OpenAPI 3.1
+```
+
+## Fluxo de trabalho
+1. Discutir e aprovar a documentação em `docs/` e o contrato em `openapi/`, caso de uso por caso de uso.
+2. Repassar a cada módulo os pedidos de [APIs necessárias](docs/01-requisitos/apis-necessarias-dos-modulos.md).
+3. Gerar a constituição pelo [insumo](docs/07-gerenciamento/insumo-da-constituicao.md) e rodar o Spec Kit na ordem da [sequência de specs](docs/07-gerenciamento/sequencia-de-specs.md): `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement`.
+
+Para ler como site: `pip install mkdocs-material` e `mkdocs serve`.

@@ -1,0 +1,97 @@
+# Matriz de permissões
+
+Perfil × tela × ação. O BFF aplica esta matriz em toda rota e em todo campo ([RN03](regras-de-negocio.md#rn03), [ADR-004](../05-adr/ADR-004-perfis-e-matriz.md)). O portal interno da instituição monta o menu a partir de `GET /v1/eu` e nunca decide sozinho ([RN04](regras-de-negocio.md#rn04)).
+
+Relacionados: [regras de negócio](regras-de-negocio.md) · [telas](../08-telas/README.md) · [contrato do BFF](../../openapi/bff.yaml)
+
+**Legenda:** **Ver** = só leitura · **Fazer** = executa a ação · **Propor** = cria a mudança, que vale na hora quando o item não pede segundo aprovador e fica pendente quando pede ([RN32](regras-de-negocio.md#rn32)) · **Aprovar** = decide a proposta de outra pessoa · — = sem acesso (o item nem aparece no menu).
+
+## Perfis
+| Perfil | Código | Resumo |
+|---|---|---|
+| Atendimento (N1) | `atendimento` | Busca o cliente, vê semáforo, linha do tempo e o que dizer, e escala. Nada técnico |
+| Configuração | `configuracao` | Altera a plataforma. Não vê dado de cliente |
+| Engenharia | `engenharia` | Vê tudo do Atendimento e o detalhe técnico. Vê a configuração, sem alterar |
+
+## Classes de campo
+Todo campo de resposta do BFF tem uma classe, marcada no contrato com `x-classe` ([ADR-003](../05-adr/ADR-003-openapi-e-swagger-ui.md)).
+
+| Classe | Exemplos | Atendimento | Configuração | Engenharia |
+|---|---|---|---|---|
+| `agregado` | IC, SLA D+1, contagens por endpoint, saúde do Coletor | — (não há tela) | Ver | Ver |
+| `cliente` | critério mascarado, semáforo do cliente, frases, `buscaId`, caso | Ver | — | Ver |
+| `tecnico` | `fapiInteractionId`, `consentId`, `statusCode`, `processTimespan`, `timeToFirstByte`, `errorCodes`, `role`, `organisationId`, regra do MQD, ocorrência do PCM | — | — | Ver |
+| `corpo` | corpo da resposta mascarado | — | — | Ver |
+| `corpo-bruto` | corpo da resposta sem máscara | — | — | Fazer, com justificativa ([RN44](regras-de-negocio.md#rn44)), desligado até o jurídico aprovar |
+| `configuracao` | valores de metas, cota, destinos, Simulador | — | Ver, Propor, Aprovar | Ver |
+
+## Menu Atendimento
+| Tela | Ação | Rota do BFF | Atendimento | Configuração | Engenharia |
+|---|---|---|---|---|---|
+| [T01 Busca do cliente](../08-telas/atendimento.md#t01) | Buscar por CPF/CNPJ, consentimento, protocolo ou conta | `POST /v1/atendimento/buscas` | Fazer | — | Fazer |
+| [T02 Resultado do cliente](../08-telas/atendimento.md#t02) | Ver semáforo, linha do tempo e "o que dizer ao cliente" | `GET /v1/atendimento/buscas/{buscaId}` | Ver | — | Ver |
+| [T03 Escalar para Engenharia](../08-telas/atendimento.md#t03) | Abrir chamado preenchido | `POST /v1/atendimento/buscas/{buscaId}/escalacoes` | Fazer | — | Fazer |
+| [T04 Meus chamados](../08-telas/atendimento.md#t04) | Ver a situação dos chamados abertos | `GET /v1/atendimento/chamados` | Ver (os próprios) | — | Ver (todos) |
+
+## Detalhe da Engenharia
+| Tela | Ação | Rota do BFF | Atendimento | Configuração | Engenharia |
+|---|---|---|---|---|---|
+| [T05 Caso](../08-telas/engenharia.md#t05) | Abrir o caso pelo link do chamado | `GET /v1/engenharia/casos/{casoId}` | — | — | Ver |
+| [T06 Chamadas da busca](../08-telas/engenharia.md#t06) | Ver a lista técnica | `GET /v1/engenharia/buscas/{buscaId}/chamadas` | — | — | Ver |
+| [T07 Detalhe da chamada](../08-telas/engenharia.md#t07) | Ver medição, regras MQD e PCM e cruzamento das duas pontas | `GET /v1/engenharia/chamadas/{fapiInteractionId}` | — | — | Ver |
+| [T08 Corpo mascarado](../08-telas/engenharia.md#t08) | Ver o corpo da resposta mascarado | `GET /v1/engenharia/chamadas/{fapiInteractionId}/corpo` | — | — | Ver |
+| [T09 Corpo bruto](../08-telas/engenharia.md#t09) | Registrar justificativa e ver o bruto | `POST /v1/engenharia/chamadas/{fapiInteractionId}/acessos-ao-corpo-bruto`, `GET /v1/engenharia/acessos-ao-corpo-bruto/{acessoId}/corpo` | — | — | Fazer (desligado até o jurídico) |
+
+## Menu MQD
+| Tela | Ação | Rota do BFF | Atendimento | Configuração | Engenharia |
+|---|---|---|---|---|---|
+| [T10 Prévia do IQD](../08-telas/menus-dos-modulos.md#t10) | Ver IC, IR, FC, IQF e IQD do mês | `GET /v1/mqd/previa-iqd` | — | Ver | Ver |
+| [T11 Conformidade por endpoint](../08-telas/menus-dos-modulos.md#t11) | Ver IC, cobertura e semáforo por endpoint (`SERVER`) | `GET /v1/mqd/conformidade` | — | Ver | Ver |
+| [T12 Outras instituições](../08-telas/menus-dos-modulos.md#t12) | Ver a qualidade das transmissoras (`CLIENT`) | `GET /v1/mqd/instituicoes` | — | — | Ver |
+| [T13 Erros](../08-telas/menus-dos-modulos.md#t13) | Ver erros, ciclo de vida e evidência | `GET /v1/mqd/erros`, `GET /v1/mqd/erros/{chave}` | — | — | Ver |
+| [T14 Alertas](../08-telas/menus-dos-modulos.md#t14) | Ver e reconhecer alertas | `GET /v1/mqd/alertas`, `POST /v1/mqd/alertas/{alertaId}/reconhecimento` | — | — | Ver, Fazer |
+| [T15 Retorno oficial](../08-telas/menus-dos-modulos.md#t15) | Registrar tickets e IQD oficiais | `POST /v1/mqd/retornos-oficiais` | — | — | Fazer |
+| [T16 Reprocessar](../08-telas/menus-dos-modulos.md#t16) | Pedir reprocessamento com outra régua | `POST /v1/mqd/reprocessamentos` | — | — | Fazer |
+| [T17 Configuração do MQD](../08-telas/configuracao.md#t17) | Limiares, gatilhos, amostragem, máscara e régua | `GET /v1/configuracao/itens/{chave}`, `POST /v1/configuracao/propostas` | — | Ver, Propor, Aprovar | Ver |
+
+## Menu PCM
+| Tela | Ação | Rota do BFF | Atendimento | Configuração | Engenharia |
+|---|---|---|---|---|---|
+| [T20 Visão geral](../08-telas/menus-dos-modulos.md#t20) | Ver indicadores do dia com meta interna e oficial | `GET /v1/pcm/indicadores` | — | Ver | Ver |
+| [T21 Prazo de hoje](../08-telas/menus-dos-modulos.md#t21) | Ver o que falta enviar antes do corte | `GET /v1/pcm/prazo-de-hoje` | — | Ver | Ver |
+| [T22 Ocorrências](../08-telas/menus-dos-modulos.md#t22) | Ver e tratar ocorrências | `GET /v1/pcm/ocorrencias`, `POST /v1/pcm/ocorrencias/{ocorrenciaId}/transicoes` | — | — | Ver, Fazer |
+| [T23 Investigar chamada](../08-telas/menus-dos-modulos.md#t23) | Tudo sobre um `fapiInteractionId` | `GET /v1/engenharia/chamadas/{fapiInteractionId}` | — | — | Ver |
+| [T24 Contrapartes](../08-telas/menus-dos-modulos.md#t24) | Divergências por participante | `GET /v1/pcm/contrapartes` | — | — | Ver |
+| [T25 Regras e metas do PCM](../08-telas/configuracao.md#t25) | Metas, margem amarela, antecedência dos alertas e regras versionadas | `GET /v1/configuracao/itens/{chave}`, `POST /v1/configuracao/propostas` | — | Ver, Propor, Aprovar | Ver |
+| [T26 Reprocessar](../08-telas/menus-dos-modulos.md#t26) | Aplicar uma versão de regra ao passado | `POST /v1/pcm/reprocessamentos` | — | — | Fazer |
+
+## Menu Coletor
+| Tela | Ação | Rota do BFF | Atendimento | Configuração | Engenharia |
+|---|---|---|---|---|---|
+| [T30 Saúde](../08-telas/menus-dos-modulos.md#t30) | Semáforo, transmissoras, captura, envio, instâncias | `GET /v1/coletor/saude` | — | Ver | Ver |
+| [T31 Fluxos com atenção](../08-telas/menus-dos-modulos.md#t31) | Ver e reativar fluxos em quarentena ou bloqueados | `GET /v1/coletor/fluxos`, `POST /v1/coletor/fluxos/reativacoes` | — | — | Ver, Fazer |
+| [T32 Configuração do Coletor](../08-telas/configuracao.md#t32) | Cota da coleta, filtros da biblioteca, famílias, semáforo | `GET /v1/configuracao/itens/{chave}`, `POST /v1/configuracao/propostas` | — | Ver, Propor, Aprovar | Ver |
+| [T33 Instituições e endpoints](../08-telas/configuracao.md#t33) | URL base, QCA e referência do certificado de cada transmissora | `GET /v1/configuracao/itens/{chave}`, `POST /v1/configuracao/propostas` | — | Ver, Propor | Ver |
+
+## Menu Simulador
+Só onde o Simulador existe ([RN40](regras-de-negocio.md#rn40)).
+
+| Tela | Ação | Rota do BFF | Atendimento | Configuração | Engenharia |
+|---|---|---|---|---|---|
+| [T40 Bancos simulados](../08-telas/configuracao.md#t40) | Criar, alterar, inativar e reativar bancos | `GET /v1/simulador/bancos`, `POST /v1/configuracao/propostas` | — | Ver, Propor | Ver |
+| [T41 Perfis](../08-telas/configuracao.md#t41) | Perfis de comportamento (leitura) e perfis de massa | `GET /v1/simulador/perfis`, `POST /v1/configuracao/propostas` | — | Ver, Propor | Ver |
+| [T42 Cenários e anomalias](../08-telas/configuracao.md#t42) | Regras de cenário, pacotes e anomalias por banco | `GET /v1/simulador/cenarios`, `POST /v1/configuracao/propostas` | — | Ver, Propor | Ver |
+
+## Menu Configuração
+| Tela | Ação | Rota do BFF | Atendimento | Configuração | Engenharia |
+|---|---|---|---|---|---|
+| [T50 Destinos de alerta](../08-telas/configuracao.md#t50) | Para onde vão o amarelo e o vermelho de cada módulo | `GET /v1/configuracao/itens/{chave}`, `POST /v1/configuracao/propostas` | — | Ver, Propor | Ver |
+| [T51 Semáforo do cliente](../08-telas/configuracao.md#t51) | Janela e limites do semáforo do Atendimento | `GET /v1/configuracao/itens/{chave}`, `POST /v1/configuracao/propostas` | — | Ver, Propor | Ver |
+| [T52 Aprovações](../08-telas/configuracao.md#t52) | Aprovar, recusar ou cancelar propostas | `GET /v1/configuracao/propostas`, `POST /v1/configuracao/propostas/{propostaId}/aprovacao`, `.../recusa`, `.../cancelamento` | — | Ver, Aprovar (de outra pessoa), cancelar (a própria) | Ver |
+| [T53 Auditoria](../08-telas/configuracao.md#t53) | Quem mudou o quê, quando, antes e depois | `GET /v1/configuracao/auditoria` | — | Ver | Ver |
+
+## Comum
+| Rota | Atendimento | Configuração | Engenharia |
+|---|---|---|---|
+| `GET /v1/eu` | Fazer | Fazer | Fazer |
+| `GET /saude/vivo`, `GET /saude/pronto` | Sem perfil (uso da infraestrutura) | | |

@@ -1,0 +1,1841 @@
+openapi: 3.1.0
+info:
+  title: BFF do back-office — plataforma de consumo de Open Finance
+  version: 0.1.0-rascunho
+  summary: Porta única do portal interno da instituição para os módulos Validador MQD, Validador PCM, Coletor e Simulador.
+  description: |
+    Contrato do BFF do back-office (ADR-001, ADR-003). Rascunho: as rotas e os campos seguem
+    docs/01-requisitos/regras-de-negocio.md e docs/01-requisitos/matriz-de-permissoes.md.
+
+    Extensões:
+    - `x-perfis` em cada operação: perfis que podem chamá-la (`atendimento`, `configuracao`, `engenharia`).
+      Fora da lista, 403 (RN03).
+    - `x-classe` em cada propriedade de resposta: `agregado`, `cliente`, `tecnico`, `corpo`, `corpo-bruto`
+      ou `configuracao`. O BFF corta da resposta a classe que o perfil não vê (RN03, ADR-004).
+
+    Identidade: token assinado do portal interno (RN01). No modo local, e só nele, os cabeçalhos
+    `X-Perfil-Teste` e `X-Usuario-Teste` (RN05).
+
+    Privacidade: CPF, CNPJ e conta só no corpo de `POST /v1/atendimento/buscas`; viram HMAC na hora e
+    nunca voltam em claro (PR05, RN12, RN13).
+
+    Erros: `application/problem+json` (RFC 9457), com a frase para a tela em `title`.
+  license:
+    name: Uso interno
+    identifier: LicenseRef-uso-interno
+servers:
+  - url: http://localhost:8090
+    description: Ambiente local (docker compose, modo local)
+security:
+  - tokenDoPortal: []
+  - perfilDeTeste: []
+    usuarioDeTeste: []
+tags:
+  - name: Comum
+  - name: Atendimento
+  - name: Engenharia
+  - name: MQD
+  - name: PCM
+  - name: Coletor
+  - name: Simulador
+  - name: Configuração
+  - name: Saúde
+
+paths:
+  /v1/eu:
+    get:
+      tags: [Comum]
+      operationId: obterEu
+      summary: Usuário, perfis, menus e ações liberados (RN04)
+      x-perfis: [atendimento, configuracao, engenharia]
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Identidade e menus
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Eu' }
+        '400': { $ref: '#/components/responses/CabecalhoDeTesteForaDoLocal' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/atendimento/buscas:
+    post:
+      tags: [Atendimento]
+      operationId: buscarCliente
+      summary: Busca do cliente por CPF, CNPJ, consentimento, protocolo ou conta (RN10 a RN17)
+      description: |
+        Um critério por vez. CPF, CNPJ e conta viram HMAC no BFF, com todas as versões válidas da chave,
+        e são descartados. O valor em claro nunca vai para log nem volta na resposta.
+      x-perfis: [atendimento, engenharia]
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NovaBusca' }
+            examples:
+              cpf:
+                value: { tipo: cpf, valor: '123.456.789-09', periodoDias: 30 }
+              protocolo:
+                value: { tipo: protocolo, valor: 8f2b6d1e-4c3a-4b8e-9f5d-2a1c7e9b0d34 }
+              conta:
+                value: { tipo: conta, conta: { organisationId: 4f1c2a9e-0b7d-4e55-9a1f-3c2b1d0e9f87, agencia: '1234', numero: '56789', digito: '0' } }
+      responses:
+        '200':
+          description: Resultado do cliente (pode ser parcial, com avisos)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResultadoDoCliente' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '429': { $ref: '#/components/responses/MuitasBuscas' }
+
+  /v1/atendimento/buscas/{buscaId}:
+    get:
+      tags: [Atendimento]
+      operationId: obterBusca
+      summary: Reabre o resultado de uma busca registrada (24 h) (RN15)
+      x-perfis: [atendimento, engenharia]
+      parameters:
+        - $ref: '#/components/parameters/BuscaId'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Resultado recalculado a partir dos módulos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResultadoDoCliente' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/BuscaVencida' }
+
+  /v1/atendimento/buscas/{buscaId}/escalacoes:
+    post:
+      tags: [Atendimento]
+      operationId: escalarParaEngenharia
+      summary: Abre o chamado preenchido na ferramenta de chamados (RN28 a RN30a)
+      x-perfis: [atendimento, engenharia]
+      parameters:
+        - $ref: '#/components/parameters/BuscaId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NovaEscalacao' }
+      responses:
+        '200':
+          description: Caso já escalado; devolve o chamado existente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Chamado' }
+        '201':
+          description: Chamado aberto na hora, quando a ferramenta responde dentro do pedido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Chamado' }
+        '202':
+          description: Chamado registrado, pendente de envio à ferramenta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Chamado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/BuscaVencida' }
+        '422': { $ref: '#/components/responses/Invalido' }
+
+  /v1/atendimento/chamados:
+    get:
+      tags: [Atendimento]
+      operationId: listarChamados
+      summary: Chamados abertos (os próprios para o Atendimento; todos para a Engenharia)
+      x-perfis: [atendimento, engenharia]
+      parameters:
+        - name: situacao
+          in: query
+          schema: { $ref: '#/components/schemas/SituacaoDoChamado' }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limite'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Lista de chamados
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/Chamado' }, x-classe: cliente }
+                  proximoCursor: { type: [string, 'null'], x-classe: cliente }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/engenharia/casos/{casoId}:
+    get:
+      tags: [Engenharia]
+      operationId: obterCaso
+      summary: Caso escalado, aberto pelo link do chamado (RN30a)
+      x-perfis: [engenharia]
+      parameters:
+        - name: casoId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Caso com o resultado do cliente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Caso' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /v1/engenharia/buscas/{buscaId}/chamadas:
+    get:
+      tags: [Engenharia]
+      operationId: listarChamadasDaBusca
+      summary: Lista técnica das chamadas da busca (RN41)
+      x-perfis: [engenharia]
+      parameters:
+        - $ref: '#/components/parameters/BuscaId'
+        - name: role
+          in: query
+          schema: { $ref: '#/components/schemas/Role' }
+        - name: statusCode
+          in: query
+          schema: { type: integer, minimum: 100, maximum: 599 }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limite'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Chamadas medidas, com o resultado do Validador MQD
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/ChamadaTecnica' }, x-classe: tecnico }
+                  proximoCursor: { type: [string, 'null'], x-classe: tecnico }
+                  avisos: { type: array, items: { $ref: '#/components/schemas/Aviso' }, x-classe: tecnico }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/BuscaVencida' }
+
+  /v1/engenharia/chamadas/{fapiInteractionId}:
+    get:
+      tags: [Engenharia]
+      operationId: obterDetalheDaChamada
+      summary: Medição, duas pontas, regras do PCM e do MQD (RN42)
+      x-perfis: [engenharia]
+      parameters:
+        - $ref: '#/components/parameters/FapiInteractionId'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Detalhe da chamada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetalheDaChamada' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /v1/engenharia/chamadas/{fapiInteractionId}/corpo:
+    get:
+      tags: [Engenharia]
+      operationId: obterCorpoMascarado
+      summary: Corpo da resposta mascarado pelo Validador MQD (RN43)
+      x-perfis: [engenharia]
+      parameters:
+        - $ref: '#/components/parameters/FapiInteractionId'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Corpo mascarado
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorpoMascarado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '410': { $ref: '#/components/responses/CorpoIndisponivel' }
+
+  /v1/engenharia/chamadas/{fapiInteractionId}/acessos-ao-corpo-bruto:
+    post:
+      tags: [Engenharia]
+      operationId: registrarAcessoAoCorpoBruto
+      summary: Registra a justificativa e libera o corpo bruto por 15 minutos (RN44)
+      description: Desligado até a aprovação do jurídico (Q03); responde 403 enquanto desligado.
+      x-perfis: [engenharia]
+      parameters:
+        - $ref: '#/components/parameters/FapiInteractionId'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NovaJustificativa' }
+      responses:
+        '201':
+          description: Acesso liberado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AcessoAoCorpo' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '410': { $ref: '#/components/responses/CorpoIndisponivel' }
+        '422': { $ref: '#/components/responses/Invalido' }
+
+  /v1/engenharia/acessos-ao-corpo-bruto/{acessoId}/corpo:
+    get:
+      tags: [Engenharia]
+      operationId: obterCorpoBruto
+      summary: Corpo sem máscara, dentro do acesso liberado (RN44, RN45)
+      x-perfis: [engenharia]
+      parameters:
+        - name: acessoId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Corpo bruto. Nunca guardado nem posto em cache.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorpoBruto' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '410': { $ref: '#/components/responses/AcessoVencido' }
+
+  /v1/mqd/previa-iqd:
+    get:
+      tags: [MQD]
+      operationId: obterPreviaIqd
+      summary: Prévia do IQD do mês (Validador MQD, M-07)
+      x-perfis: [configuracao, engenharia]
+      parameters:
+        - name: mes
+          in: query
+          schema: { type: string, pattern: '^\d{4}-\d{2}$' }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Prévia do IQD
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PreviaIqd' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+
+  /v1/mqd/conformidade:
+    get:
+      tags: [MQD]
+      operationId: obterConformidade
+      summary: IC, cobertura e semáforo por endpoint (Validador MQD, M-08)
+      x-perfis: [configuracao, engenharia]
+      parameters:
+        - name: role
+          in: query
+          schema: { $ref: '#/components/schemas/Role' }
+        - name: familia
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/De'
+        - $ref: '#/components/parameters/Ate'
+        - name: granularidade
+          in: query
+          schema: { type: string, enum: [hora, dia] }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Conformidade por endpoint
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/ConformidadeMqd' }, x-classe: agregado }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/mqd/instituicoes:
+    get:
+      tags: [MQD]
+      operationId: listarQualidadeDasInstituicoes
+      summary: Qualidade das outras instituições, role CLIENT (Validador MQD, M-09)
+      x-perfis: [engenharia]
+      parameters:
+        - name: mes
+          in: query
+          schema: { type: string, pattern: '^\d{4}-\d{2}$' }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Uma linha por transmissora
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/ConformidadeMqd' }, x-classe: tecnico }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/mqd/erros:
+    get:
+      tags: [MQD]
+      operationId: listarErrosMqd
+      summary: Erros de qualidade e ciclo de vida (Validador MQD, M-10)
+      x-perfis: [engenharia]
+      parameters:
+        - name: estado
+          in: query
+          schema: { type: string, enum: [novo, ativo, resolvido, reaberto] }
+        - name: role
+          in: query
+          schema: { $ref: '#/components/schemas/Role' }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limite'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Lista de erros
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/ErroMqd' }, x-classe: tecnico }
+                  proximoCursor: { type: [string, 'null'], x-classe: tecnico }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/mqd/erros/{chave}:
+    get:
+      tags: [MQD]
+      operationId: obterErroMqd
+      summary: Detalhe do erro com evidência (Validador MQD, M-10)
+      x-perfis: [engenharia]
+      parameters:
+        - name: chave
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Erro
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErroMqd' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /v1/mqd/alertas:
+    get:
+      tags: [MQD]
+      operationId: listarAlertasMqd
+      summary: Alertas do Validador MQD (M-11)
+      x-perfis: [engenharia]
+      parameters:
+        - name: estado
+          in: query
+          schema: { type: string, enum: [aberto, reconhecido, encerrado] }
+        - name: nivel
+          in: query
+          schema: { $ref: '#/components/schemas/NivelDeAlerta' }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limite'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Alertas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/Alerta' }, x-classe: tecnico }
+                  proximoCursor: { type: [string, 'null'], x-classe: tecnico }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/mqd/alertas/{alertaId}/reconhecimento:
+    post:
+      tags: [MQD]
+      operationId: reconhecerAlertaMqd
+      summary: Reconhece um alerta, com motivo (RN47)
+      x-perfis: [engenharia]
+      parameters:
+        - name: alertaId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Motivo' }
+      responses:
+        '200':
+          description: Alerta reconhecido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Alerta' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /v1/mqd/retornos-oficiais:
+    post:
+      tags: [MQD]
+      operationId: registrarRetornoOficial
+      summary: Carga do arquivo de tickets ou IQD oficial, como veio (M-15)
+      x-perfis: [engenharia]
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [tipo, periodo, arquivo]
+              properties:
+                tipo: { type: string, enum: [tickets, iqd] }
+                periodo: { type: string }
+                arquivo: { type: string, contentMediaType: application/octet-stream }
+      responses:
+        '202':
+          description: Arquivo aceito pelo Validador MQD
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+
+  /v1/mqd/reprocessamentos:
+    post:
+      tags: [MQD]
+      operationId: pedirReprocessamentoMqd
+      summary: Reprocessar um período com outra régua (M-15, RN47)
+      x-perfis: [engenharia]
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NovoReprocessamento' }
+      responses:
+        '202':
+          description: Reprocessamento aceito
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reprocessamento' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+
+  /v1/pcm/indicadores:
+    get:
+      tags: [PCM]
+      operationId: listarIndicadoresPcm
+      summary: Indicadores do dia com meta interna e oficial (Validador PCM, P-04)
+      x-perfis: [configuracao, engenharia]
+      parameters:
+        - name: dia
+          in: query
+          schema: { type: string, format: date }
+        - name: endpoint
+          in: query
+          schema: { type: string }
+        - name: httpMethod
+          in: query
+          schema: { type: string, enum: [GET, POST, PUT, DELETE, PATCH] }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Indicadores
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/IndicadorPcm' }, x-classe: agregado }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/pcm/prazo-de-hoje:
+    get:
+      tags: [PCM]
+      operationId: obterPrazoDeHoje
+      summary: O que falta enviar antes do corte de D+1 (Validador PCM, P-05)
+      x-perfis: [configuracao, engenharia]
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Prazo de hoje
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrazoDeHoje' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/pcm/ocorrencias:
+    get:
+      tags: [PCM]
+      operationId: listarOcorrencias
+      summary: Ocorrências do Validador PCM (P-06)
+      x-perfis: [engenharia]
+      parameters:
+        - name: severidade
+          in: query
+          schema: { type: string, enum: [critica, alta, media, baixa] }
+        - name: estado
+          in: query
+          schema: { $ref: '#/components/schemas/EstadoDaOcorrencia' }
+        - name: role
+          in: query
+          schema: { $ref: '#/components/schemas/Role' }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limite'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Ocorrências
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/Ocorrencia' }, x-classe: tecnico }
+                  proximoCursor: { type: [string, 'null'], x-classe: tecnico }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/pcm/ocorrencias/{ocorrenciaId}:
+    get:
+      tags: [PCM]
+      operationId: obterOcorrencia
+      summary: Ocorrência com evidência e histórico (P-06)
+      x-perfis: [engenharia]
+      parameters:
+        - $ref: '#/components/parameters/OcorrenciaId'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Ocorrência
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ocorrencia' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /v1/pcm/ocorrencias/{ocorrenciaId}/transicoes:
+    post:
+      tags: [PCM]
+      operationId: mudarEstadoDaOcorrencia
+      summary: Muda o estado da ocorrência, com motivo (P-06, RN47)
+      x-perfis: [engenharia]
+      parameters:
+        - $ref: '#/components/parameters/OcorrenciaId'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [para, motivo]
+              properties:
+                para: { $ref: '#/components/schemas/EstadoDaOcorrencia' }
+                motivo: { type: string, minLength: 10 }
+      responses:
+        '200':
+          description: Ocorrência atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ocorrencia' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /v1/pcm/contrapartes:
+    get:
+      tags: [PCM]
+      operationId: listarContrapartes
+      summary: Divergências por participante (P-07)
+      x-perfis: [engenharia]
+      parameters:
+        - $ref: '#/components/parameters/De'
+        - $ref: '#/components/parameters/Ate'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Uma linha por participante
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/Contraparte' }, x-classe: tecnico }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/pcm/reprocessamentos:
+    post:
+      tags: [PCM]
+      operationId: pedirReprocessamentoPcm
+      summary: Aplicar uma versão de regra ao passado (P-10, RN47)
+      x-perfis: [engenharia]
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NovoReprocessamento' }
+      responses:
+        '202':
+          description: Reprocessamento aceito
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reprocessamento' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/coletor/saude:
+    get:
+      tags: [Coletor]
+      operationId: obterSaudeDoColetor
+      summary: Semáforo, transmissoras, captura, envio e instâncias (C-05)
+      x-perfis: [configuracao, engenharia]
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Saúde
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SaudeDoColetor' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/coletor/fluxos:
+    get:
+      tags: [Coletor]
+      operationId: listarFluxosComAtencao
+      summary: Fluxos em quarentena ou bloqueados (C-06)
+      x-perfis: [engenharia]
+      parameters:
+        - name: estado
+          in: query
+          required: true
+          schema: { type: string, enum: [em_quarentena, bloqueado] }
+        - name: transmissora
+          in: query
+          schema: { type: string, format: uuid }
+        - name: familia
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limite'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Fluxos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/Fluxo' }, x-classe: tecnico }
+                  proximoCursor: { type: [string, 'null'], x-classe: tecnico }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/coletor/fluxos/reativacoes:
+    post:
+      tags: [Coletor]
+      operationId: reativarFluxos
+      summary: Reativa fluxos, com motivo (C-06, RN47)
+      x-perfis: [engenharia]
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fluxoIds, motivo]
+              properties:
+                fluxoIds: { type: array, minItems: 1, maxItems: 500, items: { type: string } }
+                motivo: { type: string, minLength: 10 }
+      responses:
+        '200':
+          description: Resultado por fluxo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  resultados:
+                    type: array
+                    x-classe: tecnico
+                    items:
+                      type: object
+                      properties:
+                        fluxoId: { type: string, x-classe: tecnico }
+                        resultado: { type: string, enum: [reativado, consentimento_sem_validade, nao_encontrado], x-classe: tecnico }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/simulador/bancos:
+    get:
+      tags: [Simulador]
+      operationId: listarBancosSimulados
+      summary: Bancos do Simulador (S-01); só onde o Simulador existe (RN40)
+      x-perfis: [configuracao, engenharia]
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Bancos simulados
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/BancoSimulado' }, x-classe: configuracao }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404':
+          description: Simulador não existe neste ambiente
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+
+  /v1/simulador/perfis:
+    get:
+      tags: [Simulador]
+      operationId: listarPerfisDoSimulador
+      summary: Perfis de comportamento (leitura) e perfis de massa (S-01)
+      x-perfis: [configuracao, engenharia]
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Perfis
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  comportamento: { type: array, items: { type: object }, x-classe: configuracao }
+                  massa: { type: array, items: { type: object }, x-classe: configuracao }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/simulador/cenarios:
+    get:
+      tags: [Simulador]
+      operationId: listarCenariosDoSimulador
+      summary: Regras de cenário, pacotes e anomalias por banco (S-01)
+      x-perfis: [configuracao, engenharia]
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Cenários
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  regras: { type: array, items: { type: object }, x-classe: configuracao }
+                  pacotes: { type: array, items: { type: object }, x-classe: configuracao }
+                  anomalias: { type: array, items: { type: object }, x-classe: configuracao }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/configuracao/itens:
+    get:
+      tags: [Configuração]
+      operationId: listarItensDeConfiguracao
+      summary: Catálogo dos itens configuráveis (RN32)
+      x-perfis: [configuracao, engenharia]
+      parameters:
+        - name: modulo
+          in: query
+          schema: { $ref: '#/components/schemas/Modulo' }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Itens
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/ItemDeConfiguracao' }, x-classe: configuracao }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/configuracao/itens/{chave}:
+    get:
+      tags: [Configuração]
+      operationId: obterItemDeConfiguracao
+      summary: Valor atual, lido do módulo dono, com a versão (RN31)
+      x-perfis: [configuracao, engenharia]
+      parameters:
+        - $ref: '#/components/parameters/Chave'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Item com valor e versão
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ItemDeConfiguracao' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+
+  /v1/configuracao/propostas:
+    get:
+      tags: [Configuração]
+      operationId: listarPropostas
+      summary: Propostas de mudança (RN33)
+      x-perfis: [configuracao, engenharia]
+      parameters:
+        - name: situacao
+          in: query
+          schema: { $ref: '#/components/schemas/SituacaoDaProposta' }
+        - name: modulo
+          in: query
+          schema: { $ref: '#/components/schemas/Modulo' }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limite'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Propostas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/Proposta' }, x-classe: configuracao }
+                  proximoCursor: { type: [string, 'null'], x-classe: configuracao }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    post:
+      tags: [Configuração]
+      operationId: proporMudanca
+      summary: Propõe uma mudança; aplica na hora se o item não pede segundo aprovador (RN31 a RN38)
+      x-perfis: [configuracao]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NovaProposta' }
+            examples:
+              margemAmarela:
+                value:
+                  chave: pcm.metas
+                  operacao: alterar
+                  versaoBase: '"v12"'
+                  depois: { slaD1: { margemAmarelaPct: 70 } }
+                  motivo: SLA D+1 caindo perto do corte
+      responses:
+        '200':
+          description: Aplicada na hora (item sem segundo aprovador)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposta' }
+        '201':
+          description: Proposta pendente de aprovação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposta' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '412': { $ref: '#/components/responses/VersaoMudou' }
+        '422': { $ref: '#/components/responses/Invalido' }
+
+  /v1/configuracao/propostas/{propostaId}:
+    get:
+      tags: [Configuração]
+      operationId: obterProposta
+      summary: Proposta com antes, depois e decisões
+      x-perfis: [configuracao, engenharia]
+      parameters:
+        - $ref: '#/components/parameters/PropostaId'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Proposta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposta' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /v1/configuracao/propostas/{propostaId}/aprovacao:
+    post:
+      tags: [Configuração]
+      operationId: aprovarProposta
+      summary: Segundo aprovador aprova; o BFF relê a versão e aplica (RN33 a RN35)
+      x-perfis: [configuracao]
+      parameters:
+        - $ref: '#/components/parameters/PropostaId'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Aplicada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposta' }
+        '403':
+          description: Sem permissão ou a pessoa é quem propôs ("Outra pessoa precisa aprovar")
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+        '409': { $ref: '#/components/responses/PropostaDesatualizada' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/configuracao/propostas/{propostaId}/recusa:
+    post:
+      tags: [Configuração]
+      operationId: recusarProposta
+      summary: Segundo aprovador recusa, com motivo (RN33)
+      x-perfis: [configuracao]
+      parameters:
+        - $ref: '#/components/parameters/PropostaId'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Motivo' }
+      responses:
+        '200':
+          description: Recusada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposta' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /v1/configuracao/propostas/{propostaId}/cancelamento:
+    post:
+      tags: [Configuração]
+      operationId: cancelarProposta
+      summary: Quem propôs cancela enquanto pendente (RN33)
+      x-perfis: [configuracao]
+      parameters:
+        - $ref: '#/components/parameters/PropostaId'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Cancelada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposta' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /v1/configuracao/auditoria:
+    get:
+      tags: [Configuração]
+      operationId: listarAuditoria
+      summary: Quem mudou o quê, quando, antes e depois (RN36)
+      x-perfis: [configuracao, engenharia]
+      parameters:
+        - name: modulo
+          in: query
+          schema: { $ref: '#/components/schemas/Modulo' }
+        - name: chave
+          in: query
+          schema: { type: string }
+        - name: usuario
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/De'
+        - $ref: '#/components/parameters/Ate'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limite'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Registros de auditoria
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/RegistroDeAuditoria' }, x-classe: configuracao }
+                  proximoCursor: { type: [string, 'null'], x-classe: configuracao }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /saude/vivo:
+    get:
+      tags: [Saúde]
+      operationId: saudeVivo
+      summary: Processo no ar
+      security: []
+      x-perfis: []
+      responses:
+        '200': { description: Vivo }
+
+  /saude/pronto:
+    get:
+      tags: [Saúde]
+      operationId: saudePronto
+      summary: Pronto para receber pedidos (MongoDB e configuração carregados)
+      security: []
+      x-perfis: []
+      responses:
+        '200': { description: Pronto }
+        '503': { description: Ainda não está pronto }
+
+components:
+  securitySchemes:
+    tokenDoPortal:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token assinado pelo portal interno da instituição, com usuário, nome e perfis (RN01). Formato a confirmar (Q02).
+    perfilDeTeste:
+      type: apiKey
+      in: header
+      name: X-Perfil-Teste
+      description: Só no modo local (RN05). Valores atendimento, configuracao ou engenharia.
+    usuarioDeTeste:
+      type: apiKey
+      in: header
+      name: X-Usuario-Teste
+      description: Só no modo local (RN05). Exemplo bruna.teste.
+
+  parameters:
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: Gerado pelo BFF se ausente e repassado aos módulos.
+      schema: { type: string, maxLength: 100 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+    BuscaId:
+      name: buscaId
+      in: path
+      required: true
+      schema: { type: string }
+    FapiInteractionId:
+      name: fapiInteractionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    OcorrenciaId:
+      name: ocorrenciaId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PropostaId:
+      name: propostaId
+      in: path
+      required: true
+      schema: { type: string }
+    Chave:
+      name: chave
+      in: path
+      required: true
+      description: Chave do item, por exemplo pcm.metas, coletor.cota, mqd.semaforo, coletor.transmissoras.{organisationId}, simulador.instituicoes.{endereco}, alertas.destinos.pcm, bff.semaforo-do-cliente.
+      schema: { type: string }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    Limite:
+      name: limite
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+    De:
+      name: de
+      in: query
+      description: Início do período, incluso, UTC.
+      schema: { type: string, format: date-time }
+    Ate:
+      name: ate
+      in: query
+      description: Fim do período, excluso, UTC.
+      schema: { type: string, format: date-time }
+
+  responses:
+    NaoAutenticado:
+      description: 'Token ausente, inválido ou vencido. title: "Sua sessão terminou. Entre de novo no portal."'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    SemPermissao:
+      description: 'Perfil sem acesso. title: "Seu perfil não tem acesso a esta tela."'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    CabecalhoDeTesteForaDoLocal:
+      description: Cabeçalho X-Perfil-Teste ou X-Usuario-Teste fora do modo local (RN05).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    Invalido:
+      description: 'Valor inválido, com erros por campo. Ex.: "Confira o número digitado".'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    MuitasBuscas:
+      description: '"Muitas buscas seguidas. Aguarde alguns minutos." (RN17)'
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    BuscaVencida:
+      description: '"Esta busca venceu. Faça a busca de novo." (RN15)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    NaoEncontrado:
+      description: Não encontrado.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    Conflito:
+      description: Estado não permite a ação.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    VersaoMudou:
+      description: '"Alguém mudou este item antes de você. Recarregue para ver o valor atual." (RN31)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    PropostaDesatualizada:
+      description: '"O valor mudou desde a proposta. Peça uma nova." (RN34)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    RecusadaPeloModulo:
+      description: O módulo dono recusou o valor; a mensagem dele vai em detail (RN35).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    CorpoIndisponivel:
+      description: '"O corpo desta resposta não está mais disponível." (7 dias, RN43)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    AcessoVencido:
+      description: '"Seu acesso venceu. Registre um novo motivo." (RN44)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    ModuloIndisponivel:
+      description: '"Não conseguimos carregar esta tela agora. Tente de novo em alguns minutos."'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+
+  schemas:
+    Problema:
+      type: object
+      description: RFC 9457. title traz a frase para a tela.
+      properties:
+        type: { type: string, format: uri-reference, x-classe: agregado }
+        title: { type: string, x-classe: agregado }
+        status: { type: integer, x-classe: agregado }
+        detail: { type: string, x-classe: agregado }
+        correlationId: { type: string, x-classe: agregado }
+        errors:
+          type: array
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              campo: { type: string, x-classe: agregado }
+              mensagem: { type: string, x-classe: agregado }
+
+    Perfil:
+      type: string
+      enum: [atendimento, configuracao, engenharia]
+
+    Role:
+      type: string
+      enum: [CLIENT, SERVER]
+      description: Valor oficial do reporte da PCM (F04).
+
+    Modulo:
+      type: string
+      enum: [mqd, pcm, coletor, simulador, bff]
+
+    Cor:
+      type: string
+      enum: [verde, amarelo, vermelho, cinza]
+
+    NivelDeAlerta:
+      type: string
+      enum: [informativo, amarelo, vermelho]
+
+    Eu:
+      type: object
+      properties:
+        usuario:
+          type: object
+          x-classe: agregado
+          properties:
+            id: { type: string, x-classe: agregado }
+            nome: { type: string, x-classe: agregado }
+        perfis: { type: array, items: { $ref: '#/components/schemas/Perfil' }, x-classe: agregado }
+        modoLocal: { type: boolean, x-classe: agregado }
+        menus:
+          type: array
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              codigo: { type: string, enum: [atendimento, mqd, pcm, coletor, simulador, configuracao], x-classe: agregado }
+              nome: { type: string, x-classe: agregado }
+              telas:
+                type: array
+                x-classe: agregado
+                items:
+                  type: object
+                  properties:
+                    codigo: { type: string, examples: [T01, T25], x-classe: agregado }
+                    nome: { type: string, x-classe: agregado }
+                    acoes: { type: array, items: { type: string, enum: [ver, fazer, propor, aprovar] }, x-classe: agregado }
+
+    NovaBusca:
+      type: object
+      required: [tipo]
+      properties:
+        tipo: { type: string, enum: [cpf, cnpj, consentimento, protocolo, conta] }
+        valor:
+          type: string
+          writeOnly: true
+          description: CPF, CNPJ (também alfanumérico), consentId ou fapiInteractionId. Nunca registrado.
+        conta:
+          type: object
+          writeOnly: true
+          description: Só para tipo conta. Vira accountHash (RN12, C-01).
+          required: [organisationId, agencia, numero, digito]
+          properties:
+            organisationId: { type: string, format: uuid, description: Banco escolhido na lista do cadastro de participantes }
+            agencia: { type: string, pattern: '^\d{4}$' }
+            numero: { type: string, pattern: '^\d{1,20}$' }
+            digito: { type: string, pattern: '^[0-9A-Za-z]$' }
+        periodoDias: { type: integer, enum: [7, 30, 90], default: 30 }
+      oneOf:
+        - properties: { tipo: { enum: [cpf, cnpj, consentimento, protocolo] } }
+          required: [valor]
+        - properties: { tipo: { const: conta } }
+          required: [conta]
+
+    Frase:
+      type: object
+      properties:
+        codigo: { type: string, examples: [FR-12], x-classe: cliente }
+        texto: { type: string, x-classe: cliente }
+        quando: { type: string, format: date-time, x-classe: cliente }
+        cor: { $ref: '#/components/schemas/Cor', x-classe: cliente }
+        banco: { type: string, x-classe: cliente }
+        produto: { type: string, x-classe: cliente }
+
+    Aviso:
+      type: object
+      properties:
+        modulo: { $ref: '#/components/schemas/Modulo', x-classe: cliente }
+        texto: { type: string, examples: ['Parte das informações está indisponível agora.'], x-classe: cliente }
+
+    ResultadoDoCliente:
+      type: object
+      properties:
+        buscaId: { type: string, x-classe: cliente }
+        criterioMascarado: { type: string, examples: ['***.456.789-**'], x-classe: cliente }
+        periodo:
+          type: object
+          x-classe: cliente
+          properties:
+            de: { type: string, format: date-time, x-classe: cliente }
+            ate: { type: string, format: date-time, x-classe: cliente }
+        corGeral: { $ref: '#/components/schemas/Cor', x-classe: cliente }
+        informacaoFaltando: { type: boolean, x-classe: cliente }
+        secoes:
+          type: array
+          x-classe: cliente
+          items:
+            type: object
+            properties:
+              direcao:
+                type: string
+                enum: [trouxe, levou]
+                description: trouxe = role CLIENT; levou = role SERVER (RN18)
+                x-classe: cliente
+              bancos:
+                type: array
+                x-classe: cliente
+                items:
+                  type: object
+                  properties:
+                    banco: { type: string, x-classe: cliente }
+                    organisationId: { type: string, format: uuid, x-classe: tecnico }
+                    cor: { $ref: '#/components/schemas/Cor', x-classe: cliente }
+                    produtos:
+                      type: array
+                      x-classe: cliente
+                      items:
+                        type: object
+                        properties:
+                          produto: { type: string, examples: [Cartão de crédito], x-classe: cliente }
+                          familia: { type: string, examples: [credit-cards-accounts], x-classe: tecnico }
+                          cor: { $ref: '#/components/schemas/Cor', x-classe: cliente }
+                          motivo: { $ref: '#/components/schemas/Frase', x-classe: cliente }
+        linhaDoTempo: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/Frase' }, x-classe: cliente }
+        temMais: { type: boolean, x-classe: cliente }
+        oQueDizer:
+          type: object
+          x-classe: cliente
+          properties:
+            codigo: { type: string, examples: [OD-02], x-classe: cliente }
+            texto: { type: string, x-classe: cliente }
+        versaoDoCatalogo: { type: string, x-classe: cliente }
+        avisos: { type: array, items: { $ref: '#/components/schemas/Aviso' }, x-classe: cliente }
+
+    NovaEscalacao:
+      type: object
+      properties:
+        observacao:
+          type: string
+          maxLength: 1000
+          description: Recusada com 422 se parecer ter CPF, CNPJ ou conta (RN29).
+
+    SituacaoDoChamado:
+      type: string
+      enum: [PENDENTE_DE_ENVIO, ABERTO, FALHOU, FECHADO]
+
+    Chamado:
+      type: object
+      properties:
+        chamadoId: { type: string, x-classe: cliente }
+        casoId: { type: string, x-classe: cliente }
+        situacao: { $ref: '#/components/schemas/SituacaoDoChamado', x-classe: cliente }
+        numeroExterno: { type: [string, 'null'], examples: [CH-1024, LOCAL-0001], x-classe: cliente }
+        link: { type: [string, 'null'], format: uri, x-classe: cliente }
+        resumo: { type: string, examples: ['Cartão de crédito · Banco Alfa'], x-classe: cliente }
+        escaladoPor: { type: string, x-classe: cliente }
+        criadoEm: { type: string, format: date-time, x-classe: cliente }
+        jaEscalado: { type: boolean, x-classe: cliente }
+
+    Caso:
+      type: object
+      properties:
+        casoId: { type: string, x-classe: cliente }
+        chamado: { $ref: '#/components/schemas/Chamado', x-classe: cliente }
+        observacao: { type: string, x-classe: cliente }
+        resultado: { $ref: '#/components/schemas/ResultadoDoCliente', x-classe: cliente }
+
+    ChamadaTecnica:
+      type: object
+      description: Nomes oficiais do reporte da PCM (F04) e campos próprios do contrato de envio do Coletor.
+      properties:
+        fapiInteractionId: { type: string, format: uuid, x-classe: tecnico }
+        receivedFapiInteractionId: { type: [string, 'null'], format: uuid, x-classe: tecnico }
+        role: { $ref: '#/components/schemas/Role', x-classe: tecnico }
+        source: { type: string, enum: [trafego, coleta, carga], x-classe: tecnico }
+        timestamp: { type: string, format: date-time, x-classe: tecnico }
+        endpoint: { type: string, x-classe: tecnico }
+        family: { type: string, x-classe: tecnico }
+        httpMethod: { type: string, enum: [GET, POST, PUT, DELETE, PATCH], x-classe: tecnico }
+        statusCode: { type: [integer, 'null'], minimum: 200, maximum: 599, x-classe: tecnico }
+        processTimespan: { type: integer, description: 'ms, pela release 2026D (F05)', x-classe: tecnico }
+        timeToFirstByte: { type: [integer, 'null'], description: ms, x-classe: tecnico }
+        errorCodes: { type: array, items: { type: string }, description: De additionalInfo, x-classe: tecnico }
+        outcome: { type: string, enum: [response, timeout, connection-failure, cancelled-before-send], x-classe: tecnico }
+        statusOrigin: { type: string, enum: [counterparty, intermediary], x-classe: tecnico }
+        attempt: { type: integer, minimum: 1, x-classe: tecnico }
+        clientOrgId: { type: string, format: uuid, x-classe: tecnico }
+        serverOrgId: { type: string, format: uuid, x-classe: tecnico }
+        consentId: { type: [string, 'null'], x-classe: tecnico }
+        mqd:
+          type: [object, 'null']
+          x-classe: tecnico
+          properties:
+            resultado: { type: string, enum: [valid, invalid, not_validated], x-classe: tecnico }
+            motivo: { type: [string, 'null'], x-classe: tecnico }
+
+    ErroDeValidacao:
+      type: object
+      properties:
+        origemRegra: { type: string, enum: [schema, header, business], x-classe: tecnico }
+        campo: { type: string, examples: [data.transactionAmount.amount], x-classe: tecnico }
+        tipoOficial: { type: string, examples: [pattern], x-classe: tecnico }
+        palavraChave: { type: string, x-classe: tecnico }
+        ocorrencias: { type: integer, x-classe: tecnico }
+        caminhoExemplo: { type: string, examples: [/data/37/transactionAmount/amount], x-classe: tecnico }
+        esperado: { type: string, x-classe: tecnico }
+        valorMascarado: { type: string, x-classe: corpo }
+
+    DetalheDaChamada:
+      type: object
+      properties:
+        fapiInteractionId: { type: string, format: uuid, x-classe: tecnico }
+        medicoes: { type: array, items: { $ref: '#/components/schemas/ChamadaTecnica' }, x-classe: tecnico }
+        itemDoLote:
+          type: [object, 'null']
+          description: Item do lote do fornecedor de Open Finance (P-03)
+          x-classe: tecnico
+          properties:
+            batchId: { type: string, format: uuid, x-classe: tecnico }
+            statusCode: { type: integer, x-classe: tecnico }
+            endpoint: { type: string, x-classe: tecnico }
+            httpMethod: { type: string, x-classe: tecnico }
+            processTimespan: { type: integer, x-classe: tecnico }
+        respostaOficial:
+          type: [object, 'null']
+          x-classe: tecnico
+          properties:
+            status: { type: string, enum: [ACCEPTED, DISCARDED], x-classe: tecnico }
+            mensagem: { type: [string, 'null'], x-classe: tecnico }
+        previsaoDePareamento:
+          type: [object, 'null']
+          x-classe: tecnico
+          properties:
+            status: { type: string, enum: [PAIRED, PAIRED_INCONSISTENT, UNPAIRED, SINGLE], x-classe: tecnico }
+            camposDivergentes: { type: array, items: { type: string }, x-classe: tecnico }
+            estimativa: { type: boolean, const: true, x-classe: tecnico }
+        contraparteEstimada:
+          type: [object, 'null']
+          description: O que se estima que a contraparte reporte. Sempre estimativa (RN42).
+          x-classe: tecnico
+          properties:
+            statusCode: { type: [integer, 'null'], x-classe: tecnico }
+            endpoint: { type: string, x-classe: tecnico }
+            httpMethod: { type: string, x-classe: tecnico }
+            estimativa: { type: boolean, const: true, x-classe: tecnico }
+        ocorrencias: { type: array, items: { $ref: '#/components/schemas/Ocorrencia' }, x-classe: tecnico }
+        mqd:
+          type: [object, 'null']
+          x-classe: tecnico
+          properties:
+            resultado: { type: string, enum: [valid, invalid, not_validated], x-classe: tecnico }
+            motivo: { type: [string, 'null'], x-classe: tecnico }
+            regua:
+              type: object
+              x-classe: tecnico
+              properties:
+                reguaId: { type: string, x-classe: tecnico }
+                commitSpecs: { type: string, x-classe: tecnico }
+                schemaHash: { type: string, x-classe: tecnico }
+                versaoSpec: { type: string, x-classe: tecnico }
+            erros: { type: array, items: { $ref: '#/components/schemas/ErroDeValidacao' }, x-classe: tecnico }
+            corpoDisponivelAte: { type: [string, 'null'], format: date-time, x-classe: tecnico }
+        avisos: { type: array, items: { $ref: '#/components/schemas/Aviso' }, x-classe: tecnico }
+
+    CorpoMascarado:
+      type: object
+      properties:
+        fapiInteractionId: { type: string, format: uuid, x-classe: tecnico }
+        corpo: { type: object, description: Máscara do Validador MQD (RN43), x-classe: corpo }
+        disponivelAte: { type: string, format: date-time, x-classe: tecnico }
+
+    NovaJustificativa:
+      type: object
+      required: [motivo, chamado]
+      properties:
+        motivo: { type: string, minLength: 30, maxLength: 1000 }
+        chamado: { type: string, minLength: 1, description: Número do chamado ou do incidente }
+
+    AcessoAoCorpo:
+      type: object
+      properties:
+        acessoId: { type: string, x-classe: tecnico }
+        fapiInteractionId: { type: string, format: uuid, x-classe: tecnico }
+        expiraEm: { type: string, format: date-time, x-classe: tecnico }
+
+    CorpoBruto:
+      type: object
+      properties:
+        fapiInteractionId: { type: string, format: uuid, x-classe: tecnico }
+        corpo: { type: object, x-classe: corpo-bruto }
+        expiraEm: { type: string, format: date-time, x-classe: tecnico }
+
+    PreviaIqd:
+      type: object
+      properties:
+        mes: { type: string, x-classe: agregado }
+        provisorio: { type: boolean, x-classe: agregado }
+        iqd: { type: [number, 'null'], x-classe: agregado }
+        classificacao: { type: string, enum: [CONFORME, NAO_CONFORME, SEM_DADO], x-classe: agregado }
+        familias:
+          type: array
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              familia: { type: string, x-classe: agregado }
+              ic: { type: [number, 'null'], x-classe: agregado }
+              ir: { type: [number, 'null'], x-classe: agregado }
+              fc: { type: [number, 'null'], x-classe: agregado }
+              fcNaoInformado: { type: boolean, x-classe: agregado }
+              iqf: { type: [number, 'null'], x-classe: agregado }
+              ia: { type: [number, 'null'], x-classe: agregado }
+              classificacao: { type: string, x-classe: agregado }
+        cobertura: { type: number, x-classe: agregado }
+
+    ConformidadeMqd:
+      type: object
+      properties:
+        role: { $ref: '#/components/schemas/Role', x-classe: agregado }
+        contraparte: { type: [string, 'null'], description: Nome do participante, x-classe: agregado }
+        familia: { type: string, x-classe: agregado }
+        endpoint: { type: string, x-classe: agregado }
+        versaoApi: { type: string, x-classe: agregado }
+        recebidas: { type: integer, x-classe: agregado }
+        validadas: { type: integer, x-classe: agregado }
+        invalidasSchema: { type: integer, x-classe: agregado }
+        invalidasTotal: { type: integer, x-classe: agregado }
+        naoValidadas: { type: integer, x-classe: agregado }
+        ic: { type: [number, 'null'], x-classe: agregado }
+        cobertura: { type: [number, 'null'], x-classe: agregado }
+        conformidadeAmpliada: { type: [number, 'null'], x-classe: agregado }
+        semaforo: { $ref: '#/components/schemas/Cor', x-classe: agregado }
+        amostraInsuficiente: { type: boolean, x-classe: agregado }
+
+    ErroMqd:
+      type: object
+      properties:
+        chave: { type: string, x-classe: tecnico }
+        role: { $ref: '#/components/schemas/Role', x-classe: tecnico }
+        contraparte: { type: string, x-classe: tecnico }
+        endpoint: { type: string, x-classe: tecnico }
+        erro: { $ref: '#/components/schemas/ErroDeValidacao', x-classe: tecnico }
+        estado: { type: string, enum: [novo, ativo, resolvido, reaberto], x-classe: tecnico }
+        primeiraVez: { type: string, format: date-time, x-classe: tecnico }
+        ultimaVez: { type: string, format: date-time, x-classe: tecnico }
+        primeiraEvidencia: { type: string, format: uuid, x-classe: tecnico }
+        fapiInteractionIds: { type: array, maxItems: 50, items: { type: string, format: uuid }, x-classe: tecnico }
+
+    Alerta:
+      type: object
+      properties:
+        alertaId: { type: string, x-classe: tecnico }
+        gatilho: { type: string, examples: [A2], x-classe: tecnico }
+        nivel: { $ref: '#/components/schemas/NivelDeAlerta', x-classe: tecnico }
+        estado: { type: string, enum: [aberto, reconhecido, encerrado], x-classe: tecnico }
+        evidencia: { type: object, x-classe: tecnico }
+        abertoEm: { type: string, format: date-time, x-classe: tecnico }
+
+    Motivo:
+      type: object
+      required: [motivo]
+      properties:
+        motivo: { type: string, minLength: 10, maxLength: 1000 }
+
+    NovoReprocessamento:
+      type: object
+      required: [de, ate, motivo]
+      properties:
+        de: { type: string, format: date-time }
+        ate: { type: string, format: date-time }
+        reguaId: { type: string, description: Só no MQD }
+        versaoRegras: { type: integer, description: Só no PCM }
+        motivo: { type: string, minLength: 10 }
+
+    Reprocessamento:
+      type: object
+      properties:
+        id: { type: string, x-classe: tecnico }
+        situacao: { type: string, x-classe: tecnico }
+        progresso: { type: number, minimum: 0, maximum: 1, x-classe: tecnico }
+
+    IndicadorPcm:
+      type: object
+      properties:
+        dia: { type: string, format: date, x-classe: agregado }
+        organizacao: { type: [string, 'null'], description: Nome do participante, x-classe: agregado }
+        endpoint: { type: [string, 'null'], x-classe: agregado }
+        httpMethod: { type: [string, 'null'], x-classe: agregado }
+        indicador: { type: string, examples: [sla_d1, sla_7d, pareamento, additional_info, sucesso], x-classe: agregado }
+        valor: { type: [number, 'null'], x-classe: agregado }
+        metaInterna: { type: [number, 'null'], x-classe: agregado }
+        metaOficial: { type: [number, 'null'], x-classe: agregado }
+        cor: { $ref: '#/components/schemas/Cor', x-classe: agregado }
+        situacao: { type: string, enum: [provisorio, fechado], x-classe: agregado }
+        estimativa: { type: boolean, x-classe: agregado }
+        marcaDagua: { type: [string, 'null'], format: date-time, x-classe: agregado }
+
+    PrazoDeHoje:
+      type: object
+      properties:
+        corte: { type: string, format: date-time, description: '08:00 GMT de D+1', x-classe: agregado }
+        faltam: { type: string, description: Duração ISO 8601, x-classe: agregado }
+        projecaoSlaD1: { type: [number, 'null'], x-classe: agregado }
+        diasDeToleranciaUsados: { type: integer, x-classe: agregado }
+        pendentes:
+          type: array
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              endpoint: { type: string, x-classe: agregado }
+              httpMethod: { type: string, x-classe: agregado }
+              semEnvio: { type: integer, x-classe: agregado }
+
+    EstadoDaOcorrencia:
+      type: string
+      enum: [ABERTA, EM_TRATAMENTO, RESOLVIDA, ACEITA, FALSO_POSITIVO, RESOLVIDA_POR_DADO_ATRASADO, SUPERADA_POR_NOVA_VERSAO]
+
+    Ocorrencia:
+      type: object
+      properties:
+        ocorrenciaId: { type: string, format: uuid, x-classe: tecnico }
+        validacao: { type: string, examples: [VAL-06], x-classe: tecnico }
+        versao: { type: integer, x-classe: tecnico }
+        severidade: { type: string, enum: [critica, alta, media, baixa], x-classe: tecnico }
+        estado: { $ref: '#/components/schemas/EstadoDaOcorrencia', x-classe: tecnico }
+        organizacao: { type: string, x-classe: tecnico }
+        endpoint: { type: string, x-classe: tecnico }
+        httpMethod: { type: string, x-classe: tecnico }
+        dia: { type: string, format: date, x-classe: tecnico }
+        contagem: { type: integer, x-classe: tecnico }
+        evidencias: { type: array, maxItems: 5, items: { type: string, format: uuid }, x-classe: tecnico }
+
+    Contraparte:
+      type: object
+      properties:
+        organisationId: { type: string, format: uuid, x-classe: tecnico }
+        nome: { type: string, x-classe: tecnico }
+        volume: { type: integer, x-classe: tecnico }
+        pareamentoEstimado: { type: [number, 'null'], x-classe: tecnico }
+        divergenciasAbertas: { type: integer, x-classe: tecnico }
+
+    SaudeDoColetor:
+      type: object
+      properties:
+        semaforo: { $ref: '#/components/schemas/Cor', x-classe: agregado }
+        motivo: { type: string, examples: ['Banco Lento com 2h de atraso (e mais 1 banco)'], x-classe: agregado }
+        atualizadoEm: { type: string, format: date-time, x-classe: agregado }
+        transmissoras:
+          type: array
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              nome: { type: string, x-classe: agregado }
+              vencidos: { type: integer, x-classe: agregado }
+              atrasoMinutos: { type: integer, x-classe: agregado }
+              coletasUltimaHora: { type: integer, x-classe: agregado }
+              respostas429: { type: integer, x-classe: agregado }
+              respostas423: { type: integer, x-classe: agregado }
+              respostas529: { type: integer, x-classe: agregado }
+              taxaDeErro: { type: number, x-classe: agregado }
+              emQuarentena: { type: integer, x-classe: agregado }
+              bloqueados: { type: integer, x-classe: agregado }
+        instancias:
+          type: object
+          x-classe: agregado
+          properties:
+            ativas: { type: integer, x-classe: agregado }
+            paradas: { type: integer, x-classe: agregado }
+
+    Fluxo:
+      type: object
+      properties:
+        fluxoId: { type: string, x-classe: tecnico }
+        transmissora: { type: string, x-classe: tecnico }
+        consentId: { type: string, x-classe: tecnico }
+        resourceId: { type: string, x-classe: tecnico }
+        familia: { type: string, x-classe: tecnico }
+        estado: { type: string, enum: [ativo, bloqueado, em_quarentena], x-classe: tecnico }
+        falhasSeguidas: { type: integer, x-classe: tecnico }
+        ultimoDesfecho: { type: string, x-classe: tecnico }
+        ultimoCodigoDeErro: { type: [string, 'null'], x-classe: tecnico }
+        ultimaColetaEm: { type: [string, 'null'], format: date-time, x-classe: tecnico }
+
+    BancoSimulado:
+      type: object
+      properties:
+        endereco: { type: string, examples: [banco-lento], x-classe: configuracao }
+        nome: { type: string, x-classe: configuracao }
+        perfil: { type: string, x-classe: configuracao }
+        situacao: { type: string, x-classe: configuracao }
+
+    ItemDeConfiguracao:
+      type: object
+      properties:
+        chave: { type: string, x-classe: configuracao }
+        modulo: { $ref: '#/components/schemas/Modulo', x-classe: configuracao }
+        nome: { type: string, x-classe: configuracao }
+        pedeSegundoAprovador: { type: boolean, x-classe: configuracao }
+        versao: { type: [string, 'null'], description: ETag do módulo dono, x-classe: configuracao }
+        valor: { type: [object, 'null'], x-classe: configuracao }
+        propostaPendente: { type: [string, 'null'], description: propostaId, x-classe: configuracao }
+        ultimaMudanca:
+          type: [object, 'null']
+          x-classe: configuracao
+          properties:
+            propostoPor: { type: string, x-classe: configuracao }
+            aprovadoPor: { type: [string, 'null'], x-classe: configuracao }
+            em: { type: string, format: date-time, x-classe: configuracao }
+
+    NovaProposta:
+      type: object
+      required: [chave, operacao, motivo]
+      properties:
+        chave: { type: string }
+        operacao: { type: string, enum: [alterar, criar, remover] }
+        versaoBase: { type: [string, 'null'], description: ETag lido; obrigatório em alterar e remover }
+        depois: { type: [object, 'null'] }
+        motivo: { type: string, minLength: 10, maxLength: 1000 }
+
+    SituacaoDaProposta:
+      type: string
+      enum: [PENDENTE, APLICADA, RECUSADA, CANCELADA, VENCIDA, DESATUALIZADA, RECUSADA_PELO_MODULO]
+
+    Proposta:
+      type: object
+      properties:
+        propostaId: { type: string, x-classe: configuracao }
+        chave: { type: string, x-classe: configuracao }
+        modulo: { $ref: '#/components/schemas/Modulo', x-classe: configuracao }
+        operacao: { type: string, x-classe: configuracao }
+        versaoBase: { type: [string, 'null'], x-classe: configuracao }
+        antes: { type: [object, 'null'], x-classe: configuracao }
+        depois: { type: [object, 'null'], x-classe: configuracao }
+        motivo: { type: string, x-classe: configuracao }
+        propostoPor: { type: string, x-classe: configuracao }
+        pedeSegundoAprovador: { type: boolean, x-classe: configuracao }
+        situacao: { $ref: '#/components/schemas/SituacaoDaProposta', x-classe: configuracao }
+        criadaEm: { type: string, format: date-time, x-classe: configuracao }
+        venceEm: { type: [string, 'null'], format: date-time, x-classe: configuracao }
+        decisoes:
+          type: array
+          x-classe: configuracao
+          items:
+            type: object
+            properties:
+              usuario: { type: string, x-classe: configuracao }
+              decisao: { type: string, enum: [aprovar, recusar, cancelar], x-classe: configuracao }
+              motivo: { type: [string, 'null'], x-classe: configuracao }
+              em: { type: string, format: date-time, x-classe: configuracao }
+        mensagemDoModulo: { type: [string, 'null'], x-classe: configuracao }
+
+    RegistroDeAuditoria:
+      type: object
+      properties:
+        id: { type: string, x-classe: configuracao }
+        em: { type: string, format: date-time, x-classe: configuracao }
+        modulo: { $ref: '#/components/schemas/Modulo', x-classe: configuracao }
+        chave: { type: string, x-classe: configuracao }
+        propostoPor: { type: string, x-classe: configuracao }
+        aprovadoPor: { type: [string, 'null'], x-classe: configuracao }
+        antes: { type: [object, 'null'], x-classe: configuracao }
+        depois: { type: [object, 'null'], x-classe: configuracao }
+        motivo: { type: string, x-classe: configuracao }
+        resultado: { type: string, enum: [aplicada, recusada_pelo_modulo], x-classe: configuracao }
+        propostaId: { type: [string, 'null'], x-classe: configuracao }
+        correlationId: { type: string, x-classe: configuracao }
