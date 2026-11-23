@@ -28,16 +28,38 @@ Funcionalidade: Perfis, matriz e modo local
     Exemplos:
       | perfil       | rota                                              |
       | atendimento  | GET /v1/engenharia/chamadas/{fapiInteractionId}   |
-      | atendimento  | POST /v1/configuracao/propostas                   |
+      | atendimento  | PUT /v1/configuracao/itens/{chave}                |
       | configuracao | POST /v1/atendimento/buscas                       |
       | configuracao | GET /v1/pcm/ocorrencias                           |
-      | engenharia   | POST /v1/configuracao/propostas                   |
+      | engenharia   | PUT /v1/configuracao/itens/{chave}                |
+      | engenharia   | POST /v1/simulador/massa/lotes                    |
+      | configuracao | POST /v1/mqd/alertas/{alertaId}/reconhecimento    |
 
   # RN03
   Cenário: Corte por campo
     Dado o mesmo resultado de busca
     Quando o BFF responde ao perfil "atendimento"
     Então a resposta não deve ter nenhum campo da classe "tecnico" nem "corpo"
+
+  # RN02, Q05
+  Esquema do Cenário: Perfis combinados recebem a união
+    Dado um usuário com os perfis "<perfis>"
+    Quando o portal chama "GET /v1/eu"
+    Então os menus devem ser "<menus>"
+    E ele deve poder chamar "<rota>"
+
+    Exemplos:
+      | perfis                   | menus                                                   | rota                                            |
+      | configuracao, engenharia | Atendimento, MQD, PCM, Coletor, Simulador, Configuração | PUT /v1/configuracao/itens/{chave}              |
+      | configuracao, engenharia | Atendimento, MQD, PCM, Coletor, Simulador, Configuração | GET /v1/engenharia/chamadas/{fapiInteractionId} |
+      | atendimento, configuracao | Atendimento, MQD, PCM, Coletor, Simulador, Configuração | POST /v1/atendimento/buscas                    |
+
+  # RN02, RN03, Q05
+  Cenário: Corte por campo com perfis combinados
+    Dado um usuário com os perfis "atendimento" e "configuracao"
+    Quando o BFF responde a um resultado de busca
+    Então a resposta deve ter os campos da classe "cliente"
+    E não deve ter os campos da classe "tecnico" nem "corpo"
 
   # RN02
   Cenário: Perfil desconhecido

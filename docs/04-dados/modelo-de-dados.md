@@ -2,7 +2,7 @@
 
 Relacionados: [modelo de domínio](../03-design/classes/modelo-de-dominio.md) · [ADR-006](../05-adr/ADR-006-stack-e-execucao-local.md) · [regras de retenção](../01-requisitos/regras-de-negocio.md#rn60)
 
-Proposta. O BFF guarda só o que é dele, no **MongoDB**: auditoria, aprovações, chamados abertos, justificativas de acesso ao corpo e o que sustenta esses fluxos. O dado de Open Finance (chamadas, validações, consentimentos) continua nos módulos e **não** é copiado.
+Proposta. O BFF guarda só o que é dele, no **MongoDB**: auditoria de mudanças e de operação, chamados abertos, justificativas de acesso ao corpo, registro de acessos e o que sustenta esses fluxos. Não há proposta nem aprovação: toda mudança vale na hora e fica auditada ([Q06](../07-gerenciamento/perguntas.md#q06)). O dado de Open Finance (chamadas, validações, consentimentos) continua nos módulos e **não** é copiado.
 
 ## MER
 
@@ -13,8 +13,6 @@ erDiagram
   CHAMADO ||--o{ TENTATIVA_DE_ENVIO : "tenta"
   BUSCA ||--o{ REGISTRO_DE_ACESSO : "gera"
   CASO ||--o{ REGISTRO_DE_ACESSO : "gera"
-  PROPOSTA ||--o{ DECISAO : "recebe"
-  PROPOSTA ||--o| REGISTRO_DE_AUDITORIA : "aplicada ou recusada em"
   JUSTIFICATIVA_DE_ACESSO ||--|| ACESSO_AO_CORPO : "libera"
   ACESSO_AO_CORPO ||--o{ LEITURA_DO_CORPO : "registra"
   CASO o|--o{ JUSTIFICATIVA_DE_ACESSO : "pode citar"
@@ -75,42 +73,21 @@ erDiagram
     int resultados
     datetime em
   }
-  PROPOSTA {
-    string propostaId PK
-    string chave "ex.: pcm.metas, coletor.cota"
-    string modulo
-    string operacao "alterar, criar, remover (transmissora: remover vira ativa = false; regras do PCM: sempre criar)"
-    string versaoBase "ETag lido"
-    json antes
-    json depois
-    string motivo
-    string propostoPor
-    bool pedeSegundoAprovador
-    string situacao "PENDENTE, APLICADA, RECUSADA, CANCELADA, VENCIDA, DESATUALIZADA, RECUSADA_PELO_MODULO"
-    datetime criadaEm
-    datetime venceEm "7 dias"
-  }
-  DECISAO {
-    string propostaId FK
-    string usuario
-    string decisao "aprovar, recusar, cancelar"
-    string motivo
-    datetime em
-  }
   REGISTRO_DE_AUDITORIA {
     string id PK
     string tipo "configuracao ou operacao"
-    string propostaId FK
-    string propostoPor
-    string aprovadoPor
+    string usuario
+    string perfil
     datetime em
     string modulo
-    string chave
+    string chave "ex.: pcm.metas, coletor.transmissoras.{organisationId}, simulador.massa.lotes"
+    string operacao "alterar, criar, remover, acao"
     json antes
-    json depois
-    string motivo
+    json depois "sem segredo nem credencial de teste"
+    string motivo "X-Motivo"
     string resultado "aplicada, recusada_pelo_modulo"
     json resultadoPorItem "ex.: reativação por fluxoId"
+    string versaoAnterior "ETag lido"
     string versaoNova "ETag devolvido"
     string correlationId
   }
@@ -145,19 +122,19 @@ erDiagram
 | `casos` | `{ casoId: 1 }` único; `{ buscaId: 1 }`; TTL em `guardarAte` | Até 90 dias depois do fechamento do chamado |
 | `chamados` | `{ casoId: 1 }` com índice único parcial para situação diferente de `FECHADO` (um aberto por caso); `{ idempotencyKey: 1 }` único; `{ situacao: 1, proximaEm: 1 }` para o worker | 13 meses |
 | `caixa_de_saida` | Item a enviar à ferramenta de chamados, gravado na mesma transação do chamado; lease para uma instância só | Até o envio |
-| `registros_de_acesso` | `{ em: -1 }`, `{ usuario: 1, em: -1 }`, `{ "pseudonimos.hash": 1 }` (para responder "quem viu este cliente"); só inserção | 5 anos |
-| `propostas` e `decisoes` | `{ situacao: 1, venceEm: 1 }` para o vencimento; decisões dentro da proposta | 13 meses depois de encerrada |
-| `auditoria` | `{ em: -1 }`, `{ modulo: 1, chave: 1, em: -1 }`, `{ propostoPor: 1 }`, `{ aprovadoPor: 1 }`; só inserção, sem permissão de update ou delete para o usuário da aplicação | 5 anos |
+| `registros_de_acesso` | `{ em: -1 }`, `{ usuario: 1, em: -1 }`; só inserção. Auditoria interna: não há tela nem exportação de "quem viu este cliente" ([Q14](../07-gerenciamento/perguntas.md#q14)) | 5 anos, pendente do jurídico |
+| `auditoria` | `{ em: -1 }`, `{ modulo: 1, chave: 1, em: -1 }`, `{ usuario: 1, em: -1 }`, `{ tipo: 1, em: -1 }`; só inserção, sem permissão de update ou delete para o usuário da aplicação | 5 anos |
 | `justificativas_de_acesso`, `acessos_ao_corpo`, `leituras_do_corpo` | `{ acessoId: 1 }` único; `{ usuario: 1, em: -1 }`; `{ fapiInteractionId: 1 }` | 5 anos |
 | `contadores_de_busca` | Contador por usuário e janela de 10 minutos, com TTL ([RN17](../01-requisitos/regras-de-negocio.md#rn17)) | 10 minutos |
 
-**Operação da Engenharia:** reconhecer alerta, mudar estado de ocorrência, reativar fluxo, reprocessar e registrar retorno oficial gravam um registro de auditoria com `tipo = operacao`, sem proposta. A reativação do Coletor guarda o resultado por `fluxoId` em `resultadoPorItem` ([RN47](../01-requisitos/regras-de-negocio.md#rn47)).
+**Operação da Engenharia:** reconhecer alerta, mudar estado de ocorrência, reativar fluxo, reprocessar e registrar retorno oficial gravam um registro de auditoria com `tipo = operacao`. A reativação do Coletor guarda o resultado por `fluxoId` em `resultadoPorItem` ([RN47](../01-requisitos/regras-de-negocio.md#rn47)).
 
-**Transações:** proposta e auditoria, chamado e caixa de saída, e justificativa e acesso são gravados na mesma transação do MongoDB.
+**Transações:** chamado e caixa de saída, e justificativa e acesso são gravados na mesma transação do MongoDB.
 
 ## O que não é gravado
 - CPF, CNPJ e conta em claro, em nenhuma coleção ([PR05](../00-visao-geral/premissas.md#pr05)).
 - O resultado da busca (semáforo, frases): é recalculado dos módulos a cada leitura, para não virar uma cópia do dado deles.
 - O corpo da resposta, mascarado ou bruto ([RN45](../01-requisitos/regras-de-negocio.md#rn45)).
 - Segredos: certificados e webhooks ficam só como referência ao cofre ([RN37](../01-requisitos/regras-de-negocio.md#rn37), [RN39](../01-requisitos/regras-de-negocio.md#rn39)).
-- Valores de configuração dos módulos fora da proposta e da auditoria: o valor atual sempre vem do módulo dono.
+- Valores de configuração dos módulos fora da auditoria: o valor atual sempre vem do módulo dono.
+- Credenciais de teste das receptoras do Simulador: aparecem só na resposta da criação ([RN40a](../01-requisitos/regras-de-negocio.md#rn40a)).

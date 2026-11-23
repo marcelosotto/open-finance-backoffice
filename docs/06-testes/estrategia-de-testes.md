@@ -5,7 +5,7 @@ Relacionados: [requisitos](../01-requisitos/requisitos.md) · [Gherkin](../01-re
 ## Pirâmide
 | Nível | O que cobre | Ferramenta | Meta |
 |---|---|---|---|
-| Domínio | Semáforo do cliente, agrupamento e escolha de frases, máquina de estados da proposta e do chamado, validação de critério (CPF, CNPJ alfanumérico, `consentId`, UUID, conta), detecção de documento na observação | xUnit | 100% de linhas e ramos |
+| Domínio | Semáforo do cliente, agrupamento e escolha de frases, máquina de estados do chamado, união de perfis, validação de critério (CPF, CNPJ alfanumérico, `consentId`, UUID, conta), detecção de documento na observação | xUnit | 100% de linhas e ramos |
 | Aplicação | Casos de uso com portas falsas (módulos, pseudonimizador, ferramenta de chamados, relógio) | xUnit | 90% |
 | Contrato do BFF | Lint do `openapi/bff.yaml`; resposta real conferida contra o contrato; toda operação com `x-perfis` e toda propriedade com `x-classe` | Lint de OpenAPI e teste de contrato | 100% das rotas |
 | Corte por perfil | Para cada rota e cada perfil, a resposta não tem campo de classe proibida ([RNF03](../01-requisitos/requisitos.md#rnf03)) | Teste gerado do `x-classe` | 100% das rotas × 3 perfis |
@@ -21,7 +21,7 @@ Relacionados: [requisitos](../01-requisitos/requisitos.md) · [Gherkin](../01-re
 - CPFs e CNPJs válidos de teste, gerados, nunca de pessoas reais. A massa do Simulador fornece clientes fictícios.
 - Instituições: Banco Alfa, Banco Beta, Banco Gama e as do Simulador.
 - Chave do HMAC falsa e fixa, versão `local-1` (e `local-2` para o teste de troca de chave).
-- Relógio fixo nos testes de semáforo e de vencimento (busca de 24 h, proposta de 7 dias, acesso de 15 min).
+- Relógio fixo nos testes de semáforo e de vencimento (busca de 24 h, acesso de 15 min).
 
 ## Portões de CI
 Formatação, análise estática, testes com cobertura, lint e contrato do OpenAPI, corte por perfil, aceitação no compose, varredura de privacidade e varredura de anonimato.

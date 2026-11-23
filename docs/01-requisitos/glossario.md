@@ -10,10 +10,9 @@
 | **Busca registrada** | Resultado de uma busca do Atendimento guardado por 24 h com um `buscaId`, só com pseudônimos |
 | **Caso** | Busca que foi escalada para a Engenharia. Guarda os pseudônimos até depois do fechamento do chamado |
 | **Chamado** | Registro aberto na ferramenta de chamados da empresa pelo botão "Escalar para Engenharia" |
-| **Proposta** | Mudança de configuração que espera o segundo aprovador |
-| **Segundo aprovador** | Outra pessoa, com o perfil Configuração, que aprova metas, prazos de alerta e cota |
-| **Auditoria** | Registro imutável de toda mudança: quem, quando, antes, depois, motivo e resultado |
-| **Registro de acesso** | Registro de quem buscou ou abriu um cliente ou um corpo bruto |
+| **Auditoria** | Registro imutável de toda mudança de configuração e de toda ação de operação: quem, quando, antes, depois, motivo (`X-Motivo`) e resultado. Não há segundo aprovador |
+| **Massa do Simulador** | Clientes, contas e consentimentos fictícios dos bancos simulados. Não é dado de cliente |
+| **Registro de acesso** | Registro interno de quem buscou ou abriu um cliente ou um corpo bruto. Sem tela nem exportação |
 | **Justificativa de acesso** | Motivo e número de chamado ou incidente exigidos para ver o corpo bruto |
 | **HMAC** / **pseudônimo** | HMAC-SHA256 do documento (`documentHash`) ou da conta (`accountHash`), com a chave única da plataforma e a versão em `hmacKeyVersion` |
 | **Semáforo do cliente** | Cor por banco e produto na tela do Atendimento: verde, amarelo, vermelho ou cinza ([RN19](regras-de-negocio.md#rn19)) |

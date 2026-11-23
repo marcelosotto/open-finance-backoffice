@@ -20,4 +20,4 @@ Os módulos previam um back-office comum com "login único" e os menus MQD, PCM 
 - Login, sessão, cadastro de usuários e atribuição de perfis são responsabilidade do portal.
 - A qualidade da tela depende do time do portal. Os wireframes e os textos precisam ser precisos, e as frases saem prontas do BFF.
 - No ambiente local não há portal: o Swagger UI do BFF com o perfil fixo de teste faz esse papel ([ADR-003](ADR-003-openapi-e-swagger-ui.md)).
-- O back-office próprio do Simulador continua para uso local do Simulador; o menu Simulador do portal cobre bancos, perfis e cenários ([Q13](../07-gerenciamento/perguntas.md#q13)).
+- O menu Simulador do portal cobre tudo: bancos, perfis, cenários, massa de dados, consentimentos e receptoras. O back-office próprio do Simulador fica só para o desenvolvimento local ([Q13](../07-gerenciamento/perguntas.md#q13), [RN40a](../01-requisitos/regras-de-negocio.md#rn40a)).

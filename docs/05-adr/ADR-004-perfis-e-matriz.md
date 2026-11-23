@@ -12,7 +12,7 @@ Os perfis foram decididos: Atendimento (N1), Configuração e Engenharia, com os
   - **rota:** `x-perfis` no OpenAPI; fora da lista, 403;
   - **campo:** `x-classe` no OpenAPI; o BFF corta da resposta o que o perfil não vê, mesmo que a tela não mostre.
 - `GET /v1/eu` devolve os menus e as ações liberados, e o portal monta o menu com eles ([RN04](../01-requisitos/regras-de-negocio.md#rn04)).
-- Perfis acumulam permissões, mas ninguém aprova a própria proposta ([RN02](../01-requisitos/regras-de-negocio.md#rn02)).
+- Perfis combinados recebem a **união** das permissões, em rota e em campo ([RN02](../01-requisitos/regras-de-negocio.md#rn02), decisão do usuário em [Q05](../07-gerenciamento/perguntas.md#q05)).
 - No ambiente local, o perfil vem dos cabeçalhos `X-Perfil-Teste` e `X-Usuario-Teste`; fora dele, esses cabeçalhos são recusados ([RN05](../01-requisitos/regras-de-negocio.md#rn05)).
 
 | Classe | `atendimento` | `configuracao` | `engenharia` |
@@ -22,7 +22,7 @@ Os perfis foram decididos: Atendimento (N1), Configuração e Engenharia, com os
 | `tecnico` | — | — | Ver |
 | `corpo` | — | — | Ver |
 | `corpo-bruto` | — | — | Com justificativa |
-| `configuracao` | — | Ver, propor, aprovar | Ver |
+| `configuracao` | — | Ver, alterar | Ver |
 
 ## Alternativas consideradas
 - **Matriz só no portal (esconder a tela):** o dado continuaria indo na resposta e ficaria visível nas ferramentas do navegador.

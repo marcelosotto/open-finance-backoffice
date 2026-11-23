@@ -5,8 +5,8 @@ Back-office comum da plataforma de consumo de Open Finance Brasil da instituiç�
 | Perfil | Código | O que faz |
 |---|---|---|
 | Atendimento (N1) | `atendimento` | Busca o cliente por CPF/CNPJ, consentimento, protocolo ou conta; vê o semáforo por banco e produto, a linha do tempo em frases e o que dizer ao cliente; escala para a Engenharia. Nada técnico |
-| Configuração | `configuracao` | Altera endpoints e instituições, limites e metas, o Simulador e os destinos de alerta. Não vê dado de cliente. Toda mudança é auditada; metas, prazos de alerta e cota pedem segundo aprovador |
-| Engenharia | `engenharia` | Vê tudo do Atendimento e o detalhe técnico: a chamada, as regras do MQD e do PCM, o cruzamento das duas pontas, os painéis das outras instituições e o corpo da resposta (mascarado; bruto só com justificativa). Vê a configuração, sem alterar |
+| Configuração | `configuracao` | Altera endpoints e instituições, limites e metas, o Simulador (bancos, perfis, cenários, massa, consentimentos e receptoras) e os destinos de alerta. Não vê dado de cliente; vê os painéis agregados. Toda mudança vale na hora e fica auditada (sem segundo aprovador) |
+| Engenharia | `engenharia` | Vê tudo do Atendimento e o detalhe técnico: a chamada, as regras do MQD e do PCM, o cruzamento das duas pontas, os painéis das outras instituições e o corpo da resposta (mascarado; bruto só com justificativa). Vê a configuração, sem alterar; faz as ações de operação |
 
 ## Situação
 **Só documentação.** Nenhum código foi escrito. Tudo está em **rascunho**, à espera de revisão. As [perguntas](docs/07-gerenciamento/perguntas.md) em aberto dependem do time de infra (ferramenta de chamados, identidade de serviço, produção), do time do portal (formato da identidade), do jurídico (corpo bruto e retenção) e dos módulos ([APIs necessárias](docs/01-requisitos/apis-necessarias-dos-modulos.md)).
@@ -14,11 +14,11 @@ Back-office comum da plataforma de consumo de Open Finance Brasil da instituiç�
 ## Módulos da plataforma
 | Módulo | Papel | O que o BFF usa |
 |---|---|---|
-| Simulador | Faz o papel das outras instituições fora de produção | Bancos, perfis e cenários |
+| Simulador | Faz o papel das outras instituições fora de produção | Bancos, perfis, cenários, massa de dados, consentimentos e receptoras |
 | Coletor | Captura o tráfego, coleta ativamente e envia aos Validadores; dono da função do HMAC | Consentimentos, fluxos, saúde, cota, filtros, instituições da coleta |
 | Validador MQD | Qualidade do conteúdo das respostas | Validações, erros, corpo mascarado e bruto, prévia do IQD, alertas, limiares |
 | Validador PCM | Métricas, prazos, pareamento e ocorrências | Chamadas, investigação, indicadores, ocorrências, metas, participantes |
-| **Back-office** | BFF, perfis, matriz, frases, aprovações e auditoria (este repositório) | — |
+| **Back-office** | BFF, perfis, matriz, frases e auditoria (este repositório) | — |
 
 Decidido para a plataforma: um ingestor por módulo, com Kafka compartilhado e tópicos por módulo; ClickHouse BYOC e MongoDB; documento do cliente só em HMAC; tudo 100% local com `docker compose`; três níveis de alerta; back-office comum.
 
@@ -34,8 +34,8 @@ Decidido para a plataforma: um ingestor por módulo, com Kafka compartilhado e t
 | Saber o que pedir a cada módulo | [APIs necessárias dos módulos](docs/01-requisitos/apis-necessarias-dos-modulos.md) |
 | Discutir os casos de uso | [Casos de uso](docs/01-requisitos/casos-de-uso/README.md) · Gherkin: [atendimento](docs/01-requisitos/gherkin/atendimento.feature), [configuração](docs/01-requisitos/gherkin/configuracao.feature), [engenharia](docs/01-requisitos/gherkin/engenharia.feature), [perfis e matriz](docs/01-requisitos/gherkin/perfis-e-matriz.feature), [privacidade](docs/01-requisitos/gherkin/privacidade.feature) |
 | Entender a arquitetura | [C1](docs/02-arquitetura/c4/C1-contexto.md) · [C2](docs/02-arquitetura/c4/C2-conteineres.md) · [C3](docs/02-arquitetura/c4/C3-componentes.md) · [C4](docs/02-arquitetura/c4/C4-codigo.md) · [Execução local](docs/02-arquitetura/execucao-local.md) |
-| Ver os fluxos | [Sequências](docs/03-design/sequencia/README.md): [busca do Atendimento](docs/03-design/sequencia/01-busca-do-atendimento.md), [escalar](docs/03-design/sequencia/02-escalar-para-engenharia.md), [mudança com aprovação](docs/03-design/sequencia/03-mudanca-com-aprovacao.md), [ver corpo bruto](docs/03-design/sequencia/04-ver-corpo-bruto.md) · [Domínio](docs/03-design/classes/modelo-de-dominio.md) |
-| Ver os dados | [Modelo de dados (MER)](docs/04-dados/modelo-de-dados.md): auditoria, aprovações, chamados, justificativas de acesso ao corpo |
+| Ver os fluxos | [Sequências](docs/03-design/sequencia/README.md): [busca do Atendimento](docs/03-design/sequencia/01-busca-do-atendimento.md), [escalar](docs/03-design/sequencia/02-escalar-para-engenharia.md), [mudança auditada](docs/03-design/sequencia/03-mudanca-auditada.md), [ver corpo bruto](docs/03-design/sequencia/04-ver-corpo-bruto.md) · [Domínio](docs/03-design/classes/modelo-de-dominio.md) |
+| Ver os dados | [Modelo de dados (MER)](docs/04-dados/modelo-de-dados.md): auditoria, chamados, justificativas de acesso ao corpo |
 | Ver as decisões | [ADRs](docs/05-adr/README.md) |
 | Testar | [Estratégia de testes](docs/06-testes/estrategia-de-testes.md) |
 | Ver riscos, specs e o que falta decidir | [Riscos](docs/07-gerenciamento/riscos.md) · [Sequência de specs](docs/07-gerenciamento/sequencia-de-specs.md) · [Insumo da constituição](docs/07-gerenciamento/insumo-da-constituicao.md) · [Perguntas](docs/07-gerenciamento/perguntas.md) |

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: BFF do back-office — plataforma de consumo de Open Finance
-  version: 0.2.0-rascunho
+  version: 0.3.0-rascunho
   summary: Porta única do portal interno da instituição para os módulos Validador MQD, Validador PCM, Coletor e Simulador.
   description: |
     Contrato do BFF do back-office (ADR-001, ADR-003). Rascunho: as rotas e os campos seguem
@@ -17,8 +17,11 @@ info:
       commit 30ca249; Coletor `openapi/coletor-operacao.yaml`, commit 34658d4; Simulador, administração na
       porta 8081). Ver docs/01-requisitos/apis-necessarias-dos-modulos.md.
 
-    Nas escritas, o BFF envia aos módulos `X-Usuario`, `X-Perfil` (só informativo), `X-Motivo` (obrigatório),
-    `X-Correlation-Id` e, nas mudanças aprovadas, `X-Aprovador` e `X-Proposta-Id`.
+    Nas escritas, o BFF envia aos módulos `X-Usuario`, `X-Perfil` (só informativo), `X-Motivo` (obrigatório)
+    e `X-Correlation-Id`. Não há segundo aprovador (Q06): toda mudança vale na hora e fica auditada, e o BFF
+    não manda `X-Aprovador` nem `X-Proposta-Id`.
+
+    Perfis combinados (Q05): quem tem mais de um perfil recebe a união de `x-perfis` e das classes liberadas.
 
     Identidade: token assinado do portal interno (RN01). No modo local, e só nele, os cabeçalhos
     `X-Perfil-Teste` e `X-Usuario-Teste` (RN05).
@@ -988,6 +991,586 @@ paths:
                   anomalias: { type: array, items: { type: object }, x-classe: configuracao }
         '403': { $ref: '#/components/responses/SemPermissao' }
 
+  /v1/simulador/massa:
+    get:
+      tags: [Simulador]
+      operationId: obterMassaDoSimulador
+      summary: Resumo, perfis de massa, distribuições e mundo virtual (T43, RN40a)
+      x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['simulador GET /admin/massa/resumo', 'simulador GET /admin/massa/perfis', 'simulador GET /admin/massa/distribuicoes', 'simulador GET /admin/massa/mundo-virtual']
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Dados fictícios do Simulador
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /v1/simulador/massa/clientes/consultas:
+    post:
+      tags: [Simulador]
+      operationId: consultarClientesDoSimulador
+      summary: Clientes fictícios por banco (paginado) ou por documento fictício, no corpo (T43, S-07)
+      x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['simulador GET /admin/massa/clientes?banco=', 'simulador GET /admin/massa/clientes/{documento}']
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                banco: { type: string }
+                documento: { type: string, description: Documento fictício da massa }
+                inicio: { type: integer, minimum: 0 }
+                quantidade: { type: integer, minimum: 1, maximum: 1000 }
+      responses:
+        '200':
+          description: Clientes fictícios, com recursos e consentimentos no detalhe
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /v1/simulador/massa/clientes:
+    post:
+      tags: [Simulador]
+      operationId: criarClienteDoSimulador
+      summary: Cliente fictício avulso (T43)
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador POST /admin/massa/clientes']
+      parameters:
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+      responses:
+        '201':
+          description: Aplicado no Simulador e registrado na auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/simulador/massa/clientes/produtos:
+    post:
+      tags: [Simulador]
+      operationId: adicionarProdutoAoClienteDoSimulador
+      summary: Produto para um cliente fictício, com documento, banco, produto e estado no corpo (T43)
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador POST /admin/clientes/{documento}/produtos']
+      parameters:
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+      responses:
+        '201':
+          description: Aplicado no Simulador e registrado na auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/simulador/massa/lotes:
+    get:
+      tags: [Simulador]
+      operationId: listarLotesDoSimulador
+      summary: Lotes de massa (T43)
+      x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['simulador GET /admin/massa/lotes', 'simulador GET /admin/massa/lotes/{id}', 'simulador GET /admin/massa/lotes/{id}/clientes']
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Dados fictícios do Simulador
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    post:
+      tags: [Simulador]
+      operationId: criarLoteDoSimulador
+      summary: Cria um lote de massa (T43)
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador POST /admin/massa/lotes']
+      parameters:
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+      responses:
+        '202':
+          description: Aplicado no Simulador e registrado na auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/simulador/massa/lotes/{loteId}/cancelamento:
+    post:
+      tags: [Simulador]
+      operationId: cancelarLoteDoSimulador
+      summary: Cancela um lote em andamento (T43)
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador POST /admin/massa/lotes/{id}/cancelar']
+      parameters:
+        - name: loteId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '202':
+          description: Aplicado no Simulador e registrado na auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/simulador/massa/distribuicoes/{nome}:
+    put:
+      tags: [Simulador]
+      operationId: salvarDistribuicaoDoSimulador
+      summary: Cria ou altera uma distribuição (T43)
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador PUT /admin/massa/distribuicoes/{nome}']
+      parameters:
+        - name: nome
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+      responses:
+        '200':
+          description: Aplicado no Simulador e registrado na auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+    delete:
+      tags: [Simulador]
+      operationId: apagarDistribuicaoDoSimulador
+      summary: Apaga uma distribuição (T43)
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador DELETE /admin/massa/distribuicoes/{nome}']
+      parameters:
+        - name: nome
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Aplicado no Simulador e registrado na auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/simulador/massa/mundo-virtual:
+    put:
+      tags: [Simulador]
+      operationId: definirMundoVirtualDoSimulador
+      summary: Define o mundo virtual, com confirmação (T43)
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador PUT /admin/massa/mundo-virtual']
+      parameters:
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+      responses:
+        '200':
+          description: Aplicado no Simulador e registrado na auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/simulador/massa/ajustes:
+    post:
+      tags: [Simulador]
+      operationId: ajustarMassaDoSimulador
+      summary: Ajuste em cliente, recurso ou transação fictícios (T43)
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador POST /admin/massa/ajustes']
+      parameters:
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+      responses:
+        '201':
+          description: Aplicado no Simulador e registrado na auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/simulador/massa/limpezas:
+    post:
+      tags: [Simulador]
+      operationId: limparMassaDoSimulador
+      summary: Mostra o que será apagado e apaga (T43)
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador POST /admin/massa/limpezas']
+      parameters:
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+      responses:
+        '200':
+          description: Aplicado no Simulador e registrado na auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/simulador/massa/historico:
+    get:
+      tags: [Simulador]
+      operationId: obterHistoricoDaMassa
+      summary: Histórico da massa (T43)
+      x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['simulador GET /admin/massa/historico']
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Dados fictícios do Simulador
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /v1/simulador/consentimentos/opcoes:
+    post:
+      tags: [Simulador]
+      operationId: obterOpcoesDeConsentimento
+      summary: Grupos de permissões, contas, cartões e receptoras para um cliente fictício e um banco (T44)
+      x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['simulador GET /admin/consentimentos/opcoes?cliente=&banco=']
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cliente, banco]
+              properties:
+                cliente: { type: string, description: Documento fictício }
+                banco: { type: string }
+      responses:
+        '200':
+          description: Opções
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /v1/simulador/consentimentos:
+    post:
+      tags: [Simulador]
+      operationId: criarConsentimentoDoSimulador
+      summary: Cria um consentimento de teste (T44)
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador POST /admin/consentimentos']
+      parameters:
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+      responses:
+        '201':
+          description: Aplicado no Simulador e registrado na auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/simulador/consentimentos/{consentId}:
+    get:
+      tags: [Simulador]
+      operationId: obterConsentimentoDoSimulador
+      summary: Estado, permissões, alçada, decisões e recursos (T44)
+      x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['simulador GET /admin/consentimentos/{consentId}']
+      parameters:
+        - name: consentId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Dados fictícios do Simulador
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /v1/simulador/consentimentos/{consentId}/alcada/aprovacao:
+    post:
+      tags: [Simulador]
+      operationId: aprovarAlcadaNoSimulador
+      summary: Decisão de aprovação do titular simulado na alçada múltipla (T44); não é aprovação de configuração
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador POST /admin/consentimentos/{consentId}/aprovar']
+      parameters:
+        - name: consentId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Aplicado no Simulador e registrado na auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/simulador/consentimentos/{consentId}/alcada/recusa:
+    post:
+      tags: [Simulador]
+      operationId: recusarAlcadaNoSimulador
+      summary: Decisão de recusa do titular simulado na alçada múltipla (T44)
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador POST /admin/consentimentos/{consentId}/recusar']
+      parameters:
+        - name: consentId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Aplicado no Simulador e registrado na auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/simulador/consentimentos/{consentId}/revogacao:
+    post:
+      tags: [Simulador]
+      operationId: revogarConsentimentoDoSimulador
+      summary: Revoga; motivo fraude grava rejectedBy ASPSP (T44)
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador POST /admin/consentimentos/{consentId}/revogar']
+      parameters:
+        - name: consentId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+      responses:
+        '200':
+          description: Aplicado no Simulador e registrado na auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/simulador/recursos/{resourceId}/estado:
+    put:
+      tags: [Simulador]
+      operationId: mudarEstadoDoRecursoNoSimulador
+      summary: Estado oficial do recurso (AVAILABLE, UNAVAILABLE, TEMPORARILY_UNAVAILABLE ou PENDING_AUTHORISATION) (T44)
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador PUT /admin/recursos/{resourceId}/estado']
+      parameters:
+        - name: resourceId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+      responses:
+        '200':
+          description: Aplicado no Simulador e registrado na auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/simulador/receptoras:
+    get:
+      tags: [Simulador]
+      operationId: listarReceptorasDoSimulador
+      summary: Receptoras do Simulador, sem credenciais (T45)
+      x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['simulador GET /admin/receptoras']
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Dados fictícios do Simulador
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    post:
+      tags: [Simulador]
+      operationId: criarReceptoraDoSimulador
+      summary: Cadastra uma receptora; usuário e senha de teste só nesta resposta (T45, S-08)
+      description: O BFF não grava, não audita e não registra em log as credenciais de teste.
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador POST /admin/receptoras']
+      parameters:
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nome]
+              properties:
+                nome: { type: string }
+                organisationId: { type: string }
+      responses:
+        '201':
+          description: Receptora criada, com as credenciais de teste
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  organisationId: { type: string, x-classe: configuracao }
+                  nome: { type: string, x-classe: configuracao }
+                  usuario: { type: string, x-classe: configuracao }
+                  senha: { type: string, writeOnly: false, x-classe: configuracao }
+                  credencialDeTeste: { type: boolean, const: true, x-classe: configuracao }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+
+  /v1/simulador/receptoras/{organisationId}:
+    get:
+      tags: [Simulador]
+      operationId: obterReceptoraDoSimulador
+      summary: Uma receptora, sem credenciais (T45)
+      x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['simulador GET /admin/receptoras/{organisationId}']
+      parameters:
+        - name: organisationId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Dados fictícios do Simulador
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjetoDoSimulador' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
   /v1/configuracao/itens:
     get:
       tags: [Configuração]
@@ -1032,160 +1615,100 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '503': { $ref: '#/components/responses/ModuloIndisponivel' }
-
-  /v1/configuracao/propostas:
-    get:
+    put:
       tags: [Configuração]
-      operationId: listarPropostas
-      summary: Propostas de mudança (RN33)
-      x-perfis: [configuracao, engenharia]
-      parameters:
-        - name: situacao
-          in: query
-          schema: { $ref: '#/components/schemas/SituacaoDaProposta' }
-        - name: modulo
-          in: query
-          schema: { $ref: '#/components/schemas/Modulo' }
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Limite'
-        - $ref: '#/components/parameters/CorrelationId'
-      responses:
-        '200':
-          description: Propostas
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  itens: { type: array, items: { $ref: '#/components/schemas/Proposta' }, x-classe: configuracao }
-                  proximoCursor: { type: [string, 'null'], x-classe: configuracao }
-        '403': { $ref: '#/components/responses/SemPermissao' }
-    post:
-      tags: [Configuração]
-      operationId: proporMudanca
-      summary: Propõe uma mudança; aplica na hora se o item não pede segundo aprovador (RN31 a RN38)
+      operationId: alterarItemDeConfiguracao
+      summary: Muda o item na hora, com If-Match e X-Motivo, e grava a auditoria (RN31, RN35, RN36)
+      description: |
+        Não há segundo aprovador (Q06). O BFF confere os limites (RN38), chama o módulo dono com If-Match,
+        X-Usuario, X-Perfil e X-Motivo, e grava o registro de auditoria com o antes e o depois.
+        Item só leitura (ex.: mqd.retencao) responde 422 sem chamar o módulo. Uma transmissora sai da coleta
+        com `ativa = false`; não há remoção.
       x-perfis: [configuracao]
-      x-rota-no-modulo: ['mqd PUT /api/v1/configuracao/{secao} (retencao responde 405)', 'mqd POST /api/v1/reguas/{reguaId}/ativacao', 'pcm PUT /api/v1/metas', 'pcm PUT /api/v1/configuracao/antecedencias-de-alerta', 'pcm PUT /api/v1/canais-alerta', 'pcm POST /api/v1/versoes-regras', 'coletor PUT /api/v1/configuracao/{secao}', 'coletor POST /api/v1/transmissoras', 'coletor PATCH /api/v1/transmissoras/{organisationId}', 'simulador /admin/instituicoes, /admin/massa/perfis, /admin/cenarios']
+      x-rota-no-modulo: ['mqd PUT /api/v1/configuracao/{secao} (retencao: 405)', 'mqd POST /api/v1/reguas/{reguaId}/ativacao', 'pcm PUT /api/v1/metas', 'pcm PUT /api/v1/configuracao/antecedencias-de-alerta', 'pcm PUT /api/v1/canais-alerta', 'coletor PUT /api/v1/configuracao/{secao}', 'coletor PATCH /api/v1/transmissoras/{organisationId}', 'simulador PATCH /admin/instituicoes/{endereco}', 'simulador PUT /admin/massa/perfis/{nome}', 'simulador PUT /admin/cenarios/regras/{id}', 'simulador PUT /admin/cenarios/pacotes/{nome}', 'simulador POST /admin/cenarios/.../ligar e /desligar']
       parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Chave'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/XMotivo'
         - $ref: '#/components/parameters/CorrelationId'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/NovaProposta' }
+            schema: { $ref: '#/components/schemas/NovoValor' }
             examples:
               margemAmarela:
-                value:
-                  chave: pcm.metas
-                  operacao: alterar
-                  versaoBase: '"v12"'
-                  depois: { slaD1: { margemAmarelaPct: 70 } }
-                  motivo: SLA D+1 caindo perto do corte
-      responses:
-        '200':
-          description: Aplicada na hora (item sem segundo aprovador)
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Proposta' }
-        '201':
-          description: Proposta pendente de aprovação
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Proposta' }
-        '403': { $ref: '#/components/responses/SemPermissao' }
-        '409': { $ref: '#/components/responses/Conflito' }
-        '412': { $ref: '#/components/responses/VersaoMudou' }
-        '422': { $ref: '#/components/responses/Invalido' }
-
-  /v1/configuracao/propostas/{propostaId}:
-    get:
-      tags: [Configuração]
-      operationId: obterProposta
-      summary: Proposta com antes, depois e decisões
-      x-perfis: [configuracao, engenharia]
-      parameters:
-        - $ref: '#/components/parameters/PropostaId'
-        - $ref: '#/components/parameters/CorrelationId'
-      responses:
-        '200':
-          description: Proposta
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Proposta' }
-        '403': { $ref: '#/components/responses/SemPermissao' }
-        '404': { $ref: '#/components/responses/NaoEncontrado' }
-
-  /v1/configuracao/propostas/{propostaId}/aprovacao:
-    post:
-      tags: [Configuração]
-      operationId: aprovarProposta
-      summary: Segundo aprovador aprova; o BFF relê a versão e aplica (RN33 a RN35)
-      x-perfis: [configuracao]
-      x-rota-no-modulo: ['as mesmas de proporMudanca']
-      parameters:
-        - $ref: '#/components/parameters/PropostaId'
-        - $ref: '#/components/parameters/CorrelationId'
+                value: { valor: { slaD1: { margemAmarelaPct: 70 } } }
       responses:
         '200':
           description: Aplicada
+          headers:
+            ETag:
+              schema: { type: string }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Proposta' }
-        '403':
-          description: Sem permissão ou a pessoa é quem propôs ("Outra pessoa precisa aprovar")
+              schema: { $ref: '#/components/schemas/MudancaAplicada' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '412': { $ref: '#/components/responses/VersaoMudou' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
+        '428': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+    delete:
+      tags: [Configuração]
+      operationId: removerItemDeConfiguracao
+      summary: Remove um item que o módulo deixa remover (só no Simulador), com X-Motivo e auditoria
+      description: Vale para banco simulado (o Simulador apaga ou inativa), perfil de massa, distribuição, regra e pacote de cenário. Transmissora do Coletor não é removida (422, use ativa = false).
+      x-perfis: [configuracao]
+      x-rota-no-modulo: ['simulador DELETE /admin/instituicoes/{endereco}', 'simulador DELETE /admin/massa/perfis/{nome}', 'simulador DELETE /admin/massa/distribuicoes/{nome}', 'simulador DELETE /admin/cenarios/regras/{id}', 'simulador DELETE /admin/cenarios/pacotes/{nome}']
+      parameters:
+        - $ref: '#/components/parameters/Chave'
+        - $ref: '#/components/parameters/XMotivo'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Removido; o resultado do módulo vai em resultado
           content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problema' }
-        '409': { $ref: '#/components/responses/PropostaDesatualizada' }
+            application/json:
+              schema: { $ref: '#/components/schemas/MudancaAplicada' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409': { $ref: '#/components/responses/Conflito' }
         '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
 
-  /v1/configuracao/propostas/{propostaId}/recusa:
+  /v1/configuracao/colecoes/{colecao}:
     post:
       tags: [Configuração]
-      operationId: recusarProposta
-      summary: Segundo aprovador recusa, com motivo (RN33)
+      operationId: criarItemDeConfiguracao
+      summary: Cria um item numa coleção, na hora, com X-Motivo e auditoria
+      description: Coleções coletor.transmissoras, pcm.versoes-regras (cria uma versão nova), simulador.instituicoes, simulador.massa-perfis, simulador.cenarios-regras e simulador.cenarios-pacotes.
       x-perfis: [configuracao]
+      x-rota-no-modulo: ['coletor POST /api/v1/transmissoras', 'pcm POST /api/v1/versoes-regras', 'simulador POST /admin/instituicoes', 'simulador PUT /admin/massa/perfis/{nome}', 'simulador POST /admin/cenarios/regras', 'simulador PUT /admin/cenarios/pacotes/{nome}']
       parameters:
-        - $ref: '#/components/parameters/PropostaId'
+        - name: colecao
+          in: path
+          required: true
+          schema: { type: string, enum: [coletor.transmissoras, pcm.versoes-regras, simulador.instituicoes, simulador.massa-perfis, simulador.cenarios-regras, simulador.cenarios-pacotes] }
+        - $ref: '#/components/parameters/XMotivo'
         - $ref: '#/components/parameters/CorrelationId'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/Motivo' }
+            schema: { $ref: '#/components/schemas/NovoValor' }
       responses:
-        '200':
-          description: Recusada
+        '201':
+          description: Criado
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Proposta' }
+              schema: { $ref: '#/components/schemas/MudancaAplicada' }
         '403': { $ref: '#/components/responses/SemPermissao' }
         '409': { $ref: '#/components/responses/Conflito' }
-
-  /v1/configuracao/propostas/{propostaId}/cancelamento:
-    post:
-      tags: [Configuração]
-      operationId: cancelarProposta
-      summary: Quem propôs cancela enquanto pendente (RN33)
-      x-perfis: [configuracao]
-      parameters:
-        - $ref: '#/components/parameters/PropostaId'
-        - $ref: '#/components/parameters/CorrelationId'
-      responses:
-        '200':
-          description: Cancelada
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Proposta' }
-        '403': { $ref: '#/components/responses/SemPermissao' }
-        '409': { $ref: '#/components/responses/Conflito' }
+        '422': { $ref: '#/components/responses/RecusadaPeloModulo' }
 
   /v1/configuracao/auditoria:
     get:
       tags: [Configuração]
       operationId: listarAuditoria
-      summary: Quem mudou o quê, quando, antes e depois (RN36)
+      summary: Quem mudou o quê, quando, antes, depois e motivo; configuração e operação (RN36)
       x-perfis: [configuracao, engenharia]
       x-rota-no-modulo: ['mqd GET /api/v1/configuracao/historico', 'pcm GET /api/v1/historico', 'coletor GET /api/v1/configuracao/historico', 'coletor GET /api/v1/auditoria', 'simulador GET /admin/instituicoes/{endereco}/historico']
       parameters:
@@ -1195,6 +1718,9 @@ paths:
         - name: chave
           in: query
           schema: { type: string }
+        - name: tipo
+          in: query
+          schema: { type: string, enum: [configuracao, operacao] }
         - name: usuario
           in: query
           schema: { type: string }
@@ -1247,7 +1773,7 @@ components:
       type: apiKey
       in: header
       name: X-Perfil-Teste
-      description: Só no modo local (RN05). Valores atendimento, configuracao ou engenharia.
+      description: Só no modo local (RN05). Valores atendimento, configuracao ou engenharia; mais de um separados por vírgula (Q05).
     usuarioDeTeste:
       type: apiKey
       in: header
@@ -1266,6 +1792,12 @@ components:
       in: header
       required: true
       schema: { type: string, format: uuid }
+    XMotivo:
+      name: X-Motivo
+      in: header
+      required: true
+      description: Motivo da mudança, obrigatório em toda escrita; vai ao módulo e à auditoria (RN35).
+      schema: { type: string, minLength: 10, maxLength: 1000 }
     IfMatch:
       name: If-Match
       in: header
@@ -1292,11 +1824,6 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    PropostaId:
-      name: propostaId
-      in: path
-      required: true
-      schema: { type: string }
     Chave:
       name: chave
       in: path
@@ -1371,13 +1898,8 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problema' }
-    PropostaDesatualizada:
-      description: '"O valor mudou desde a proposta. Peça uma nova." (RN34)'
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problema' }
     RecusadaPeloModulo:
-      description: O módulo dono recusou o valor; a mensagem dele vai em detail (RN35).
+      description: Valor inválido, item só leitura, motivo ausente ou o módulo dono recusou; a mensagem do módulo vai em detail e a tentativa fica na auditoria (RN35).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problema' }
@@ -1927,76 +2449,53 @@ components:
         chave: { type: string, x-classe: configuracao }
         modulo: { $ref: '#/components/schemas/Modulo', x-classe: configuracao }
         nome: { type: string, x-classe: configuracao }
-        pedeSegundoAprovador: { type: boolean, x-classe: configuracao }
         somenteLeitura: { type: boolean, description: 'Ex.: mqd.retencao', x-classe: configuracao }
         versao: { type: [string, 'null'], description: ETag do módulo dono, x-classe: configuracao }
         valor: { type: [object, 'null'], x-classe: configuracao }
-        propostaPendente: { type: [string, 'null'], description: propostaId, x-classe: configuracao }
         ultimaMudanca:
           type: [object, 'null']
           x-classe: configuracao
           properties:
-            propostoPor: { type: string, x-classe: configuracao }
-            aprovadoPor: { type: [string, 'null'], x-classe: configuracao }
+            usuario: { type: string, x-classe: configuracao }
+            motivo: { type: string, x-classe: configuracao }
             em: { type: string, format: date-time, x-classe: configuracao }
 
-    NovaProposta:
+    NovoValor:
       type: object
-      required: [chave, operacao, motivo]
+      required: [valor]
       properties:
-        chave: { type: string }
-        operacao:
-          type: string
-          enum: [alterar, criar, remover]
-          description: pcm.versoes-regras aceita só criar (nova versão). coletor.transmissoras não aceita remover (use alterar com ativa = false). mqd.retencao não aceita proposta (405 no módulo, 422 no BFF).
-        versaoBase: { type: [string, 'null'], description: ETag lido; obrigatório em alterar e remover }
-        depois: { type: [object, 'null'] }
-        motivo: { type: string, minLength: 10, maxLength: 1000 }
+        valor: { type: object, description: Valor novo inteiro do item ou do membro da coleção }
 
-    SituacaoDaProposta:
-      type: string
-      enum: [PENDENTE, APLICADA, RECUSADA, CANCELADA, VENCIDA, DESATUALIZADA, RECUSADA_PELO_MODULO]
-
-    Proposta:
+    MudancaAplicada:
       type: object
       properties:
-        propostaId: { type: string, x-classe: configuracao }
         chave: { type: string, x-classe: configuracao }
-        modulo: { $ref: '#/components/schemas/Modulo', x-classe: configuracao }
-        operacao: { type: string, x-classe: configuracao }
-        versaoBase: { type: [string, 'null'], x-classe: configuracao }
-        antes: { type: [object, 'null'], x-classe: configuracao }
-        depois: { type: [object, 'null'], x-classe: configuracao }
-        motivo: { type: string, x-classe: configuracao }
-        propostoPor: { type: string, x-classe: configuracao }
-        pedeSegundoAprovador: { type: boolean, x-classe: configuracao }
-        situacao: { $ref: '#/components/schemas/SituacaoDaProposta', x-classe: configuracao }
-        criadaEm: { type: string, format: date-time, x-classe: configuracao }
-        venceEm: { type: [string, 'null'], format: date-time, x-classe: configuracao }
-        decisoes:
-          type: array
-          x-classe: configuracao
-          items:
-            type: object
-            properties:
-              usuario: { type: string, x-classe: configuracao }
-              decisao: { type: string, enum: [aprovar, recusar, cancelar], x-classe: configuracao }
-              motivo: { type: [string, 'null'], x-classe: configuracao }
-              em: { type: string, format: date-time, x-classe: configuracao }
-        mensagemDoModulo: { type: [string, 'null'], x-classe: configuracao }
+        versao: { type: [string, 'null'], description: 'ETag novo do módulo', x-classe: configuracao }
+        resultado: { type: [object, 'null'], description: 'Resposta do módulo, sem segredo', x-classe: configuracao }
+        auditoriaId: { type: string, x-classe: configuracao }
+
+    ObjetoDoSimulador:
+      type: object
+      description: Dado fictício do Simulador, como a administração dele devolve; sem credenciais (RN40a).
+      additionalProperties: true
+      x-classe: configuracao
 
     RegistroDeAuditoria:
       type: object
       properties:
         id: { type: string, x-classe: configuracao }
+        tipo: { type: string, enum: [configuracao, operacao], x-classe: configuracao }
         em: { type: string, format: date-time, x-classe: configuracao }
+        usuario: { type: string, x-classe: configuracao }
+        perfil: { type: string, x-classe: configuracao }
         modulo: { $ref: '#/components/schemas/Modulo', x-classe: configuracao }
         chave: { type: string, x-classe: configuracao }
-        propostoPor: { type: string, x-classe: configuracao }
-        aprovadoPor: { type: [string, 'null'], x-classe: configuracao }
+        operacao: { type: string, enum: [alterar, criar, remover, acao], x-classe: configuracao }
         antes: { type: [object, 'null'], x-classe: configuracao }
         depois: { type: [object, 'null'], x-classe: configuracao }
         motivo: { type: string, x-classe: configuracao }
         resultado: { type: string, enum: [aplicada, recusada_pelo_modulo], x-classe: configuracao }
-        propostaId: { type: [string, 'null'], x-classe: configuracao }
+        resultadoPorItem: { type: [array, 'null'], items: { type: object }, x-classe: configuracao }
+        versaoAnterior: { type: [string, 'null'], x-classe: configuracao }
+        versaoNova: { type: [string, 'null'], x-classe: configuracao }
         correlationId: { type: string, x-classe: configuracao }

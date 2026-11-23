@@ -8,8 +8,8 @@ Proposta de organização para quando a implementação começar. Nada aqui é c
 ```mermaid
 flowchart LR
   api["<b>Backoffice.Bff.Api</b><br/><small>rotas /v1, identidade, matriz,<br/>Swagger UI, problem+json</small>"]
-  app["<b>Backoffice.Bff.Aplicacao</b><br/><small>casos de uso: buscar, escalar,<br/>detalhar, propor, aprovar</small>"]
-  dom["<b>Backoffice.Bff.Dominio</b><br/><small>perfis, semáforo, frases,<br/>proposta, auditoria</small>"]
+  app["<b>Backoffice.Bff.Aplicacao</b><br/><small>casos de uso: buscar, escalar,<br/>detalhar, mudar configuração</small>"]
+  dom["<b>Backoffice.Bff.Dominio</b><br/><small>perfis, semáforo, frases,<br/>auditoria</small>"]
   inf["<b>Backoffice.Bff.Infra</b><br/><small>MongoDB, adaptadores dos módulos,<br/>ferramenta de chamados, pseudonimizador</small>"]
   tst["<b>tests/</b><br/><small>domínio, contrato, Gherkin (Reqnroll),<br/>integração com Testcontainers</small>"]
 
@@ -99,24 +99,12 @@ classDiagram
   class ItemDeConfiguracao {
     +string Chave
     +string Modulo
-    +bool PedeSegundoAprovador
-  }
-  class Proposta {
-    +string PropostaId
-    +string Chave
-    +string VersaoBase
-    +json Antes
-    +json Depois
-    +string Motivo
-    +string PropostoPor
-    +SituacaoDaProposta Situacao
-    +Aprovar(Usuario)
-    +Recusar(Usuario, string)
+    +bool SomenteLeitura
   }
   class RegistroDeAuditoria {
     +string Id
-    +string PropostoPor
-    +string AprovadoPor
+    +string Tipo "configuracao ou operacao"
+    +string Usuario
     +DateTime Quando
     +string Modulo
     +string Chave
@@ -144,8 +132,7 @@ classDiagram
   ResultadoDoCliente --> Frase
   Caso --> Busca
   Chamado --> Caso
-  Proposta --> ItemDeConfiguracao
-  RegistroDeAuditoria --> Proposta
+  RegistroDeAuditoria --> ItemDeConfiguracao
   AcessoAoCorpo --> Justificativa
 ```
 
@@ -159,22 +146,9 @@ classDiagram
 | `IPseudonimizador` | Componente de pseudônimo do Coletor ([C-02](../../01-requisitos/apis-necessarias-dos-modulos.md#c-02)); no local, chave falsa fixa | Busca |
 | `IFerramentaDeChamados` | A definir pelo time de infra; no local, falsa | Escalonamento |
 | `IRelogio` | Relógio do sistema; nos testes, fixo | Semáforo, vencimentos |
-| `IRepositorio*` | MongoDB | Buscas, casos, chamados, propostas, auditoria, acessos |
+| `IRepositorio*` | MongoDB | Buscas, casos, chamados, auditoria, acessos |
 
 ## Estado das entidades
-```mermaid
-stateDiagram-v2
-  [*] --> PENDENTE: proposta de item com segundo aprovador
-  [*] --> APLICADA: item sem segundo aprovador, aceito pelo módulo
-  PENDENTE --> APLICADA: aprovada e aceita pelo módulo
-  PENDENTE --> RECUSADA: segundo aprovador recusa
-  PENDENTE --> CANCELADA: quem propôs cancela
-  PENDENTE --> VENCIDA: 7 dias sem decisão
-  PENDENTE --> DESATUALIZADA: versão mudou antes de aplicar
-  PENDENTE --> RECUSADA_PELO_MODULO: módulo responde 422
-  APLICADA --> [*]
-```
-
 ```mermaid
 stateDiagram-v2
   [*] --> PENDENTE_DE_ENVIO: escalar

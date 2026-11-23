@@ -14,7 +14,7 @@ As telas **não são desenvolvidas aqui**. Elas ficam dentro do **portal interno
 ## Problema
 - Hoje, quando um cliente reclama que os dados de outro banco não chegaram, o atendimento não tem onde olhar. A pergunta vai para a engenharia, que procura em vários sistemas.
 - Cada módulo da plataforma tem as suas telas planejadas (menus MQD, PCM e Coletor), mas sem um lugar comum, sem perfis e sem um jeito único de auditar quem mudou o quê.
-- Uma mudança de meta, de prazo de alerta ou de cota muda o que a plataforma avisa. Ela precisa de registro e, nos casos sensíveis, de uma segunda pessoa.
+- Uma mudança de meta, de prazo de alerta ou de cota muda o que a plataforma avisa. Ela precisa de registro: quem, quando, antes, depois e por quê.
 
 ## Objetivos
 1. O **Atendimento (N1)** responde ao cliente em linguagem simples, sem ver nada técnico, e escala para a Engenharia com o caso já preenchido.
@@ -25,7 +25,7 @@ As telas **não são desenvolvidas aqui**. Elas ficam dentro do **portal interno
 
 ## Escopo
 **Dentro:**
-- BFF do back-office: contrato, regras, perfis, matriz, auditoria, aprovações, chamados e justificativas de acesso ao corpo.
+- BFF do back-office: contrato, regras, perfis, matriz, auditoria, chamados e justificativas de acesso ao corpo.
 - Descrição das telas de cada perfil no portal interno, para o time do portal construir com o design system corporativo (React) e a biblioteca de componentes corporativa.
 - Lista dos endpoints que cada módulo precisa oferecer ao BFF.
 

@@ -28,10 +28,10 @@ O valor digitado só volta para a tela mascarado (por exemplo, `***.456.789-**`)
 A tela do Atendimento não mostra JSON, status HTTP, nome de campo, código de erro, nome de endpoint nem identificador técnico. Tudo vira frase. As frases saem do BFF, de um catálogo versionado ([ADR-008](../05-adr/ADR-008-frases-do-atendimento-no-bff.md)).
 
 ## <a id="pr07"></a>PR07 — Configuração não vê dado de cliente
-O perfil Configuração altera a plataforma, mas nunca vê busca de cliente, linha do tempo, chamada, `fapiInteractionId`, `consentId` nem corpo de resposta. Ele vê só indicadores agregados, para calibrar metas. O BFF corta esses campos na resposta, não só esconde a tela ([RN03](../01-requisitos/regras-de-negocio.md#rn03)).
+O perfil Configuração altera a plataforma, mas nunca vê busca de cliente, linha do tempo, chamada, `fapiInteractionId`, `consentId` nem corpo de resposta. Ele vê só indicadores agregados, para calibrar metas. O BFF corta esses campos na resposta, não só esconde a tela ([RN03](../01-requisitos/regras-de-negocio.md#rn03)). Quem tem também outro perfil recebe a união das permissões ([RN02](../01-requisitos/regras-de-negocio.md#rn02)). A massa do Simulador é fictícia e não conta como dado de cliente ([RN40a](../01-requisitos/regras-de-negocio.md#rn40a)).
 
 ## <a id="pr08"></a>PR08 — Toda mudança é auditada
-Toda mudança feita pelo back-office grava quem, quando, o antes, o depois e o motivo, no BFF e no histórico do módulo. Metas, prazos de alerta e cota pedem um segundo aprovador ([ADR-007](../05-adr/ADR-007-mudanca-com-segundo-aprovador.md)). O segundo aprovador é uma proposta: o usuário não teve preferência.
+Toda mudança feita pelo back-office vale na hora e grava quem, quando, o antes, o depois e o motivo (`X-Motivo`), no BFF e no histórico do módulo. Não há segundo aprovador ([Q06](../07-gerenciamento/perguntas.md#q06); o [ADR-007](../05-adr/ADR-007-mudanca-com-segundo-aprovador.md) foi rejeitado).
 
 ## <a id="pr09"></a>PR09 — Corpo bruto só com justificativa e dentro dos 7 dias
 A Engenharia vê o corpo da resposta mascarado por padrão. O bruto só aparece com justificativa registrada e dentro dos 7 dias em que o corpo bruto existe no log do Validador MQD. **Pendente do jurídico** ([Q03](../07-gerenciamento/perguntas.md#q03)): até a aprovação, o acesso ao bruto fica desligado.

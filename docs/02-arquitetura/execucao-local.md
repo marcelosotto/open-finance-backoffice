@@ -13,7 +13,7 @@ O back-office roda 100% local com `docker compose` ([PR10](../00-visao-geral/pre
 | Ferramenta de chamados falsa | Dentro do BFF: grava o chamado no MongoDB e devolve `LOCAL-nnnn` | — |
 
 ## Perfil fixo de teste
-No modo local, o BFF aceita a identidade por cabeçalho, sem token ([RN05](../01-requisitos/regras-de-negocio.md#rn05)):
+No modo local, o BFF aceita a identidade por cabeçalho, sem token ([RN05](../01-requisitos/regras-de-negocio.md#rn05)). `X-Perfil-Teste` aceita mais de um perfil, separados por vírgula:
 
 ```http
 GET /v1/eu HTTP/1.1
@@ -25,7 +25,8 @@ X-Usuario-Teste: bruna.teste
 | Perfil de teste | Usuário sugerido | Para testar |
 |---|---|---|
 | `atendimento` | `bruna.teste` | Busca, resultado, escalar |
-| `configuracao` | `caio.teste` e `livia.teste` | Mudança e segundo aprovador (dois usuários diferentes) |
+| `configuracao` | `caio.teste` e `livia.teste` | Mudança auditada, concorrência (`If-Match`) e Simulador |
+| `configuracao,engenharia` | `igor.config.teste` | Perfis combinados: união das permissões ([RN02](../01-requisitos/regras-de-negocio.md#rn02)) |
 | `engenharia` | `igor.teste` | Detalhe técnico, corpo, menus |
 
 O Swagger UI tem os dois cabeçalhos como parâmetros de segurança, para escolher o perfil antes de chamar.

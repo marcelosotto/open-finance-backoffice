@@ -6,7 +6,7 @@ Relacionados: [regras de negócio](../regras-de-negocio.md) · [requisitos](../r
 | Ator | Descrição |
 |---|---|
 | **Atendimento** | Atendente N1 (Bruna). Perfil `atendimento` |
-| **Configuração** | Quem altera a plataforma (Caio) e quem aprova (Lívia). Perfil `configuracao` |
+| **Configuração** | Quem altera a plataforma (Caio, Lívia). Perfil `configuracao` |
 | **Engenharia** | Engenheiro de Open Finance (Igor). Perfil `engenharia` |
 | **Portal interno** | Front-end da instituição. Faz o login e envia a identidade e o perfil ao BFF |
 | **Módulos** | Validador MQD, Validador PCM, Coletor e Simulador, pelas APIs de consulta e configuração |
@@ -37,14 +37,13 @@ flowchart LR
   end
   subgraph Conf["Configuração"]
     UC07[UC07 Mudar configuração]
-    UC08[UC08 Aprovar mudança]
     UC09[UC09 Consultar a auditoria]
   end
 
   PO --> UC01
   AT --> UC02 & UC03 & UC04
   EN --> UC02 & UC03 & UC04 & UC05 & UC06 & UC09 & UC10
-  CF --> UC07 & UC08 & UC09
+  CF --> UC07 & UC09
   EN --> UC11
 ```
 
@@ -170,31 +169,19 @@ Todos começam como **Rascunho**.
 ### <a id="uc07"></a>UC07 — Mudar configuração
 - **Status:** Rascunho
 - **Ator:** Configuração
-- **Objetivo:** ajustar a plataforma sem deploy e com registro.
+- **Objetivo:** ajustar a plataforma sem deploy, com registro de tudo.
 - **Fluxo principal:**
   1. Caio abre o item (por exemplo, "Instituições e endpoints da coleta") e vê o valor atual e a versão.
   2. Muda o valor e escreve o motivo.
   3. O BFF confere os limites ([RN38](../regras-de-negocio.md#rn38)) e mostra o antes e o depois.
-  4. Caio confirma. Se o item não pede segundo aprovador, o BFF aplica no módulo e grava a auditoria.
-  5. Se pede, vira proposta pendente ([UC08](#uc08)).
+  4. Caio confirma. O BFF aplica no módulo na hora, com `If-Match` e `X-Motivo`, e grava a auditoria.
 - **Fluxo alternativo — alguém mudou antes:** 412 "Alguém mudou este item antes de você. Recarregue."
-- **Exceções:** valor fora do limite oficial: 422 com a regra; certificado colado no lugar da referência: 422 "Informe só a referência do cofre".
-- **Regras:** [RN31](../regras-de-negocio.md#rn31), [RN32](../regras-de-negocio.md#rn32), [RN35](../regras-de-negocio.md#rn35) a [RN40](../regras-de-negocio.md#rn40).
+- **Fluxo alternativo — Simulador:** a mesma regra vale para bancos, perfis, cenários, massa, consentimentos e receptoras ([RN40a](../regras-de-negocio.md#rn40a)).
+- **Exceções:** sem motivo: 422; valor fora do limite oficial: 422 com a regra; certificado colado no lugar da referência: 422 "Informe só a referência do cofre"; o módulo recusa: 422 com a mensagem dele, registrado na auditoria.
+- **Regras:** [RN31](../regras-de-negocio.md#rn31), [RN32](../regras-de-negocio.md#rn32), [RN35](../regras-de-negocio.md#rn35) a [RN40a](../regras-de-negocio.md#rn40a).
 
 ### <a id="uc08"></a>UC08 — Aprovar mudança
-- **Status:** Rascunho (o segundo aprovador é proposta)
-- **Ator:** Configuração (segunda pessoa)
-- **Objetivo:** duas pessoas para mudar meta, prazo de alerta ou cota.
-- **Fluxo principal:**
-  1. Lívia abre "Aprovações" e vê a proposta de Caio, com o antes, o depois e o motivo.
-  2. Aprova.
-  3. O BFF lê o item de novo no módulo; a versão é a mesma da proposta.
-  4. O BFF aplica, com Caio como autor e Lívia como aprovadora, e grava a auditoria.
-- **Fluxo alternativo — recusa:** Lívia recusa com motivo; nada muda.
-- **Fluxo alternativo — desatualizada:** a versão mudou desde a proposta; ela fica `DESATUALIZADA` e não é aplicada ([RN34](../regras-de-negocio.md#rn34)).
-- **Fluxo alternativo — vencida:** sem decisão em 7 dias, a proposta vence.
-- **Exceções:** Caio tenta aprovar a própria proposta: 403 "Outra pessoa precisa aprovar"; o módulo recusa: `RECUSADA_PELO_MODULO` com a mensagem dele.
-- **Regras:** [RN33](../regras-de-negocio.md#rn33) a [RN36](../regras-de-negocio.md#rn36).
+- **Status:** Removido em 23/11/2026: não há segundo aprovador ([Q06](../../07-gerenciamento/perguntas.md#q06)).
 
 ### <a id="uc09"></a>UC09 — Consultar a auditoria
 - **Status:** Rascunho

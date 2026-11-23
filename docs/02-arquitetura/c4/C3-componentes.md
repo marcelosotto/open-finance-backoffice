@@ -24,7 +24,7 @@ flowchart TB
     lt["<b>Linha do tempo</b><br/><small>agrupa fatos · catálogo de frases</small>"]
     esc["<b>Escalonamento</b><br/><small>caso, chamado, caixa de saída</small>"]
     corpo["<b>Corpo</b><br/><small>mascarado · bruto com justificativa</small>"]
-    cfg["<b>Configuração</b><br/><small>catálogo de itens, propostas,<br/>aprovação, aplicação</small>"]
+    cfg["<b>Configuração</b><br/><small>catálogo de itens, aplicação<br/>na hora, auditoria</small>"]
     aud["<b>Auditoria e acessos</b><br/><small>só inserção</small>"]
 
     subgraph adap["Adaptadores de módulo"]
@@ -62,7 +62,7 @@ flowchart TB
 | Linha do tempo | Transforma fatos em frases do catálogo, agrupa e escolhe o "o que dizer" | [RN22](../../01-requisitos/regras-de-negocio.md#rn22) a [RN27](../../01-requisitos/regras-de-negocio.md#rn27), [ADR-008](../../05-adr/ADR-008-frases-do-atendimento-no-bff.md) |
 | Escalonamento | Transforma a busca em caso, monta o chamado sem dado do cliente e usa a caixa de saída para o reenvio | [RN28](../../01-requisitos/regras-de-negocio.md#rn28) a [RN30a](../../01-requisitos/regras-de-negocio.md#rn30a) |
 | Corpo | Corpo mascarado pelo MQD; bruto com justificativa, janela de 7 dias e acesso de 15 min | [RN43](../../01-requisitos/regras-de-negocio.md#rn43) a [RN45](../../01-requisitos/regras-de-negocio.md#rn45) |
-| Configuração | Catálogo de itens com módulo dono e regra de aprovação; propostas; aplicação com `If-Match` e cabeçalhos de autoria | [RN31](../../01-requisitos/regras-de-negocio.md#rn31) a [RN40](../../01-requisitos/regras-de-negocio.md#rn40), [ADR-007](../../05-adr/ADR-007-mudanca-com-segundo-aprovador.md) |
+| Configuração | Catálogo de itens com módulo dono e rota no módulo; aplicação na hora com `If-Match`, `X-Usuario` e `X-Motivo`; operações do Simulador (massa, consentimentos, receptoras) | [RN31](../../01-requisitos/regras-de-negocio.md#rn31), [RN32](../../01-requisitos/regras-de-negocio.md#rn32), [RN35](../../01-requisitos/regras-de-negocio.md#rn35) a [RN40a](../../01-requisitos/regras-de-negocio.md#rn40a) |
 | Auditoria e acessos | Registro imutável de mudanças, de buscas, de casos e de corpo bruto | [RN16](../../01-requisitos/regras-de-negocio.md#rn16), [RN36](../../01-requisitos/regras-de-negocio.md#rn36) |
 | Adaptadores de módulo | Cliente HTTP por módulo, com tempo máximo, disjuntor, `X-Correlation-Id`, `X-Usuario` e tradução de erro para `application/problem+json` | [T-02](../../01-requisitos/apis-necessarias-dos-modulos.md#t-02) a [T-05](../../01-requisitos/apis-necessarias-dos-modulos.md#t-05) |
 | Ferramenta de chamados | Interface única; a implementação real depende do time de infra. No local, uma ferramenta falsa grava o chamado no MongoDB e devolve um número `LOCAL-nnnn` | [Q01](../../07-gerenciamento/perguntas.md#q01) |

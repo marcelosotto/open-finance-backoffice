@@ -8,7 +8,7 @@ Texto para usar no `/speckit-constitution`, depois de aprovar as premissas e as 
 4. **A regra fica no módulo dono** ([PR04](../00-visao-geral/premissas.md#pr04)).
 5. **Documento e conta só em HMAC**, calculado pelo componente de pseudônimo do Coletor, nunca em log, URL, banco ou chamado ([PR05](../00-visao-geral/premissas.md#pr05)).
 6. **Matriz por rota e por campo**, gerada do contrato; Atendimento sem técnico, Configuração sem cliente ([PR06](../00-visao-geral/premissas.md#pr06), [PR07](../00-visao-geral/premissas.md#pr07)).
-7. **Toda mudança auditada**; metas, prazos de alerta e cota com segundo aprovador ([PR08](../00-visao-geral/premissas.md#pr08)).
+7. **Toda mudança vale na hora e fica auditada**, com quem, quando, antes, depois e `X-Motivo`; não há segundo aprovador ([PR08](../00-visao-geral/premissas.md#pr08)).
 8. **Corpo bruto só com justificativa, dentro dos 7 dias, desligado até o jurídico** ([PR09](../00-visao-geral/premissas.md#pr09)).
 9. **Degradar sem esconder:** módulo fora vira aviso e cinza, nunca verde ([PR12](../00-visao-geral/premissas.md#pr12)).
 10. **Anonimato:** nenhum nome, marca, sistema, domínio ou dado que identifique a instituição dona da plataforma; ela é "a instituição" ou "Instituição A"; as outras têm nomes fictícios; o fornecedor de Open Finance fica sem nome ([PR11](../00-visao-geral/premissas.md#pr11)).

@@ -10,7 +10,7 @@ flowchart TB
 
   portal["<b>Portal interno da instituição</b><br/><small>login, perfis, permissões, menu<br/>design system corporativo (React)</small>"]
 
-  bff["<b>BFF do back-office</b><br/><small>este repositório<br/>matriz, frases, aprovações, auditoria</small>"]
+  bff["<b>BFF do back-office</b><br/><small>este repositório<br/>matriz, frases, auditoria</small>"]
 
   subgraph plat["Plataforma de consumo de Open Finance"]
     mqd["<b>Validador MQD</b>"]

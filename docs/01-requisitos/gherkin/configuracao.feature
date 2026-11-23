@@ -1,6 +1,6 @@
 # language: pt
 # Perfil: configuracao
-# Casos de uso: UC07, UC08, UC09 — ../casos-de-uso/README.md
+# Casos de uso: UC07, UC09 — ../casos-de-uso/README.md
 # Regras (RNxx): ../regras-de-negocio.md
 Funcionalidade: Configuração da plataforma
   Como analista de configuração
@@ -17,6 +17,19 @@ Funcionalidade: Configuração da plataforma
     Então a mudança deve valer na hora no Coletor
     E a auditoria deve registrar Caio, a hora, o antes, o depois e o motivo
 
+  # RN32, RN35, Q06
+  Cenário: Mudar a margem amarela vale na hora, sem segundo aprovador
+    Quando Caio muda a margem amarela do SLA D+1 de 80% para 70% da folga com o motivo "SLA D+1 caindo perto do corte"
+    Então o Validador PCM deve receber a mudança com "X-Usuario" de Caio e o "X-Motivo"
+    E o BFF não deve enviar "X-Aprovador" nem "X-Proposta-Id"
+    E a auditoria deve registrar Caio, a hora, o antes, o depois e o motivo
+
+  # RN35
+  Cenário: Mudança sem motivo
+    Quando Caio tenta salvar a cota da coleta sem motivo
+    Então ele deve ver "Escreva o motivo da mudança"
+    E nada deve ser enviado ao Coletor
+
   # RN32, C-08
   Cenário: Tirar uma transmissora da coleta
     Dado a transmissora "Banco Beta" ativa
@@ -29,6 +42,7 @@ Funcionalidade: Configuração da plataforma
     Quando Caio informa a referência "cofre://open-finance/coleta/banco-inexistente"
     Então o Coletor deve recusar
     E Caio deve ver a mensagem do Coletor
+    E a auditoria deve registrar a tentativa como "recusada pelo módulo"
 
   # RN32, M-12
   Cenário: Retenção do MQD só leitura
@@ -48,61 +62,29 @@ Funcionalidade: Configuração da plataforma
     Então ele deve ver "Informe só a referência do cofre"
     E nada deve ser enviado ao Coletor
 
-  # RN32, RN33
-  Cenário: Mudar a margem amarela pede segundo aprovador
-    Quando Caio muda a margem amarela do SLA D+1 de 80% para 70% da folga
-    Então a mudança deve ficar pendente de aprovação
-    E o Validador PCM não deve ser chamado
-
-  # RN33, RN35
-  Cenário: Lívia aprova
-    Dado a proposta de Caio para a margem amarela, pendente
-    Quando Lívia aprova
-    Então o BFF deve aplicar no Validador PCM com Caio como autor e Lívia como aprovadora
-    E a auditoria deve registrar os dois, o antes e o depois
-
-  # RN33
-  Cenário: Ninguém aprova a própria proposta
-    Dado a proposta de Caio para a cota da coleta, pendente
-    Quando Caio tenta aprovar
-    Então ele deve ver "Outra pessoa precisa aprovar"
-
-  # RN34
-  Cenário: Proposta desatualizada
-    Dado a proposta de Caio para a antecedência dos alertas, feita sobre a versão "v3"
-    E que o item foi para a versão "v4" depois disso
-    Quando Lívia aprova
-    Então a proposta deve ficar "desatualizada"
-    E nada deve mudar no Validador PCM
-
-  # RN33
-  Cenário: Proposta vencida
-    Dado uma proposta pendente há 7 dias
-    Quando o prazo termina
-    Então a proposta deve ficar "vencida" e não pode mais ser aprovada
-
   # RN38
-  Esquema do Cenário: Limites que o BFF confere antes de propor
-    Quando Caio propõe <mudanca>
+  Esquema do Cenário: Limites que o BFF confere antes de aplicar
+    Quando Caio muda <mudanca>
     Então ele deve ver "<mensagem>"
+    E nada deve ser enviado ao módulo
 
     Exemplos:
       | mudanca                                         | mensagem                                                  |
-      | a meta interna do SLA D+1 em 94%                 | A meta interna não pode ser mais frouxa que a oficial (95%) |
-      | o amarelo do semáforo do MQD em 90%             | O amarelo do MQD não pode ficar abaixo de 95%             |
-      | o teto da coleta em 80% e a parada total em 70% | O teto da coleta precisa ser menor que a parada pelo total |
-      | a antecedência do alerta de D+1 em 0 hora       | A antecedência precisa ser maior que zero                 |
+      | a meta interna do SLA D+1 para 94%               | A meta interna não pode ser mais frouxa que a oficial (95%) |
+      | o amarelo do semáforo do MQD para 90%           | O amarelo do MQD não pode ficar abaixo de 95%             |
+      | o teto da coleta para 80% e a parada total para 70% | O teto da coleta precisa ser menor que a parada pelo total |
+      | a antecedência do alerta de D+1 para 0 hora     | A antecedência precisa ser maior que zero                 |
 
   # RN35
   Cenário: O módulo recusa
-    Dado a proposta aprovada de Caio para os gatilhos do MQD
-    Quando o Validador MQD responde que o valor é inválido
-    Então a proposta deve ficar "recusada pelo módulo" com a mensagem dele
+    Quando Caio muda os gatilhos do MQD e o Validador MQD responde que o valor é inválido
+    Então Caio deve ver a mensagem do Validador MQD
+    E a auditoria deve registrar a tentativa como "recusada pelo módulo"
 
   # RN31
   Cenário: Alguém mudou antes
     Dado que Caio abriu os filtros da biblioteca na versão "v2"
-    E que outra pessoa mudou para a versão "v3"
+    E que Lívia mudou para a versão "v3"
     Quando Caio salva a mudança dele
     Então ele deve ver "Alguém mudou este item antes de você. Recarregue para ver o valor atual."
 
@@ -122,13 +104,31 @@ Funcionalidade: Configuração da plataforma
     Quando Caio muda o perfil do banco simulado "banco-lento" para "instavel"
     Então o Simulador deve receber a mudança com "x-sim-autor" igual ao usuário de Caio
 
+  # RN40a, Q13
+  Cenário: Criar um lote de massa no Simulador
+    Quando Caio cria um lote de 200 clientes do perfil "pj-alcadas" no "banco-estavel" com o motivo "teste de alçada"
+    Então o Simulador deve receber o lote
+    E a auditoria deve registrar a operação com o motivo
+
+  # RN40a, Q13
+  Cenário: Criar consentimento de teste no Simulador
+    Dado um cliente fictício do "banco-estavel"
+    Quando Caio cria um consentimento com as permissões de contas para a receptora padrão
+    Então ele deve ver o consentimento criado com o estado do Simulador
+
+  # RN40a, Q13
+  Cenário: Credenciais de teste da receptora aparecem uma vez
+    Quando Caio cadastra a receptora "App de testes"
+    Então ele deve ver o usuário e a senha de teste uma vez
+    E a auditoria e os logs do BFF não devem ter a senha
+
   # PR07, RN03
   Cenário: Configuração não vê cliente
     Quando Caio tenta abrir a busca do Atendimento
     Então ele deve ver "Seu perfil não tem acesso a esta tela."
     E as respostas do BFF para Caio não devem ter nenhum campo das classes "cliente", "tecnico" ou "corpo"
 
-  # RN52
+  # RN52, Q08
   Cenário: Painel agregado para calibrar meta
     Quando Caio abre a visão geral do PCM
     Então ele deve ver os indicadores do dia por endpoint
@@ -137,4 +137,4 @@ Funcionalidade: Configuração da plataforma
   # RN36
   Cenário: Auditoria
     Quando Lívia filtra a auditoria por "Validador PCM" na última semana
-    Então ela deve ver cada mudança com quem propôs, quem aprovou, quando, o antes e o depois
+    Então ela deve ver cada mudança com quem mudou, quando, o antes, o depois e o motivo

@@ -21,14 +21,18 @@ Relacionados: [matriz de permissões](../01-requisitos/matriz-de-permissoes.md) 
  │                 │    │  · Configuração │    │                 │
  │                 │    │  · Instituições │    │                 │
  │                 │    │ Simulador       │    │                 │
+ │                 │    │  · Bancos/perfis│    │                 │
+ │                 │    │  · Cenários     │    │                 │
+ │                 │    │  · Massa        │    │                 │
+ │                 │    │  · Consentim.   │    │                 │
+ │                 │    │  · Receptoras   │    │                 │
  │                 │    │ Configuração    │    │                 │
  │                 │    │  · Alertas      │    │                 │
  │                 │    │  · Semáforo     │    │                 │
- │                 │    │  · Aprovações   │    │                 │
  │                 │    │  · Auditoria    │    │                 │
  └─────────────────┘    └─────────────────┘    └─────────────────┘
 ```
-O portal monta este menu a partir de `GET /v1/eu` ([RN04](../01-requisitos/regras-de-negocio.md#rn04)). O menu Simulador só aparece onde o Simulador existe ([RN40](../01-requisitos/regras-de-negocio.md#rn40)).
+O portal monta este menu a partir de `GET /v1/eu` ([RN04](../01-requisitos/regras-de-negocio.md#rn04)). Quem tem mais de um perfil vê a união dos menus ([RN02](../01-requisitos/regras-de-negocio.md#rn02)). O menu Simulador só aparece onde o Simulador existe ([RN40](../01-requisitos/regras-de-negocio.md#rn40)).
 
 ## Índice das telas
 | ID | Tela | Perfis | Documento |
@@ -36,7 +40,7 @@ O portal monta este menu a partir de `GET /v1/eu` ([RN04](../01-requisitos/regra
 | T01–T04 | Busca, resultado do cliente, escalar, meus chamados | Atendimento, Engenharia | [atendimento.md](atendimento.md) |
 | T05–T09 | Caso, chamadas da busca, detalhe da chamada, corpo mascarado e bruto | Engenharia | [engenharia.md](engenharia.md) |
 | T10–T16, T20–T24, T26, T30, T31 | Menus MQD, PCM e Coletor (leitura e operação) | Engenharia; painéis agregados também Configuração | [menus-dos-modulos.md](menus-dos-modulos.md) |
-| T17, T25, T32, T33, T40–T42, T50–T53 | Configuração dos módulos, do Simulador, alertas, semáforo, aprovações e auditoria | Configuração; Engenharia só vê | [configuracao.md](configuracao.md) |
+| T17, T25, T32, T33, T40–T45, T50, T51, T53 | Configuração dos módulos, Simulador (bancos, perfis, cenários, massa, consentimentos e receptoras), alertas, semáforo e auditoria | Configuração; Engenharia só vê | [configuracao.md](configuracao.md) |
 
 ## Regras de tela que valem para todas
 - No topo, duas ou três linhas dizem para que a tela serve ([RN51](../01-requisitos/regras-de-negocio.md#rn51)).

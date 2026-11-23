@@ -98,7 +98,7 @@ Funcionalidade: Investigação pela Engenharia
   Cenário: Engenharia vê a configuração, sem alterar
     Quando Igor abre a cota da coleta
     Então ele deve ver o valor atual e o histórico
-    E não deve ver o botão "Propor mudança"
+    E não deve ver o botão "Salvar"
 
   # RN47
   Cenário: Reativar fluxo do Coletor
@@ -125,6 +125,26 @@ Funcionalidade: Investigação pela Engenharia
     Dado dois fluxos do Banco Alfa, um em quarentena e outro já ativo
     Quando Igor reativa os dois com o motivo "banco confirmou a correção"
     Então ele deve ver "reativado" no primeiro e "nao_estava_parado" no segundo
+
+  # RN47, Q07
+  Esquema do Cenário: Ações de operação ficam com a Engenharia
+    Quando Igor faz "<acao>" com o motivo "análise do incidente"
+    Então o módulo deve receber o "X-Motivo"
+    E a auditoria deve registrar a ação com o tipo "operacao"
+
+    Exemplos:
+      | acao                              |
+      | reconhecer um alerta do MQD        |
+      | mudar o estado de uma ocorrência   |
+      | reativar um fluxo do Coletor       |
+      | pedir um reprocessamento no PCM    |
+      | registrar um retorno oficial do MQD |
+
+  # RN40a
+  Cenário: Engenharia vê a massa do Simulador, sem alterar
+    Quando Igor abre a massa de dados do Simulador
+    Então ele deve ver os lotes e os clientes fictícios
+    E não deve ver o botão "Novo lote"
 
   # RN48
   Cenário: Painel das outras instituições
