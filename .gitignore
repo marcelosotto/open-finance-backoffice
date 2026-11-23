@@ -1,0 +1,14 @@
+# Site gerado pelo mkdocs
+site/
+
+# Editores e sistema
+.vs/
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Estado local do Claude Code
+.claude/settings.local.json
+.claude/worktrees/
