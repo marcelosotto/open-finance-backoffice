@@ -44,6 +44,8 @@ O portal monta este menu a partir de `GET /v1/eu` ([RN04](../01-requisitos/regra
 
 ## Regras de tela que valem para todas
 - No topo, duas ou três linhas dizem para que a tela serve ([RN51](../01-requisitos/regras-de-negocio.md#rn51)).
+- Logo abaixo, o botão "Sobre esta tela", fechado por padrão, abre a explicação: para que serve, quando usar, quem vê e altera, como usar e o que cada termo significa. O [protótipo navegável](../../prototipo/index.html) traz o texto de cada tela e o "Guia das telas", em Ajuda.
+- Telas de configuração abrem em leitura, com o botão "Editar"; telas de cadastro têm lista, "+ Novo", ações por linha e painel lateral ([padrões](configuracao.md#padrao-de-cadastro)).
 - Todo número estimado leva a etiqueta "estimativa", e todo resultado de janela aberta, "provisório".
 - O semáforo nunca depende só da cor: tem ícone e palavra ("Tudo certo", "Atenção", "Problema", "Sem informação") ([RNF10](../01-requisitos/requisitos.md#rnf10)).
 - Data e hora no horário de Brasília nas telas do Atendimento; nas telas técnicas, UTC com a indicação "UTC".

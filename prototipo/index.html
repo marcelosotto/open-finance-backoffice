@@ -1,0 +1,1092 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Back-office Open Finance (protótipo)</title>
+<style>
+:root{
+  --fundo:#f4f6f9;--painel:#ffffff;--borda:#dde2ea;--texto:#1d2633;--suave:#5b6779;--primaria:#1f5fbf;--primaria-escura:#174a96;
+  --menu:#16202e;--menu-texto:#c9d3e0;--menu-ativo:#24344a;
+  --verde:#1e8a4c;--verde-f:#e5f5ec;--amarelo:#a86b00;--amarelo-f:#fff4dc;--vermelho:#c0362c;--vermelho-f:#fde9e7;--cinza:#6b7480;--cinza-f:#eef0f3;
+  --raio:8px;--sombra:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:var(--texto);background:var(--fundo)}
+header.topo{height:56px;background:#fff;border-bottom:1px solid var(--borda);display:flex;align-items:center;gap:16px;padding:0 20px;position:fixed;top:0;left:0;right:0;z-index:10}
+.marca{font-weight:700;font-size:16px;display:flex;align-items:center;gap:10px}
+.marca .logo{width:28px;height:28px;border-radius:6px;background:var(--primaria);color:#fff;display:grid;place-items:center;font-size:13px}
+.marca small{font-weight:400;color:var(--suave);font-size:12px}
+.perfis{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:13px}
+.perfis label{display:flex;align-items:center;gap:5px;cursor:pointer;padding:4px 8px;border:1px solid var(--borda);border-radius:20px;background:#fafbfc}
+.perfis label:has(input:checked){border-color:var(--primaria);background:#eaf1fb}
+.usuario{font-size:12px;color:var(--suave);border-left:1px solid var(--borda);padding-left:12px}
+.amb{font-size:11px;background:#fff4dc;color:#7a4e00;border:1px solid #f0d9a6;border-radius:4px;padding:2px 6px}
+nav.menu{position:fixed;top:56px;bottom:0;left:0;width:248px;background:var(--menu);color:var(--menu-texto);overflow-y:auto;padding:10px 0}
+nav.menu h4{margin:14px 18px 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#7f8ea3}
+nav.menu a{display:block;padding:7px 18px 7px 22px;color:var(--menu-texto);text-decoration:none;font-size:13px;border-left:3px solid transparent;cursor:pointer}
+nav.menu a:hover{background:#1d2a3b}
+nav.menu a.ativo{background:var(--menu-ativo);border-left-color:#5b9bff;color:#fff}
+nav.menu a .cod{color:#7f8ea3;font-size:11px;margin-right:6px}
+nav.menu .vazio{padding:12px 18px;font-size:12px;color:#9aa8bb}
+main{margin-left:248px;padding:76px 28px 40px;max-width:1280px}
+h1{font-size:20px;margin:0 0 4px}
+.intro{color:var(--suave);margin:0 0 18px;max-width:820px}
+.migalha{font-size:12px;color:var(--suave);margin-bottom:6px}
+.card{background:var(--painel);border:1px solid var(--borda);border-radius:var(--raio);box-shadow:var(--sombra);padding:16px 18px;margin-bottom:16px}
+.card h3{margin:0 0 10px;font-size:14px}
+.grade{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--borda);vertical-align:top}
+th{font-size:12px;color:var(--suave);font-weight:600;background:#f8f9fb}
+tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:#f5f8fd}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primaria);background:var(--primaria);color:#fff;border-radius:6px;padding:7px 14px;font-size:13px;cursor:pointer;font-family:inherit}
+.btn:hover{background:var(--primaria-escura)}
+.btn.sec{background:#fff;color:var(--primaria)}
+.btn.sec:hover{background:#eef4fc}
+.btn.perigo{background:#fff;color:var(--vermelho);border-color:var(--vermelho)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+input[type=text],input[type=number],select,textarea{font-family:inherit;font-size:13px;padding:7px 9px;border:1px solid #c6cdd8;border-radius:6px;background:#fff;width:100%}
+input:disabled,select:disabled,textarea:disabled{background:#f2f4f7;color:#6b7480}
+label.campo{display:block;margin-bottom:12px}
+label.campo span{display:block;font-size:12px;color:var(--suave);margin-bottom:4px}
+.erro-campo{color:var(--vermelho);font-size:12px;margin-top:4px}
+.radios{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.radios label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.sem{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:12px;white-space:nowrap}
+.sem b{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;color:#fff;font-size:11px}
+.sem-verde{background:var(--verde-f);color:var(--verde)}.sem-verde b{background:var(--verde)}
+.sem-amarelo{background:var(--amarelo-f);color:var(--amarelo)}.sem-amarelo b{background:#d99400}
+.sem-vermelho{background:var(--vermelho-f);color:var(--vermelho)}.sem-vermelho b{background:var(--vermelho)}
+.sem-cinza{background:var(--cinza-f);color:var(--cinza)}.sem-cinza b{background:#9aa1ab}
+.banco{border:1px solid var(--borda);border-radius:var(--raio);margin-bottom:10px;overflow:hidden}
+.banco-cab{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#f8f9fb;font-weight:600}
+.produto{display:grid;grid-template-columns:200px 130px 1fr;gap:10px;align-items:center;padding:8px 14px;border-top:1px solid var(--borda)}
+.secao-tit{font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--suave);text-transform:uppercase;margin:16px 0 8px}
+.dizer{background:#eef5ff;border:1px solid #c8dcf8;border-radius:var(--raio);padding:14px 16px}
+.dizer h3{display:flex;justify-content:space-between;align-items:center}
+.linha-tempo{list-style:none;padding:0;margin:0}
+.linha-tempo li{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--borda)}
+.linha-tempo li:last-child{border-bottom:0}
+.faixa{border-radius:6px;padding:10px 14px;margin-bottom:14px;font-size:13px}
+.faixa.amarela{background:var(--amarelo-f);border:1px solid #f0d9a6;color:#6b4500}
+.faixa.vermelha{background:var(--vermelho-f);border:1px solid #f3c4bf;color:#8a241c}
+.faixa.azul{background:#eaf1fb;border:1px solid #c8dcf8;color:#1d3f73}
+.faixa.cinza{background:var(--cinza-f);border:1px solid #d7dbe1;color:#4b535e}
+.etq{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:#eef0f3;color:#4b535e;margin-left:6px;font-weight:600}
+.etq.est{background:#f0eafc;color:#5a3ea8}.etq.prov{background:#fff4dc;color:#7a4e00}
+.kpi{font-size:26px;font-weight:700;margin:4px 0}
+.kpi-sub{font-size:12px;color:var(--suave)}
+.abas{display:flex;gap:4px;border-bottom:1px solid var(--borda);margin-bottom:14px;flex-wrap:wrap}
+.abas button{border:0;background:none;padding:8px 14px;cursor:pointer;font-family:inherit;font-size:13px;color:var(--suave);border-bottom:2px solid transparent}
+.abas button.ativa{color:var(--primaria);border-bottom-color:var(--primaria);font-weight:600}
+pre.corpo{background:#0f1722;color:#d6e2f0;padding:14px;border-radius:6px;overflow:auto;font-size:12px;line-height:1.5}
+pre.corpo .dest{background:#5a3a00;color:#ffd58a}
+.vazio-estado{text-align:center;padding:36px 20px;color:var(--suave)}
+.vazio-estado .ic{font-size:30px;margin-bottom:8px}
+.modal-fundo{position:fixed;inset:0;background:rgba(16,24,40,.45);display:none;align-items:center;justify-content:center;z-index:50}
+.modal-fundo.aberto{display:flex}
+.modal{background:#fff;border-radius:10px;width:min(560px,92vw);padding:20px 22px;box-shadow:0 12px 32px rgba(0,0,0,.2)}
+.modal h2{margin:0 0 6px;font-size:17px}
+.toast{position:fixed;right:20px;bottom:20px;background:#16202e;color:#fff;padding:12px 16px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:13px;display:none;z-index:60;max-width:420px}
+.toast.ok{border-left:4px solid #3ccf7e}.toast.err{border-left:4px solid #ff6b5e}
+.dif{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dif div{background:#f8f9fb;border:1px solid var(--borda);border-radius:6px;padding:8px;font-size:12px}
+.muted{color:var(--suave)}
+.duas-pontas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.duas-pontas>div{border:1px solid var(--borda);border-radius:6px;padding:10px}
+.duas-pontas .div{background:var(--vermelho-f);border-color:#f3c4bf}
+.leg{font-size:11px;color:var(--suave)}
+.dica{font-size:12px;color:var(--suave);margin-top:6px}
+.tag-perfil{font-size:11px;background:#eef0f3;padding:1px 6px;border-radius:4px;margin-left:4px}
+.sobre{background:#fbfaf3;border:1px solid #e8e1bf;border-radius:var(--raio);padding:12px 16px;margin:0 0 16px;font-size:13px}
+.sobre:not([open]){display:inline-block;padding:5px 12px;border-radius:16px}
+.sobre:not([open]) summary::after{content:' ▸';}
+.sobre[open] summary::after{content:' ▾ (clique para fechar)';font-weight:400;color:#8a7a3a}
+.sobre summary:hover{text-decoration:underline}
+.sobre summary{cursor:pointer;font-weight:700;color:#5c4a00;list-style:none}
+.sobre summary::-webkit-details-marker{display:none}
+.sobre summary::before{content:'ⓘ ';}
+.sobre .pq{margin:8px 0 6px;font-size:14px;color:#1d2633}
+.sobre .quem{font-size:12px;color:#5b6779;margin-bottom:8px}
+.sobre dl{display:grid;grid-template-columns:minmax(140px,220px) 1fr;gap:6px 14px;margin:6px 0 0}
+.sobre dt{font-weight:600;color:#1d2633}.sobre dd{margin:0;color:#3b4552}
+.guia-grupo{margin-bottom:18px}
+.guia-grupo td:first-child{white-space:nowrap}
+.explica-tg{font-size:12px;display:flex;align-items:center;gap:4px;margin-right:10px;color:var(--suave)}
+@media (max-width:700px){.sobre dl{grid-template-columns:1fr}.sobre dt{margin-top:6px}}
+.painel-fundo{position:fixed;inset:0;background:rgba(16,24,40,.35);display:none;z-index:55}.painel-fundo.aberto{display:block}
+.painel{position:fixed;top:0;right:0;height:100%;width:min(580px,100vw);background:#fff;box-shadow:-8px 0 24px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.painel-cab{padding:16px 20px;border-bottom:1px solid var(--borda);display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.painel-cab .fechar{border:0;background:none;font-size:18px;cursor:pointer;color:var(--suave)}
+.painel-corpo{padding:16px 20px;overflow:auto;flex:1}.painel-rodape{padding:12px 20px;border-top:1px solid var(--borda);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.painel-corpo input[type=text],.painel-corpo input[type=number],.painel-corpo input[type=date],.painel-corpo input[type=datetime-local],.painel-corpo select,table.cfg input[type=text],table.cfg select,.barra-lista select{width:100%;box-sizing:border-box}
+.campo-grupo{border:1px solid var(--borda);border-radius:6px;padding:8px 12px 10px;margin:0 0 12px}.campo-grupo legend{font-size:12px;color:var(--suave);padding:0 4px}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}.checks label{display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+.mini-acoes{font-size:12px;margin-top:6px}
+.barra-lista{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap}.barra-lista label.campo{margin:0;min-width:180px}
+.acoes-linha{white-space:nowrap;text-align:right}.acoes-linha .btn{margin-left:4px}
+.btn.mini{padding:3px 9px;font-size:12px}.btn:disabled{opacity:.5;cursor:not-allowed}
+.chip{display:inline-block;font-size:11px;background:#eef2f8;color:#1d3f73;border-radius:10px;padding:1px 7px;margin:1px 3px 1px 0}
+.sw{position:relative;display:inline-block;width:34px;height:18px}.sw input{opacity:0;width:0;height:0}.sw span{position:absolute;inset:0;background:#c6cdd8;border-radius:18px;cursor:pointer;transition:.15s}.sw span::before{content:'';position:absolute;width:14px;height:14px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.15s}.sw input:checked+span{background:var(--verde)}.sw input:checked+span::before{transform:translateX(16px)}.sw input:disabled+span{opacity:.5;cursor:not-allowed}
+details.avancado{border:1px dashed var(--borda);border-radius:6px;padding:8px 12px;margin-bottom:12px}details.avancado summary{cursor:pointer;font-weight:600;font-size:13px;margin-bottom:6px}
+.pct{display:grid;grid-template-columns:1fr 80px 20px;gap:8px;align-items:center;margin:4px 0;font-size:13px}.pct input{width:100%}
+.ok-pct{color:var(--verde);font-size:12px;font-weight:600}
+table.cfg td{vertical-align:top}
+.so-leitura{font-size:12px;background:#f2f4f7;border:1px dashed #c6cdd8;padding:6px 10px;border-radius:6px;color:#4b535e;display:inline-block;margin-bottom:10px}
+@media (max-width:900px){nav.menu{width:200px}main{margin-left:200px}.g3,.g4{grid-template-columns:1fr 1fr}.produto{grid-template-columns:1fr}}
+@media (max-width:700px){header.topo{position:static;height:auto;flex-wrap:wrap;padding:10px 16px}.perfis{margin-left:0;flex-wrap:wrap}
+ nav.menu{position:static;width:auto;max-height:240px}main{margin-left:0;padding:16px}.g2,.g3,.g4,.duas-pontas,.dif{grid-template-columns:1fr}
+ .card{overflow-x:auto}}
+</style>
+</head>
+<body>
+<header class="topo">
+  <div class="marca"><div class="logo">OF</div>Back-office Open Finance <small>protótipo navegável · dados fictícios</small></div>
+  <span class="amb">ambiente: demonstração</span>
+  <div class="perfis" id="perfis">
+    <label class="explica-tg"><input type="checkbox" id="explicar" checked> Mostrar explicações</label>
+    <span class="muted">Perfil de demonstração:</span>
+    <label><input type="checkbox" value="atendimento" checked> Atendimento</label>
+    <label><input type="checkbox" value="configuracao"> Configuração</label>
+    <label><input type="checkbox" value="engenharia"> Engenharia</label>
+    <span class="usuario" id="usuario"></span>
+  </div>
+</header>
+<nav class="menu" id="menu"></nav>
+<main id="tela"></main>
+<div class="modal-fundo" id="modal"><div class="modal" id="modalCorpo"></div></div>
+<div class="painel-fundo" id="painel" onclick="if(event.target.id==='painel')fecharPainel()"><aside class="painel" role="dialog" aria-modal="true"><div class="painel-cab"><div><h2 id="painelTit" style="margin:0;font-size:17px"></h2><div class="dica" id="painelSub"></div></div><button class="fechar" onclick="fecharPainel()" aria-label="Fechar">✕</button></div><div class="painel-corpo" id="painelCorpo"></div><div class="painel-rodape" id="painelRodape"></div></aside></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ============ Estado e dados fictícios ============ */
+const A='atendimento',C='configuracao',E='engenharia';
+const S={perfis:new Set([A]),tela:'T01',explicar:true,busca:null,moduloFora:false,chamadaSel:'c2',corpoMascarado:true,
+  chamados:[
+    {id:'CH-1019',quando:'22/11 16:05',caso:'Conta · Banco Beta',situacao:'Fechado',por:'Ana Atendimento'},
+    {id:null,quando:'22/11 11:30',caso:'Conta · Cooperativa Gama',situacao:'Enviando…',por:'Ana Atendimento'},
+    {id:'CH-1011',quando:'21/11 09:12',caso:'Cartão de crédito · Banco Alfa',situacao:'Aberto',por:'outro atendente'}],
+  escalado:null,
+  auditoria:[
+    {em:'20/11 14:02',tipo:'configuracao',usuario:'Caio Configuração',perfil:'configuracao',modulo:'pcm',chave:'pcm.metas',antes:'margem amarela SLA D+1: 85%',depois:'80%',motivo:'Ajuste depois da release da PCM oficial',resultado:'aplicada'},
+    {em:'19/11 10:40',tipo:'operacao',usuario:'Eva Engenharia',perfil:'engenharia',modulo:'coletor',chave:'coletor.fluxos.reativacao',antes:'em_quarentena',depois:'reativado (2 fluxos)',motivo:'Banco Alfa confirmou a correção',resultado:'aplicada'},
+    {em:'18/11 17:22',tipo:'configuracao',usuario:'Caio Configuração',perfil:'configuracao',modulo:'coletor',chave:'coletor.transmissoras.banco-alfa',antes:'certificado: cofre://…/banco-alfa-2025',depois:'cofre://…/banco-alfa-2026',motivo:'Troca anual do certificado',resultado:'aplicada'}],
+  versoes:{},abaColetor:'quarentena',abaMassa:'lotes',receptoraNova:null,
+  ocorrencias:[
+    {id:'OC-311',val:'VAL-06',sev:'critica',estado:'ABERTA',org:'Instituição A',end:'GET /accounts/v2/accounts/{accountId}/balances',dia:'23/11',cont:1200,versao:3},
+    {id:'OC-309',val:'VAL-22',sev:'alta',estado:'EM_TRATAMENTO',org:'Banco Alfa',end:'GET /credit-cards-accounts/v2/accounts',dia:'22/11',cont:85,versao:5},
+    {id:'OC-301',val:'PAR-03',sev:'media',estado:'RESOLVIDA',org:'Banco Beta',end:'POST /consents/v3/consents',dia:'20/11',cont:12,versao:7}],
+  fluxos:[
+    {id:'f-101',transm:'Banco Alfa',consent:'urn:bancoalfa:C1DD33123',res:'acc-7781',fam:'Contas',estado:'em_quarentena',falhas:5,desfecho:'5XX',codigo:'INTERNAL_SERVER_ERROR'},
+    {id:'f-102',transm:'Banco Alfa',consent:'urn:bancoalfa:C1DD33999',res:'cc-1209',fam:'Cartões',estado:'em_quarentena',falhas:6,desfecho:'timeout',codigo:'—'},
+    {id:'f-207',transm:'Banco Beta',consent:'urn:bancobeta:9A77',res:'acc-0091',fam:'Contas',estado:'bloqueado',falhas:1,desfecho:'401',codigo:'CONSENTIMENTO_INVALIDO'}],
+  alertas:[
+    {id:'AL-55',gat:'A2',nivel:'amarelo',estado:'aberto',txt:'Erro novo de schema em transactionAmount.amount (SERVER)',em:'23/11 09:10'},
+    {id:'AL-54',gat:'A5',nivel:'vermelho',estado:'reconhecido',txt:'Cliente oficial sem reporte há 2 dias',em:'22/11 08:00'},
+    {id:'AL-50',gat:'A4',nivel:'informativo',estado:'encerrado',txt:'Tendência de queda do IC em Cartões',em:'20/11 15:00'}],
+  reprocMqd:[{id:'RP-12',periodo:'01/11 a 07/11',regua:'r-2026-11',situacao:'concluído',prog:1}],
+  reprocPcm:[{id:'RQ-08',periodo:'15/11 a 16/11',regua:'v14',situacao:'em andamento',prog:.6}],
+  lotes:[{id:'L-12',qtd:5000,tipo:'PF',dist:'padrao',sit:'Em andamento',prog:64},{id:'L-11',qtd:200,tipo:'PJ',dist:'so-pj',sit:'Concluído',prog:100}],
+  inst:[{nome:'Banco Alfa',org:'4f1c2a9e-0b7d-4e55-9a1f-3c2b1d0e9f87',url:'https://api.banco-alfa.example/open-banking',qca:2000,cert:'cofre://open-finance/coleta/banco-alfa',ativa:true},{nome:'Banco Beta',org:'7a0d55c1-21be-4c90-8f3e-6d4a2b91c0aa',url:'https://api.banco-beta.example/open-banking',qca:1500,cert:'cofre://open-finance/coleta/banco-beta',ativa:true},{nome:'Cooperativa Gama',org:'c2b19f44-8e6a-4d1d-b7a2-90e5f3c1d266',url:'https://of.coop-gama.example',qca:300,cert:'cofre://open-finance/coleta/coop-gama',ativa:true}],
+  anomalias:{'banco-lento':['interacao-diferente']},
+  perfisDados:[{nome:'cliente-comum',trans:5,vmin:10,vmax:2000,saldo:5000,tipos:['PIX','TED','BOLETO','CARTAO','DEPOSITO','SAQUE'],produtos:['accounts','credit-cards-accounts','loans'],pronto:true},{nome:'sem-movimento',trans:0,vmin:0,vmax:0,saldo:1000,tipos:[],produtos:['accounts'],pronto:true},{nome:'alto-volume',trans:80,vmin:1,vmax:50000,saldo:1000000,tipos:['PIX','TED','BOLETO','CARTAO','FOLHA_PAGAMENTO','RENDIMENTO_APLIC_FINANCEIRA'],produtos:['accounts','credit-cards-accounts','bank-fixed-incomes','funds'],pronto:true},{nome:'muitas-transacoes',trans:200,vmin:5,vmax:500,saldo:3000,tipos:['PIX','CARTAO'],produtos:['accounts','credit-cards-accounts'],pronto:false}],
+  regras:[{nome:'lentidao-faturas',banco:'banco-lento',endpoint:'credit-cards-accounts:/bills',cliente:'',efeito:'latencia',valor:'+3 s',atraso:3,periodo:'',pacote:'demo-lentidao',ligada:true},{nome:'erro-500-saldos',banco:'banco-instavel',endpoint:'accounts:/balances',cliente:'',efeito:'status',valor:'500 em 10%',status:'500',freq:10,periodo:'',pacote:'demo-falhas',ligada:false},{nome:'valor-com-formato-errado',banco:'banco-estavel',endpoint:'accounts:/transactions',cliente:'912.345.678-09',efeito:'defeito',valor:'formato-invalido em 5%',defeito:'formato-invalido',freq:5,periodo:'2026-11-24 10:00 a 2026-11-24 12:00',pacote:'',ligada:true}],
+  clientes:[{doc:'912.345.678-09',tipo:'PF',bancos:['banco-estavel'],perfil:'cliente-comum',produtos:['accounts','credit-cards-accounts','loans'],cons:2,natureza:'persistido'},{doc:'987.654.321-00',tipo:'PF',bancos:['banco-estavel','banco-lento'],perfil:'sem-movimento',produtos:['accounts'],cons:1,natureza:'persistido'},{doc:'9A.B12.C34/0001-56',tipo:'PJ',bancos:['banco-lento'],perfil:'alto-volume',produtos:['accounts','credit-cards-accounts'],cons:1,natureza:'persistido'},{doc:'954.003.112-47',tipo:'PF',bancos:['banco-timeout'],perfil:'cliente-comum',produtos:['accounts'],cons:1,natureza:'virtual'}],
+  dists:[{nome:'padrao',bancos:{'banco-estavel':40,'banco-lento':30,'banco-timeout':15,'banco-restritivo':15},perfis:{'cliente-comum':80,'sem-movimento':10,'alto-volume':10},produtos:{accounts:100,'credit-cards-accounts':60,loans:20}},{nome:'so-pj',bancos:{'banco-lento':100},perfis:{'alto-volume':100},produtos:{accounts:100}}],
+  mundo:{qtd:6000000,dist:'padrao',semente:'42',em:'18/11 09:00'},
+  ajustes:[{em:'21/11 15:20',alvo:'recurso acc-7781',mud:'Estado do recurso: TEMPORARILY_UNAVAILABLE',por:'Caio Configuração'}],
+  consents:[{id:'urn:banco-estavel:hml-7F21',cli:'912.345.678-09',banco:'banco-estavel',rec:'Receptora padrão',perm:['cadastro','contas','cartao'],estado:'AUTHORISED',alcada:'',recursos:[{id:'acc-101',tipo:'Contas',estado:'AVAILABLE'},{id:'cre-102',tipo:'Cartão de crédito',estado:'AVAILABLE'}]},{id:'urn:banco-lento:hml-0A93',cli:'9A.B12.C34/0001-56',banco:'banco-lento',rec:'App de testes',perm:['cadastro','contas'],estado:'AWAITING_AUTHORISATION',alcada:'1 de 3 aprovadas',ok:1,tot:3,recursos:[{id:'acc-201',tipo:'Contas',estado:'PENDING_AUTHORISATION'}]},{id:'urn:banco-estavel:hml-55C0',cli:'987.654.321-00',banco:'banco-estavel',rec:'Receptora padrão',perm:['cadastro','contas'],estado:'REJECTED',alcada:'rejectedBy USER',recursos:[{id:'acc-301',tipo:'Contas',estado:'AVAILABLE'}]}],
+  receptoras:[{nome:'Receptora padrão',org:'demo-p-receptora-padrao',padrao:true},{nome:'App de testes',org:'demo-p-app-de-testes',padrao:false}],
+  bancosSim:[{end:'banco-estavel',nome:'Banco Estável',perfil:'estavel',publico:'PF_PJ',produtos:['accounts','credit-cards-accounts','loans','financings','invoice-financings','unarranged-accounts-overdraft','bank-fixed-incomes','credit-fixed-incomes','variable-incomes','treasure-titles','funds','exchanges'],qca:1000000,cap:300,limOp:true,sit:'ativo'},{end:'banco-lento',nome:'Banco Lento',perfil:'lento',publico:'PF_PJ',produtos:['accounts','credit-cards-accounts','loans','financings','invoice-financings','unarranged-accounts-overdraft','bank-fixed-incomes','credit-fixed-incomes','variable-incomes','treasure-titles','funds','exchanges'],qca:1000000,cap:300,limOp:true,sit:'ativo'},{end:'banco-instavel',nome:'Banco Instável',perfil:'instavel',publico:'PF_PJ',produtos:['accounts','credit-cards-accounts','loans','financings','invoice-financings','unarranged-accounts-overdraft','bank-fixed-incomes','credit-fixed-incomes','variable-incomes','treasure-titles','funds','exchanges'],qca:1000000,cap:300,limOp:true,sit:'inativo'},{end:'banco-timeout',nome:'Banco Timeout',perfil:'timeout',publico:'PF_PJ',produtos:['accounts','credit-cards-accounts','loans','financings','invoice-financings','unarranged-accounts-overdraft','bank-fixed-incomes','credit-fixed-incomes','variable-incomes','treasure-titles','funds','exchanges'],qca:1000000,cap:300,limOp:true,sit:'ativo'},{end:'banco-restritivo',nome:'Banco Restritivo',perfil:'restritivo',publico:'PF_PJ',produtos:['accounts','credit-cards-accounts'],qca:1000000,cap:300,limOp:true,sit:'ativo'}]
+};
+
+/* Matriz perfil × tela (docs/01-requisitos/matriz-de-permissoes.md) */
+const T={
+ T01:{g:'Atendimento',n:'Buscar cliente',ver:[A,E]},
+ T02:{g:'Atendimento',n:'Resultado do cliente',ver:[A,E]},
+ T04:{g:'Atendimento',n:'Meus chamados',ver:[A,E]},
+ T05:{g:'Atendimento',n:'Caso escalado',ver:[E],tec:1},
+ T06:{g:'Atendimento',n:'Chamadas da busca',ver:[E],tec:1},
+ T07:{g:'Atendimento',n:'Detalhe da chamada',ver:[E],tec:1},
+ T08:{g:'Atendimento',n:'Corpo mascarado',ver:[E],tec:1},
+ T09:{g:'Atendimento',n:'Corpo bruto',ver:[E],tec:1},
+ EST:{g:'Ajuda',n:'Exemplos de estados',ver:[A,C,E],cod:'—'},
+ T10:{g:'MQD',n:'Prévia do IQD',ver:[C,E]},
+ T11:{g:'MQD',n:'Conformidade por endpoint',ver:[C,E]},
+ T12:{g:'MQD',n:'Outras instituições',ver:[E]},
+ T13:{g:'MQD',n:'Erros',ver:[E]},
+ T14:{g:'MQD',n:'Alertas',ver:[E]},
+ T15:{g:'MQD',n:'Retorno oficial',ver:[E]},
+ T16:{g:'MQD',n:'Reprocessar',ver:[E]},
+ T17:{g:'MQD',n:'Configuração do MQD',ver:[C,E],alt:[C]},
+ T20:{g:'PCM',n:'Visão geral',ver:[C,E]},
+ T21:{g:'PCM',n:'Prazo de hoje',ver:[C,E]},
+ T22:{g:'PCM',n:'Ocorrências',ver:[E]},
+ T23:{g:'PCM',n:'Investigar chamada',ver:[E]},
+ T24:{g:'PCM',n:'Contrapartes',ver:[E]},
+ T25:{g:'PCM',n:'Regras e metas',ver:[C,E],alt:[C]},
+ T26:{g:'PCM',n:'Reprocessar',ver:[E]},
+ T30:{g:'Coletor',n:'Saúde',ver:[C,E]},
+ T31:{g:'Coletor',n:'Fluxos com atenção',ver:[E]},
+ T32:{g:'Coletor',n:'Configuração do Coletor',ver:[C,E],alt:[C]},
+ T33:{g:'Coletor',n:'Instituições e endpoints',ver:[C,E],alt:[C]},
+ T40:{g:'Simulador',n:'Bancos simulados',ver:[C,E],alt:[C]},
+ T41:{g:'Simulador',n:'Perfis',ver:[C,E],alt:[C]},
+ T42:{g:'Simulador',n:'Cenários e anomalias',ver:[C,E],alt:[C]},
+ T43:{g:'Simulador',n:'Massa de dados',ver:[C,E],alt:[C]},
+ T44:{g:'Simulador',n:'Consentimentos',ver:[C,E],alt:[C]},
+ T45:{g:'Simulador',n:'Receptoras',ver:[C,E],alt:[C]},
+ T50:{g:'Configuração',n:'Destinos de alerta',ver:[C,E],alt:[C]},
+ T51:{g:'Configuração',n:'Semáforo do cliente',ver:[C,E],alt:[C]},
+ T53:{g:'Configuração',n:'Auditoria',ver:[C,E]},
+ GUIA:{g:'Ajuda',n:'Guia das telas',ver:[A,C,E],cod:'?'}
+};
+/* Ordem do menu: o guia vem primeiro em Ajuda */
+(()=>{const g=T.GUIA,est=T.EST;delete T.GUIA;delete T.EST;T.GUIA=g;T.EST=est})();
+
+/* ============ Explicação de cada tela ============
+   p: para que serve · q: quando usar · i: o que cada coisa da tela significa */
+const D={
+ T01:{p:'Porta de entrada do Atendimento. O cliente reclama que os dados de outro banco não aparecem no app, ou que outro banco não recebe os dados daqui. O atendente busca o cliente e vê o que aconteceu.',
+  q:'No atendimento, quando a reclamação é sobre compartilhamento de dados (Open Finance).',
+  i:[['CPF ou CNPJ','O número não fica guardado. Antes de buscar, ele vira uma versão protegida (pseudônimo), e é por ela que a plataforma procura.'],
+   ['Autorização','O código do consentimento que o cliente deu para compartilhar os dados. Começa com "urn:".'],
+   ['Protocolo','O número único de uma chamada entre bancos (fapiInteractionId). Útil quando o outro banco informa um protocolo.'],
+   ['Conta','Banco, agência e conta. Mostra só o produto Conta.'],
+   ['Período','Até quando olhar para trás: 7, 30 ou 90 dias.'],
+   ['Para testar o protótipo','Só existe no protótipo: valores prontos para ver cada resultado.']]},
+ T02:{p:'Mostra, em linguagem simples, como está o compartilhamento do cliente com cada banco e entrega uma frase pronta para o atendente dizer.',
+  q:'Logo depois da busca. Se a frase não resolver, o atendente escala para a Engenharia.',
+  i:[['Semáforo','Verde: tudo certo. Amarelo: atenção, algo temporário ou atrasado. Vermelho: problema, por exemplo autorização cancelada. Cinza: sem informação no momento. Sempre com ícone e palavra, nunca só a cor.'],
+   ['Dados que o cliente trouxe','Dados de outros bancos que vieram para a instituição. Aqui a instituição é a receptora (papel CLIENT).'],
+   ['Dados que o cliente levou','Dados da instituição enviados a outro banco. Aqui ela é a transmissora (papel SERVER).'],
+   ['O que dizer ao cliente','Frase pronta, de um catálogo aprovado, com botão para copiar.'],
+   ['O que aconteceu','Linha do tempo em frases simples, da mais recente para a mais antiga.'],
+   ['Escalar para Engenharia','Abre um chamado na ferramenta de chamados da empresa com o resumo do caso. A observação não pode ter documento nem conta.'],
+   ['Simular Validador MQD fora do ar','Só no protótipo: mostra como a tela fica quando parte das informações não pode ser conferida.'],
+   ['Detalhe técnico','Aparece só para a Engenharia: as chamadas por trás do resultado.']]},
+ T04:{p:'Acompanhamento dos casos escalados e da situação de cada chamado.',
+  q:'Para saber se a Engenharia já pegou ou resolveu um caso.',
+  i:[['Situação','Aberto: a Engenharia ainda está olhando. Fechado: resolvido. Enviando…: a ferramenta de chamados estava fora do ar; o pedido ficou guardado e o chamado abre sozinho depois.'],
+   ['Chamado','Número do chamado na ferramenta de chamados.'],
+   ['Quem vê o quê','O Atendimento vê os casos que escalou. A Engenharia vê todos e pode abrir cada caso.']]},
+ T05:{p:'O que a Engenharia vê ao abrir o link do chamado: o mesmo resultado que o Atendimento viu, a observação e a lista técnica das chamadas.',
+  q:'Quando chega um chamado escalado pelo Atendimento.',
+  i:[['Faixa azul','Quem escalou, quando, o número do chamado e a observação escrita.'],
+   ['Resultado','Exatamente o que o atendente viu, para a Engenharia partir do mesmo ponto.'],
+   ['Chamadas da busca','As chamadas entre bancos daquele cliente. Clicar numa linha abre o detalhe.']]},
+ T06:{p:'Lista técnica de todas as chamadas entre bancos ligadas à busca, como a plataforma mediu.',
+  q:'Para a Engenharia achar a chamada que explica o problema do cliente.',
+  i:[['timestamp (UTC)','Hora da chamada em UTC (3 horas a mais que Brasília).'],
+   ['role','CLIENT: a instituição chamou outro banco. SERVER: outro banco chamou a instituição.'],
+   ['endpoint','Qual API foi chamada, no formato oficial, sem os identificadores do cliente.'],
+   ['statusCode','Código da resposta. 200: deu certo. 429: o banco pediu para esperar. 408: o tempo acabou.'],
+   ['processTimespan','Tempo total da chamada, até o último byte da resposta.'],
+   ['timeToFirstByte','Tempo até chegar o primeiro byte da resposta.'],
+   ['outcome','Como a chamada terminou: com resposta, por tempo esgotado ou por erro de rede.'],
+   ['MQD','Se o conteúdo da resposta passou na validação de qualidade: válida, inválida ou não validada.']]},
+ T07:{p:'Raio-x de uma chamada: o que a plataforma mediu, o que o fornecedor de Open Finance reportou à PCM oficial, o que o outro banco deve reportar e o que o MQD achou do conteúdo.',
+  q:'Para investigar uma chamada específica, vinda da lista, de um erro ou de uma ocorrência.',
+  i:[['Medição','Os dados que a plataforma registrou da chamada, no formato que a PCM oficial pede.'],
+   ['As duas pontas','Compara três versões da mesma chamada: a nossa medição, o que o fornecedor reportou e o que o outro banco deve reportar.'],
+   ['Estimativa','Calculado pela plataforma, não é o número oficial.'],
+   ['Previsão de pareamento','A PCM oficial cruza o reporte das duas pontas. PAIRED: batem. PAIRED_INCONSISTENT: algum campo diverge, e isso vira ocorrência.'],
+   ['Qualidade do conteúdo','Resultado da validação do MQD: o campo com erro, a regra e o que era esperado.'],
+   ['Régua','A versão das regras de validação usada, gerada das especificações oficiais.'],
+   ['IC','Índice de conformidade: respostas sem erro ÷ total de respostas.'],
+   ['Corpo da resposta','Abre o conteúdo da resposta, com os dados pessoais escondidos.']]},
+ T08:{p:'Mostra o conteúdo da resposta com os dados pessoais escondidos, para achar o erro sem expor o cliente.',
+  q:'Quando o erro do MQD precisa ser visto no contexto da resposta.',
+  i:[['Máscara','Texto fica só com a primeira e a última letra; número vira 0; verdadeiro/falso vira falso. O formato continua igual, então o erro continua visível.'],
+   ['Campo destacado','O campo onde o MQD achou o erro.'],
+   ['Disponível até','O conteúdo é guardado só por poucos dias. Depois some, e ficam só os erros.'],
+   ['Ver sem máscara','Leva à tela de acesso excepcional ao conteúdo original.']]},
+ T09:{p:'Acesso excepcional ao conteúdo original da resposta, com dado pessoal. Hoje está desligado até o jurídico e o DPO aprovarem.',
+  q:'Só quando a máscara não basta para resolver um caso.',
+  i:[['Motivo e chamado','Obrigatórios. O motivo tem no mínimo 30 caracteres.'],
+   ['15 minutos','O acesso vale só por esse tempo e só para esta chamada, e fica registrado.'],
+   ['Duas chaves','Precisa estar ligado no back-office e na implantação do Validador MQD. Uma sozinha não abre.']]},
+ EST:{p:'Catálogo das mensagens padrão que todas as telas usam: carregando, vazio, sem permissão, erro e outras.',
+  q:'Para alinhar textos e comportamento com o time de front; o cliente final nunca vê esta tela.',
+  i:[['Números entre parênteses','O código técnico do erro que gera cada mensagem (por exemplo, 403 = sem permissão).'],
+   ['Frase pronta','O BFF já manda o texto; o portal só mostra.']]},
+ T10:{p:'Previsão da nota de qualidade de dados (IQD) que o Open Finance vai dar à instituição no mês, antes do resultado oficial, que hoje chega cerca de um mês depois.',
+  q:'Acompanhamento do mês, para agir antes do fechamento.',
+  i:[['IQD','Índice de Qualidade dos Dados: a nota mensal oficial. Conforme a partir de 0,95.'],
+   ['Provisório','O mês ainda está em andamento; o número muda até o fechamento.'],
+   ['Cobertura','Respostas validadas ÷ respostas recebidas. Mostra quanto do tráfego a plataforma conseguiu conferir.'],
+   ['Atraso de ingestão','Quanto tempo a medição leva para chegar e ser validada.'],
+   ['IC','Índice de conformidade: respostas sem erro ÷ total.'],
+   ['IR','Índice de resolução: tickets resolvidos no prazo ÷ total de tickets.'],
+   ['FC','Fator de completude: relatórios enviados ÷ relatórios esperados.'],
+   ['IQF','Nota de uma família de API: (IR × 0,25 + IC × 0,75) × FC.'],
+   ['IA','Peso da família no tráfego total; famílias com mais tráfego pesam mais no IQD.']]},
+ T11:{p:'Qualidade das respostas que a instituição envia a outros bancos (papel SERVER), por API e versão.',
+  q:'Para achar qual API está puxando a nota para baixo.',
+  i:[['Recebidas / Validadas','Quantas respostas chegaram à plataforma e quantas foram conferidas.'],
+   ['IC','Respostas sem erro ÷ total.'],
+   ['Conformidade ampliada','Respostas sem erro de nenhum tipo (não só de formato) ÷ validadas.'],
+   ['Amostra insuficiente','Poucas chamadas para tirar conclusão.'],
+   ['Gráfico','O IC das últimas 24 horas, com a linha vermelha da meta.']]},
+ T12:{p:'Qualidade dos dados que os outros bancos enviam à instituição (papel CLIENT).',
+  q:'Para levar evidência a um banco que manda dados com erro. Uso interno.',
+  i:[['Transmissora','O banco que enviou os dados.'],
+   ['Erros abertos','Erros de qualidade ainda não resolvidos desse banco.']]},
+ T13:{p:'Lista dos erros de qualidade encontrados, com o ciclo de vida de cada um e a evidência.',
+  q:'Para a Engenharia tratar erro por erro.',
+  i:[['Estado','Novo: apareceu agora. Ativo: continua acontecendo. Resolvido: parou de acontecer.'],
+   ['Campo · tipo','O campo da resposta e a regra quebrada. pattern: formato errado. required: campo obrigatório faltando. enum: valor fora da lista permitida.'],
+   ['Primeira / última vez','Quando o erro começou e quando foi visto pela última vez.']]},
+ T14:{p:'Alertas do Validador MQD, por nível e estado.',
+  q:'Para ver o que pede ação agora.',
+  i:[['Nível','Informativo: só no painel. Amarelo: painel e chat do time. Vermelho: também na ferramenta de incidentes.'],
+   ['Gatilho','A regra que disparou o alerta (A2, A4, A5…), definida na documentação do módulo.'],
+   ['Reconhecer','Diz que alguém já está olhando. Pede motivo e fica na auditoria.']]},
+ T15:{p:'Carga dos arquivos oficiais que o Open Finance devolve (tickets semanais e IQD mensal), para comparar a previsão com o oficial.',
+  q:'Quando o arquivo oficial chega. O canal oficial de retorno ainda está em definição.',
+  i:[['Tipo','Tickets semanais ou IQD mensal.'],
+   ['Motivo','Obrigatório; a carga fica na auditoria.']]},
+ T16:{p:'Refaz a validação de um período passado com outra régua (versão das regras).',
+  q:'Quando a régua muda ou houve falha, e o passado recente precisa ser conferido de novo.',
+  i:[['Régua','A versão das regras de validação.'],
+   ['Pedidos','Os reprocessamentos pedidos, com a situação e o progresso.']]},
+ T17:{p:'Ajustes do Validador MQD: limites do semáforo, gatilhos de alerta, amostragem e quais campos são escondidos.',
+  q:'Para calibrar o módulo. Só o perfil Configuração altera.',
+  i:[['Como usar','A tela abre em leitura. Clique em "Editar" (canto direito), mude os valores, escreva o motivo e clique em "Salvar". "Cancelar" volta sem mudar nada.'],
+   ['Campos mascarados','Caixas de marcar; companyCnpj fica sempre marcado e não pode ser tirado.'],
+   ['Limites','Alguns valores têm piso oficial, por exemplo o amarelo nunca abaixo de 95%. A tela recusa o que passar do limite.'],
+   ['Motivo','Obrigatório. A mudança vale na hora, fica na auditoria e não precisa de segundo aprovador.'],
+   ['Ver antes e depois','Mostra a diferença antes de salvar.'],
+   ['Só por implantação','Itens como retenção não mudam pela tela.']]},
+ T20:{p:'Indicadores do dia do reporte à PCM oficial (Plataforma de Coleta de Métricas do Open Finance), com a meta interna e a oficial.',
+  q:'Acompanhamento diário, para agir antes de a PCM oficial apontar.',
+  i:[['SLA D+1','Meta oficial: 95% dos reportes do dia entregues até as 08:00 (GMT) do dia seguinte.'],
+   ['SLA 7 dias','Meta oficial: 99% dos reportes entregues em até 7 dias da chamada.'],
+   ['Pareamento','Quanto das chamadas bate entre o reporte das duas pontas. Estimativa nossa.'],
+   ['additionalInfo','Se os reportes trazem os campos adicionais exigidos.'],
+   ['Meta interna e oficial','Amarelo quando passa da meta interna (mais rígida); vermelho quando passa da oficial.'],
+   ['Marca d\'água','Até quando o dado é considerado fechado; antes disso é provisório.']]},
+ T21:{p:'Contagem regressiva para o corte das 08:00 (GMT) do dia seguinte: o que ainda não foi reportado à PCM oficial.',
+  q:'No dia a dia, para cobrar o fornecedor de Open Finance antes do prazo.',
+  i:[['Projeção do SLA D+1','Como o indicador deve fechar se nada mudar.'],
+   ['Dias de tolerância','Quantos dias fora da meta o mês ainda permite.'],
+   ['Sem envio','O que falta reportar, por API.']]},
+ T22:{p:'Problemas encontrados pelo Validador PCM no reporte, com o tratamento de cada um.',
+  q:'Para a Engenharia tratar e registrar o que foi feito.',
+  i:[['Severidade','Crítica, alta ou média.'],
+   ['Validação','A regra que falhou (VAL-06, PAR-03…), da documentação do módulo.'],
+   ['Estado','ABERTA, EM_TRATAMENTO, RESOLVIDA, ACEITA (risco aceito) ou FALSO_POSITIVO.'],
+   ['Mudar para','Pede motivo. Algumas mudanças não são permitidas, como reabrir uma ocorrência resolvida.']]},
+ T23:{p:'Busca uma chamada pelo protocolo (fapiInteractionId) e abre o raio-x dela.',
+  q:'Quando outro banco ou o fornecedor cita um protocolo.',
+  i:[['fapiInteractionId','O protocolo único de uma chamada entre bancos.']]},
+ T24:{p:'Um resumo por banco: volume, pareamento estimado e divergências abertas.',
+  q:'Para levar ao fórum do ecossistema ou conversar com um banco específico.',
+  i:[['Participante','O outro banco.'],
+   ['Divergências abertas','Chamadas em que o reporte das duas pontas não bate.']]},
+ T25:{p:'Metas internas do reporte à PCM oficial e com quanta antecedência os alertas de prazo disparam.',
+  q:'Para calibrar o Validador PCM. Só o perfil Configuração altera.',
+  i:[['Como usar','A tela abre em leitura. Clique em "Editar" (canto direito), mude os valores, escreva o motivo e clique em "Salvar". "Cancelar" volta sem mudar nada.'],['Meta oficial','Fixa, definida pelo Open Finance.'],
+   ['Meta interna','Mais rígida que a oficial, para avisar antes. Nunca mais frouxa.'],
+   ['Margem amarela','Quanto do caminho até a meta oficial dispara o amarelo.'],
+   ['Antecedência','Quanto tempo antes do prazo o alerta dispara.']]},
+ T26:{p:'Refaz a validação do reporte de um período com outra versão das regras.',
+  q:'Quando as regras mudam ou houve falha no período.',
+  i:[['Versão das regras','A versão das validações do Validador PCM.'],
+   ['Pedidos','Os reprocessamentos pedidos, com a situação e o progresso.']]},
+ T30:{p:'Mostra se o Coletor está funcionando: capturando as chamadas, buscando dados nos outros bancos e enviando tudo aos validadores.',
+  q:'Primeira tela para ver se a plataforma está saudável.',
+  i:[['Vencidos','Coletas que já deviam ter acontecido e estão na fila.'],
+   ['Atraso','Há quanto tempo a coleta mais atrasada espera.'],
+   ['429 / 423 / 529','Respostas do banco pedindo para esperar ou indicando limite e indisponibilidade.'],
+   ['Quarentena / Bloqueados','Coletas paradas por falhas repetidas ou por autorização inválida.'],
+   ['URLs fora do catálogo','Chamadas para APIs que a plataforma não reconhece.'],
+   ['Buffer','Eventos esperando envio, e há quanto tempo espera o mais antigo.']]},
+ T31:{p:'Coletas que pararam e podem ser religadas.',
+  q:'Depois que o banco corrige o problema, ou a autorização volta a valer.',
+  i:[['Em quarentena','Parou depois de várias falhas seguidas, por exemplo erros do banco.'],
+   ['Bloqueado','Parou porque a autorização não vale mais.'],
+   ['Reativar','Pede motivo. O resultado vem coleta por coleta: uma bloqueada só volta se a autorização ainda valer.']]},
+ T32:{p:'Ajustes do Coletor: quanto da cota mensal a coleta pode usar, quais famílias coleta, limites do semáforo e o tempo máximo de espera.',
+  q:'Para calibrar o Coletor. Só o perfil Configuração altera.',
+  i:[['Como usar','A tela abre em leitura. Clique em "Editar" (canto direito), mude os valores, escreva o motivo e clique em "Salvar". "Cancelar" volta sem mudar nada.'],['Teto da coleta na cota','Fração da cota mensal que a coleta pode gastar; os produtos da instituição vêm primeiro.'],
+   ['Parada pelo total','A coleta para quando o uso total da cota chega a esse ponto.'],
+   ['Filtro do MQD','Quais respostas vão para a validação de qualidade.'],
+   ['Timeout','Quanto esperar a resposta de um banco. O máximo oficial é 15 s.']]},
+ T33:{p:'Cadastro dos bancos que a coleta chama: endereço, capacidade e certificado.',
+  q:'Quando um banco muda de endereço ou o certificado é renovado.',
+  i:[['Como usar','Para cadastrar, clique em "+ Nova instituição". Para mudar uma existente, clique em "Editar" na linha dela. O formulário abre num painel à direita, com Cancelar e Salvar.'],
+   ['organisationId','Identificador oficial do banco no diretório do Open Finance. Informado só na criação.'],
+   ['QCA','Quantidade de consentimentos ativos; define parte dos limites de chamada.'],
+   ['Referência do certificado','Só o endereço no cofre de segredos; o certificado em si nunca passa pela tela.'],
+   ['Inativar','Tira o banco da coleta sem apagar nada.']]},
+ T40:{p:'Bancos de mentira do Simulador, usados em testes. Cada um tem um jeito de se comportar.',
+  q:'Para preparar um teste ou uma demonstração.',
+  i:[['Como usar','"+ Novo banco" abre o cadastro num painel à direita. "Editar", na linha, abre o mesmo painel com os dados do banco. "Inativar" faz o banco responder 503, como fora do ar.'],
+   ['Endereço','Gerado a partir do nome; é o caminho que as receptoras chamam.'],
+   ['Perfil','Como o banco se comporta: estável, lento, instável, timeout ou restritivo.'],
+   ['Produtos','Caixas de marcar com os produtos oficiais. Produto não oferecido sai do consentimento.'],
+   ['x-sim-autor','Toda mudança leva o nome de quem fez.']]},
+ T41:{p:'Os perfis de comportamento (como um banco simulado responde) e os perfis de dados (como são os clientes fictícios gerados).',
+  q:'Para escolher como um banco simulado reage e que clientes ele tem.',
+  i:[['Perfil de comportamento','Pronto e só de leitura. Diz como o banco responde. É escolhido no cadastro do banco (Bancos simulados).'],
+   ['Perfil de dados','Molde da massa: transações por dia, faixa de valores, saldo inicial e produtos. É escolhido ao criar um lote ou um cliente avulso.'],
+   ['Como usar','"+ Novo perfil de dados" cria um do zero. "Copiar" cria um a partir de outro. Os prontos só podem ser vistos ou copiados; os criados podem ser editados e apagados.']]},
+ T42:{p:'Liga e desliga situações de teste nos bancos simulados, como lentidão ou um campo com formato errado.',
+  q:'Para provar que a plataforma detecta o problema.',
+  i:[['Como usar','"+ Nova regra" abre o formulário: escolha o alcance (banco, endpoint, cliente), o efeito e, se quiser, o período. O interruptor na linha liga e desliga na hora.'],
+   ['Regra de cenário','Muda o comportamento numa parte do banco, por exemplo +3 s nas faturas. O efeito pode ser um status, atraso, indisponibilidade, defeito de dado ou falha de transporte.'],
+   ['Defeito de dado','Um erro de propósito no conteúdo da resposta, para o MQD encontrar.'],
+   ['Anomalia de protocolo','O banco desobedece uma regra oficial, por exemplo responder 403 onde devia ser 401. Liga por banco, no quadro de interruptores.']]},
+ T43:{p:'Clientes fictícios dos bancos simulados. Nada aqui é dado real.',
+  q:'Para gerar, ajustar ou limpar a massa de teste.',
+  i:[['Como usar','Cada aba tem a sua lista e o botão "+ Novo". Os formulários abrem num painel à direita.'],
+   ['Clientes','Lista por banco. "+ Cliente avulso" cria um cliente; o documento é sempre gerado pelo Simulador.'],
+   ['Lotes','Gera muitos clientes de uma vez, a partir de uma distribuição. Em andamento pode ser cancelado; concluído pode ser apagado inteiro.'],
+   ['Distribuições','Como a massa se divide: bancos e perfis precisam fechar 100%; cada produto tem a sua chance.'],
+   ['Ajustes','Muda um dado gerado, por exemplo o estado de um recurso ou o valor de uma transação.'],
+   ['Mundo virtual','Clientes gerados na hora a partir de uma semente, sem gravar; a mesma semente gera sempre os mesmos dados.'],
+   ['Limpeza','Mostra antes o que será apagado.']]},
+ T44:{p:'Consentimentos de teste: cria, aprova, recusa ou revoga como se fosse o cliente.',
+  q:'Para testar autorização, revogação e alçada múltipla.',
+  i:[['Como usar','"+ Novo consentimento" escolhe cliente, banco, receptora, permissões e prazo. As ações de cada linha mudam conforme o estado: aprovar ou recusar alçada, revogar, e "Recursos" para mudar o estado de cada conta ou cartão.'],
+   ['Estado','AUTHORISED: autorizado. AWAITING_AUTHORISATION: esperando a alçada. REJECTED: recusado ou revogado (final).'],
+   ['Alçada','Empresa que exige mais de uma pessoa para autorizar.']]},
+ T45:{p:'As instituições de teste que podem pedir dados aos bancos simulados.',
+  q:'Quando um time novo precisa testar contra o Simulador.',
+  i:[['Como usar','"+ Nova receptora" pede só o nome. O organisationId é gerado.'],
+   ['Credenciais','Usuário e senha aparecem uma vez só e não ficam na auditoria.']]},
+ T50:{p:'Para onde vai cada nível de alerta dos três módulos.',
+  q:'Quando muda o canal do time ou o serviço de incidentes.',
+  i:[['Como usar','A tela abre em leitura. Clique em "Editar" (canto direito), mude os valores, escreva o motivo e clique em "Salvar". "Cancelar" volta sem mudar nada.'],['Amarelo','Vai para o chat do time.'],
+   ['Vermelho','Vai também para a ferramenta de incidentes, com cópia para conformidade quando há impacto regulatório.'],
+   ['Informativo','Fica só no painel.']]},
+ T51:{p:'Regras do semáforo que o Atendimento vê por banco e produto.',
+  q:'Para ajustar quando algo fica amarelo ou vermelho na tela do Atendimento.',
+  i:[['Como usar','A tela abre em leitura. Clique em "Editar" (canto direito), mude os valores, escreva o motivo e clique em "Salvar". "Cancelar" volta sem mudar nada.'],['Janela','Quanto tempo para trás conta.'],
+   ['Sucesso mínimo','Abaixo disso, deixa de ser verde.'],
+   ['Tentativas sem sucesso','Quantas falhas seguidas deixam vermelho.']]},
+ T53:{p:'Registro de toda mudança de configuração e ação de operação: quem, quando, o que era, o que ficou e o motivo.',
+  q:'Para responder "quem mudou isso e por quê?".',
+  i:[['Tipo','Configuração (um ajuste) ou operação (uma ação, como reativar ou reprocessar).'],
+   ['Resultado','Aplicada, ou recusada pelo módulo quando o valor não era aceito.'],
+   ['Sem segundo aprovador','A mudança vale na hora; o controle é este registro.']]},
+ GUIA:{p:'Mapa de todas as telas do back-office, com o que cada uma faz e quem vê. Bom ponto de partida para apresentar o protótipo.',
+  q:'Para se orientar ou apresentar a outras pessoas.',
+  i:[['Perfis','Atendimento, Configuração e Engenharia. Uma pessoa pode ter mais de um; vale a união das permissões.'],
+   ['Sobre esta tela','O botão amarelo no topo de cada tela. Clique para abrir a explicação e de novo para fechar. Para esconder o botão de todas as telas, desmarque "Mostrar explicações" no canto de cima.']]}
+};
+function quemUsa(id){const nome={atendimento:'Atendimento',configuracao:'Configuração',engenharia:'Engenharia'};const t=T[id];
+ return `Quem vê: ${t.ver.map(p=>nome[p]).join(', ')}${t.alt?` · Quem altera: ${t.alt.map(p=>nome[p]).join(', ')}`:''}`}
+function sobre(id){const d=D[id];if(!d||!S.explicar)return'';
+ return `<details class="sobre"><summary>Sobre esta tela</summary><div class="pq"><b>Para que serve:</b> ${d.p}</div><div class="pq"><b>Quando usar:</b> ${d.q}</div><div class="quem">${quemUsa(id)}</div>${d.i&&d.i.length?`<b>O que cada coisa significa</b><dl>${d.i.map(x=>`<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('')}</dl>`:''}</details>`}
+function telaGUIA(){const nome={atendimento:'Atendimento',configuracao:'Configuração',engenharia:'Engenharia'};
+ return cab('GUIA','O back-office reúne, dentro do portal interno da instituição, as telas de quatro módulos: Validador MQD (qualidade dos dados), Validador PCM (reporte de métricas), Coletor (captura e coleta) e Simulador (bancos de teste).')+
+ `<div class="card"><h3>Como ler as telas</h3><ul style="margin:0;padding-left:18px;line-height:1.8">
+  <li><b>Semáforo:</b> ${sem('verde')} ${sem('amarelo')} ${sem('vermelho')} ${sem('cinza')}</li>
+  <li><b>CLIENT e SERVER:</b> CLIENT é quando a instituição busca dados em outro banco; SERVER é quando outro banco busca dados na instituição.</li>
+  <li><b>Toda mudança pede motivo</b>, vale na hora e fica na Auditoria. Não há segundo aprovador.</li>
+  <li><b>Dados fictícios:</b> Banco Alfa, Banco Beta, Cooperativa Gama e Instituição A não existem.</li></ul></div>`+
+ GRUPOS.map(g=>{const ids=Object.keys(T).filter(id=>T[id].g===g&&id!=='GUIA');if(!ids.length)return'';
+  return `<div class="card guia-grupo"><h3>${g}</h3><table><tr><th>Tela</th><th>Para que serve</th><th>Quem vê</th></tr>${ids.map(id=>`<tr${podeVer(id)?` class="clicavel" onclick="ir('${id}')"`:''}><td><span class="etq" style="margin:0 6px 0 0">${T[id].cod&&T[id].cod!=='—'?T[id].cod:id}</span><b>${T[id].n}</b></td><td>${D[id]?D[id].p:''}</td><td>${T[id].ver.map(p=>nome[p]).join(', ')}${T[id].alt?`<br><span class="leg">altera: ${T[id].alt.map(p=>nome[p]).join(', ')}</span>`:''}</td></tr>`).join('')}</table></div>`}).join('')+
+ `<p class="dica">Clique numa linha para abrir a tela. As telas fora do seu perfil de demonstração aparecem na lista, mas não abrem.</p>`}
+const GRUPOS=['Atendimento','MQD','PCM','Coletor','Simulador','Configuração','Ajuda'];
+const tem=l=>(l||[]).some(p=>S.perfis.has(p));
+const podeVer=id=>tem(T[id].ver);
+const podeAlterar=id=>tem(T[id].alt);
+const eng=()=>S.perfis.has(E);
+const nomeUsuario=()=>S.perfis.has(C)&&!S.perfis.has(A)&&!S.perfis.has(E)?'Caio Configuração':S.perfis.has(E)?'Eva Engenharia':S.perfis.has(A)?'Ana Atendimento':'Caio Configuração';
+
+/* ============ Utilidades ============ */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SEM={verde:['✓','Tudo certo'],amarelo:['!','Atenção'],vermelho:['✕','Problema'],cinza:['?','Sem informação']};
+const sem=(c,txt)=>`<span class="sem sem-${c}"><b>${SEM[c][0]}</b>${txt||SEM[c][1]}</span>`;
+const PIOR=['vermelho','amarelo','verde','cinza'];
+function toast(msg,tipo){const t=$('#toast');t.className='toast '+(tipo||'ok');t.innerHTML=msg;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',4200)}
+function abrirModal(html){$('#modalCorpo').innerHTML=html;$('#modal').classList.add('aberto')}
+function fecharModal(){$('#modal').classList.remove('aberto')}
+function agora(){const d=new Date();const p=n=>String(n).padStart(2,'0');return `${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}`}
+function auditar(o){S.auditoria.unshift(Object.assign({em:agora(),usuario:nomeUsuario(),perfil:[...S.perfis].join(', '),resultado:'aplicada'},o))}
+function cab(id,intro){const t=T[id];return `<div class="migalha">${t.g} › ${t.n}</div><h1>${t.n} <span class="etq">${id}</span></h1><p class="intro">${intro}</p>${sobre(id)}`}
+function semAcesso(){return `<div class="card vazio-estado"><div class="ic">🔒</div><b>Seu perfil não tem acesso a esta tela.</b><div class="dica">Marque outro perfil no topo da página.</div></div>`}
+function barras(dados,max,fmt){const w=520,h=170,bw=Math.floor((w-40)/dados.length)-14;let s=`<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="gráfico de barras">`;
+  dados.forEach((d,i)=>{const bh=Math.round((d.v/max)*(h-50));const x=30+i*(bw+14);const y=h-28-bh;
+   s+=`<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="3" fill="${d.cor||'#1f5fbf'}"></rect><text x="${x+bw/2}" y="${y-4}" font-size="11" text-anchor="middle" fill="#1d2633">${fmt?fmt(d.v):d.v}</text><text x="${x+bw/2}" y="${h-10}" font-size="11" text-anchor="middle" fill="#5b6779">${d.r}</text>`});
+  return s+`<line x1="24" y1="${h-28}" x2="${w-6}" y2="${h-28}" stroke="#dde2ea"></line></svg>`}
+function linha(pontos,min,max,cor,ref){const w=520,h=150;const n=pontos.length;const px=i=>30+i*((w-40)/(n-1));const py=v=>h-24-((v-min)/(max-min))*(h-44);
+  let d=pontos.map((v,i)=>(i?'L':'M')+px(i).toFixed(1)+' '+py(v).toFixed(1)).join(' ');
+  let s=`<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="gráfico de linha">`;
+  if(ref!=null)s+=`<line x1="30" x2="${w-10}" y1="${py(ref)}" y2="${py(ref)}" stroke="#c0362c" stroke-dasharray="4 4"></line><text x="${w-12}" y="${py(ref)-4}" font-size="10" text-anchor="end" fill="#c0362c">meta ${ref}</text>`;
+  s+=`<path d="${d}" fill="none" stroke="${cor||'#1f5fbf'}" stroke-width="2"></path>`;
+  s+=`<text x="30" y="${h-6}" font-size="10" fill="#5b6779">-24 h</text><text x="${w-10}" y="${h-6}" font-size="10" text-anchor="end" fill="#5b6779">agora</text></svg>`;return s}
+
+/* ============ Busca do Atendimento ============ */
+function dvCpf(c){if(/^(\d)\1{10}$/.test(c))return false;let s=0;for(let i=0;i<9;i++)s+=+c[i]*(10-i);let d1=s%11<2?0:11-s%11;s=0;for(let i=0;i<10;i++)s+=+c[i]*(11-i);let d2=s%11<2?0:11-s%11;return d1==+c[9]&&d2==+c[10]}
+function dvCnpj(c){if(/^(\d)\1{13}$/.test(c))return false;const p1=[5,4,3,2,9,8,7,6,5,4,3,2],p2=[6,...p1];const calc=(b,p)=>{let s=0;p.forEach((x,i)=>s+=+b[i]*x);const r=s%11;return r<2?0:11-r};return calc(c,p1)==+c[12]&&calc(c,p2)==+c[13]}
+function mascaraDoc(d){return d.length==11?`***.${d.slice(3,6)}.${d.slice(6,9)}-**`:`**.${d.slice(2,5)}.${d.slice(5,8)}/${d.slice(8,12)}-**`}
+const CLIENTE_DEMO='12345678909';
+function buscar(){
+  const tipo=document.querySelector('input[name=crit]:checked').value;const err=$('#erroBusca');err.textContent='';
+  let crit,achou=false;
+  if(tipo==='doc'){const v=$('#valorBusca').value.replace(/\D/g,'');
+    if(!(v.length==11&&dvCpf(v))&&!(v.length==14&&dvCnpj(v))){err.textContent='Confira o número digitado';return}
+    crit='Cliente '+mascaraDoc(v);achou=v===CLIENTE_DEMO;$('#valorBusca').value='';}
+  else if(tipo==='consent'){const v=$('#valorBusca').value.trim();if(!/^urn:[a-zA-Z0-9][a-zA-Z0-9-]{0,31}:\S+$/.test(v)){err.textContent='Confira o código da autorização';return}crit='Autorização '+v.split(':').slice(0,2).join(':')+':…';achou=v==='urn:bancoalfa:C1DD33123';}
+  else if(tipo==='proto'){const v=$('#valorBusca').value.trim();if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)){err.textContent='Confira o protocolo. Ele tem 36 caracteres, com letras, números e hífens';return}crit='Protocolo informado';achou=v.toLowerCase()==='8f2b6d1e-4c3a-4b8e-9f5d-2a1c7e9b0d34';}
+  else{const ag=$('#agencia').value.replace(/\D/g,''),ct=$('#conta').value.replace(/\D/g,''),dv=$('#dv').value.trim();if(ag.length!=4||!ct||!dv){err.textContent='Confira a agência e a conta';return}crit=`Conta: agência ${ag}, conta ****${ct.slice(-2)}-${dv}`;achou=$('#bancoConta').value==='Banco Alfa'&&ag==='1234';}
+  S.busca={crit,achou,tipo,periodo:$('#periodo').value,id:'b-'+Math.random().toString(36).slice(2,8)};S.escalado=null;ir('T02');
+}
+function telaT01(){
+  return cab('T01','Busque o cliente para ver o que aconteceu com o compartilhamento de dados com outros bancos. Use um dado por vez.')+`
+  <div class="card" style="max-width:720px">
+   <div class="radios">
+    <label><input type="radio" name="crit" value="doc" checked onchange="trocaCrit()"> CPF ou CNPJ</label>
+    <label><input type="radio" name="crit" value="consent" onchange="trocaCrit()"> Autorização</label>
+    <label><input type="radio" name="crit" value="proto" onchange="trocaCrit()"> Protocolo</label>
+    <label><input type="radio" name="crit" value="conta" onchange="trocaCrit()"> Conta</label>
+   </div>
+   <div id="camposBusca"></div>
+   <label class="campo"><span>Período</span><select id="periodo"><option>Últimos 7 dias</option><option selected>Últimos 30 dias</option><option>Últimos 90 dias</option></select></label>
+   <div class="erro-campo" id="erroBusca" role="alert"></div>
+   <div class="acoes"><button class="btn" onclick="buscar()">Buscar</button></div>
+   <p class="dica">ⓘ O número não fica guardado. Usamos uma versão protegida dele.</p>
+  </div>
+  <div class="card" style="max-width:720px"><h3>Para testar o protótipo</h3>
+   <ul class="muted" style="margin:0;padding-left:18px;line-height:1.8">
+    <li>CPF com resultado: <code>123.456.789-09</code></li>
+    <li>CPF válido sem nada encontrado: <code>111.444.777-35</code></li>
+    <li>CPF inválido (erro): <code>123.456.789-00</code></li>
+    <li>Autorização: <code>urn:bancoalfa:C1DD33123</code> · Protocolo: <code>8f2b6d1e-4c3a-4b8e-9f5d-2a1c7e9b0d34</code></li>
+    <li>Conta: Banco Alfa, agência <code>1234</code>, conta <code>56789</code>, dígito <code>0</code></li>
+   </ul></div>`}
+function trocaCrit(){const t=document.querySelector('input[name=crit]:checked').value;const c=$('#camposBusca');$('#erroBusca').textContent='';
+  if(t==='doc')c.innerHTML=`<label class="campo"><span>CPF ou CNPJ</span><input type="text" id="valorBusca" autocomplete="off" placeholder="000.000.000-00" value="123.456.789-09"></label>`;
+  else if(t==='consent')c.innerHTML=`<label class="campo"><span>Código da autorização</span><input type="text" id="valorBusca" autocomplete="off" placeholder="urn:banco:..." value="urn:bancoalfa:C1DD33123"></label>`;
+  else if(t==='proto')c.innerHTML=`<label class="campo"><span>Protocolo</span><input type="text" id="valorBusca" autocomplete="off" placeholder="00000000-0000-0000-0000-000000000000" value="8f2b6d1e-4c3a-4b8e-9f5d-2a1c7e9b0d34"></label>`;
+  else c.innerHTML=`<div class="grade g4"><label class="campo"><span>Banco</span><select id="bancoConta"><option>Banco Alfa</option><option>Banco Beta</option><option>Cooperativa Gama</option></select></label><label class="campo"><span>Agência</span><input type="text" id="agencia" value="1234"></label><label class="campo"><span>Conta</span><input type="text" id="conta" value="56789"></label><label class="campo"><span>Dígito</span><input type="text" id="dv" value="0" maxlength="1"></label></div><p class="dica">A busca por conta mostra só o produto Conta.</p>`;}
+
+function dadosResultado(){
+  const fora=S.moduloFora;const soConta=S.busca&&S.busca.tipo==='conta';
+  let trouxe=[
+   {banco:'Banco Alfa',org:'4f1c2a9e-0b7d-4e55-9a1f-3c2b1d0e9f87',produtos:[
+     {p:'Conta',fam:'accounts',c:fora?'cinza':'verde',m:fora?'Sem informação: a qualidade dos dados não pôde ser conferida agora.':'Tudo certo'},
+     {p:'Cartão de crédito',fam:'credit-cards-accounts',c:'amarelo',m:'O Banco Alfa pediu para esperarmos um pouco.'}]},
+   {banco:'Banco Beta',org:'7a0d55c1-21be-4c90-8f3e-6d4a2b91c0aa',produtos:[
+     {p:'Conta',fam:'accounts',c:'vermelho',m:'A autorização foi cancelada pelo cliente.'},
+     {p:'Empréstimo',fam:'loans',c:'cinza',m:'Não encontramos registro recente.'}]}];
+  let levou=[{banco:'Cooperativa Gama',org:'c2b19f44-8e6a-4d1d-b7a2-90e5f3c1d266',produtos:[{p:'Conta',fam:'accounts',c:'verde',m:'Tudo certo'}]}];
+  if(soConta){trouxe=trouxe.filter(b=>b.banco==='Banco Alfa').map(b=>({...b,produtos:b.produtos.filter(p=>p.p==='Conta')}));levou=[]}
+  const lt=[
+   {c:'amarelo',t:'Ontem às 10:15, o Banco Alfa pediu para esperarmos um pouco, porque recebeu pedidos demais ao mesmo tempo.',cod:'FR-12'},
+   {c:'vermelho',t:'21/11 às 18:40, o cliente cancelou a autorização de compartilhamento dos dados com o Banco Beta.',cod:'FR-03'},
+   {c:'verde',t:'21/11, buscamos os dados de Conta no Banco Alfa 12 vezes e deu tudo certo.',cod:'FR-11'},
+   {c:'verde',t:'21/11, a Cooperativa Gama buscou aqui os dados de Conta do cliente 4 vezes, e entregamos tudo certo.',cod:'FR-40'},
+   {c:'amarelo',t:'20/11 às 16:30, o Banco Alfa enviou parte dos dados de Cartão de crédito incompleta ou num formato errado.',cod:'FR-23'},
+   {c:'verde',t:'20/11 às 14:02, o cliente autorizou o compartilhamento dos dados de Cartão de crédito do Banco Alfa.',cod:'FR-02'}];
+  return {trouxe,levou,lt:soConta?lt.filter(x=>/Conta no Banco Alfa/.test(x.t)):lt};
+}
+function corDe(lista){let cs=lista.map(x=>x.c);if(cs.includes('vermelho'))return'vermelho';if(cs.includes('amarelo'))return'amarelo';if(cs.includes('verde'))return'verde';return'cinza'}
+function blocoBancos(lista){return lista.map(b=>`<div class="banco"><div class="banco-cab"><span>${b.banco}${eng()?` <span class="mono muted" title="organisationId (técnico)">${b.org.slice(0,8)}…</span>`:''}</span>${sem(corDe(b.produtos))}</div>
+  ${b.produtos.map(p=>`<div class="produto"><span>${p.p}${eng()?` <span class="mono muted">${p.fam}</span>`:''}</span>${sem(p.c)}<span>${p.m}</span></div>`).join('')}</div>`).join('')}
+function resultadoHTML(comBotoes){
+  const b=S.busca;
+  if(!b)return `<div class="card vazio-estado"><div class="ic">🔎</div><b>Nenhuma busca aberta.</b><div class="dica">Faça uma busca para ver o resultado.</div><div class="acoes" style="justify-content:center"><button class="btn" onclick="ir('T01')">Buscar cliente</button></div></div>`;
+  if(!b.achou)return `<div class="card"><div class="migalha">${esc(b.crit)} · ${b.periodo.toLowerCase()}</div><div class="vazio-estado"><div class="ic">📭</div><b>Não encontramos nada do Open Finance para este cliente nos últimos 30 dias.</b>
+   <div class="dizer" style="text-align:left;margin-top:16px"><h3>O que dizer ao cliente</h3>Não encontramos compartilhamento de dados para este cliente nos últimos 30 dias. Confirme o número ou busque por outro dado. <span class="leg">(OD-10)</span></div>
+   <div class="acoes" style="justify-content:center"><button class="btn sec" onclick="ir('T01')">Buscar por outro dado</button></div></div></div>`;
+  const d=dadosResultado();const todos=[...d.trouxe,...d.levou].flatMap(x=>x.produtos);const geral=corDe(todos);const temCinza=todos.some(x=>x.c==='cinza');
+  const dizer=b.tipo==='conta'?'Está tudo funcionando com o Banco Alfa. Se os dados ainda não aparecem, peça para atualizar o app ou entrar de novo.':'O Banco Alfa está recebendo muitos pedidos e pediu um tempo. Os dados de Cartão de crédito devem aparecer nas próximas horas, sem o cliente precisar fazer nada. Vimos também algo em mais 1 banco.';
+  return `${S.moduloFora?`<div class="faixa amarela">⚠ Parte das informações está indisponível agora. O que aparece abaixo pode estar incompleto.</div>`:''}
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div><div class="migalha">${esc(b.crit)} · ${b.periodo.toLowerCase()}</div><b>Situação geral:</b> ${sem(geral)} ${temCinza&&geral!=='vermelho'?'<span class="muted">com informação faltando</span>':''}</div>
+   <label class="muted" style="font-size:12px"><input type="checkbox" ${S.moduloFora?'checked':''} onchange="S.moduloFora=this.checked;render()"> simular Validador MQD fora do ar</label></div>
+   ${d.trouxe.length?`<div class="secao-tit">Dados que o cliente trouxe de outros bancos</div>${blocoBancos(d.trouxe)}`:''}
+   ${d.levou.length?`<div class="secao-tit">Dados que o cliente levou para outros bancos</div>${blocoBancos(d.levou)}`:''}</div>
+  <div class="dizer card"><h3>O que dizer ao cliente <button class="btn sec" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.closest('.dizer').querySelector('p').innerText);toast('Texto copiado')">Copiar</button></h3><p style="margin:0">${dizer}</p>${eng()?'<div class="leg" style="margin-top:6px">OD-02 · catálogo 2026.11-rascunho</div>':''}</div>
+  <div class="card"><h3>O que aconteceu</h3><ul class="linha-tempo">${d.lt.map(x=>`<li>${sem(x.c,' ')}<span>${x.t}${eng()?` <span class="leg">${x.cod}</span>`:''}</span></li>`).join('')}</ul>
+   <div class="acoes" style="justify-content:flex-start"><button class="btn sec" onclick="toast('Não há mais frases neste período.')">Ver mais</button></div></div>
+  ${comBotoes?`<div class="acoes"><button class="btn sec" onclick="ir('T01')">Nova busca</button><button class="btn" onclick="modalEscalar()">Escalar para Engenharia</button></div>`:''}
+  ${eng()&&comBotoes?`<div class="card"><h3>Detalhe técnico <span class="tag-perfil">Engenharia</span></h3>${tabelaChamadas()}</div>`:''}`;
+}
+function telaT02(){return cab('T02','Veja como está cada banco e o que dizer ao cliente. Se não resolver, escale para a Engenharia.')+resultadoHTML(true)}
+function modalEscalar(){
+  if(S.escalado){toast(`Este caso já foi escalado em ${S.escalado.quando}. Chamado ${S.escalado.id}.`,'err');return}
+  abrirModal(`<h2>Escalar para Engenharia</h2><p class="muted">A Engenharia recebe o resumo deste caso e o que foi dito ao cliente. Não escreva documento nem conta.</p>
+  <label class="campo"><span>Observação (opcional, até 1.000 caracteres)</span><textarea id="obs" rows="4" maxlength="1000">Cliente ligou duas vezes hoje.</textarea></label><div class="erro-campo" id="erroObs"></div>
+  <label class="muted" style="font-size:12px"><input type="checkbox" id="ferrFora"> simular ferramenta de chamados fora do ar</label>
+  <div class="acoes"><button class="btn sec" onclick="fecharModal()">Cancelar</button><button class="btn" onclick="confirmarEscalar()">Escalar</button></div>`)}
+function confirmarEscalar(){const o=$('#obs').value;
+  if(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}|conta\s*\d{4,}/i.test(o)){$('#erroObs').textContent='Não escreva documento nem conta na observação';return}
+  const fora=$('#ferrFora').checked;fecharModal();const q=agora();
+  if(fora){S.chamados.unshift({id:null,quando:q,caso:'Cartão de crédito · Banco Alfa',situacao:'Enviando…',por:nomeUsuario()});toast('Registramos o pedido. O chamado será aberto assim que possível.');S.escalado={id:'(pendente)',quando:q}}
+  else{const id='LOCAL-'+String(S.chamados.length+7).padStart(4,'0');S.chamados.unshift({id,quando:q,caso:'Cartão de crédito · Banco Alfa',situacao:'Aberto',por:nomeUsuario()});S.escalado={id,quando:q};toast(`Chamado aberto: <b>${id}</b>. A Engenharia vai olhar este caso.`)}
+}
+function telaT04(){const meus=eng()?S.chamados:S.chamados.filter(c=>c.por===nomeUsuario()||c.por==='Ana Atendimento');
+  return cab('T04',eng()?'Todos os casos escalados (a Engenharia vê todos).':'Acompanhe os casos que você escalou.')+
+  `<div class="card">${meus.length?`<table><tr><th>Quando</th><th>Caso</th><th>Situação</th><th>Chamado</th>${eng()?'<th>Escalado por</th><th></th>':''}</tr>
+  ${meus.map(c=>`<tr><td>${c.quando}</td><td>${c.caso}</td><td>${c.situacao==='Aberto'?sem('amarelo','Aberto'):c.situacao==='Fechado'?sem('verde','Fechado'):sem('cinza','Enviando…')}</td><td class="mono">${c.id||'—'}</td>${eng()?`<td>${c.por}</td><td><a href="#" onclick="ir('T05');return false">abrir caso</a></td>`:''}</tr>`).join('')}</table>`:`<div class="vazio-estado"><div class="ic">📂</div>Você ainda não escalou nenhum caso.</div>`}</div>`}
+
+/* ============ Engenharia ============ */
+const CHAMADAS=[
+ {id:'c1',fapi:'8f2b6d1e-4c3a-4b8e-9f5d-2a1c7e9b0d34',ts:'2026-11-22 13:15:02.114',role:'CLIENT',banco:'Banco Alfa',met:'GET',end:'/credit-cards-accounts/v2/accounts/{creditCardAccountId}/bills',st:429,pt:212,ttfb:198,out:'response',ec:'TOO_MANY_REQUESTS',mqd:'—',att:1,orig:'counterparty'},
+ {id:'c2',fapi:'3c1d9a70-5e2f-4d1b-8a6c-0f9e4b2d7c15',ts:'2026-11-21 09:02:44.870',role:'CLIENT',banco:'Banco Alfa',met:'GET',end:'/accounts/v2/accounts/{accountId}/transactions',st:200,pt:1840,ttfb:320,out:'response',ec:'—',mqd:'invalid',att:1,orig:'counterparty'},
+ {id:'c3',fapi:'b71e04c2-9d3a-4f6e-a1c8-55e2d9f0a312',ts:'2026-11-21 08:10:00.003',role:'SERVER',banco:'Cooperativa Gama',met:'GET',end:'/accounts/v2/accounts/{accountId}/balances',st:200,pt:410,ttfb:95,out:'response',ec:'—',mqd:'valid',att:1,orig:'counterparty'},
+ {id:'c4',fapi:'e0a4c9b1-2f7d-4a3e-9c51-7d18b6e4f2a0',ts:'2026-11-20 22:41:17.500',role:'CLIENT',banco:'Banco Beta',met:'GET',end:'/accounts/v2/accounts',st:408,pt:15000,ttfb:null,out:'timeout',ec:'—',mqd:'not_validated',att:1,orig:'counterparty'}];
+function mqdTag(m){return m==='invalid'?sem('vermelho','inválida'):m==='valid'?sem('verde','válida'):m==='not_validated'?'<span class="etq">não validada</span>':'—'}
+function tabelaChamadas(){return `<table><tr><th>timestamp (UTC)</th><th>role</th><th>banco</th><th>endpoint</th><th>statusCode</th><th>processTimespan</th><th>timeToFirstByte</th><th>outcome</th><th>errorCodes</th><th>MQD</th></tr>
+ ${CHAMADAS.map(c=>`<tr class="clicavel" onclick="S.chamadaSel='${c.id}';ir('T07')"><td class="mono">${c.ts}</td><td>${c.role}</td><td>${c.banco}</td><td class="mono">${c.met} ${c.end}<br><span class="muted">fapiInteractionId ${c.fapi}</span></td><td>${c.st}</td><td>${c.pt.toLocaleString('pt-BR')} ms</td><td>${c.ttfb==null?'—':c.ttfb+' ms'}</td><td>${c.out}</td><td class="mono">${c.ec}</td><td>${mqdTag(c.mqd)}</td></tr>`).join('')}</table>`}
+function telaT05(){return cab('T05','Caso aberto pelo link do chamado: o mesmo resultado que o Atendimento viu, com o detalhe técnico.')+
+ `<div class="faixa azul">Caso escalado por <b>Ana Atendimento</b> em 23/11 às 09:40 · chamado <b>CH-1024</b> · observação: “Cliente ligou duas vezes hoje.”</div>`+
+ (S.busca&&S.busca.achou?'':(S.busca={crit:'Cliente ***.456.789-**',achou:true,tipo:'doc',periodo:'Últimos 30 dias',id:'b-caso'},''))+resultadoHTML(false)+`<div class="card"><h3>Chamadas da busca</h3>${tabelaChamadas()}</div>`}
+function telaT06(){return cab('T06','Todas as chamadas desta busca, como a plataforma mediu. Clique numa linha para ver o detalhe.')+
+ `<div class="card"><div class="grade g4" style="margin-bottom:10px"><select><option>role: todos</option><option>CLIENT</option><option>SERVER</option></select><select><option>banco: todos</option><option>Banco Alfa</option><option>Banco Beta</option><option>Cooperativa Gama</option></select><select><option>produto: todos</option></select><select><option>status: todos</option></select></div>${tabelaChamadas()}<p class="dica">Exportar CSV (sem pseudônimo) · 100 linhas por página</p></div>`}
+function telaT07(){const c=CHAMADAS.find(x=>x.id===S.chamadaSel)||CHAMADAS[1];const inval=c.mqd==='invalid';const timeout=c.out==='timeout';
+ return cab('T07','Tudo sobre uma chamada: o que medimos, o que foi reportado, o que a outra ponta deve reportar e o que o MQD achou.')+
+ `<div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><h3 class="mono">Chamada ${c.fapi}</h3><button class="btn sec" onclick="ir('T08')" ${c.mqd==='—'||c.mqd==='not_validated'?'disabled title="Só respostas GET 2XX com corpo passam pelo Validador MQD"':''}>Corpo da resposta</button></div>
+  <h3>Medição <span class="leg">(Validador PCM)</span></h3>
+  <table><tr><th>role</th><th>httpMethod · endpoint</th><th>statusCode</th><th>timestamp</th><th>processTimespan</th><th>timeToFirstByte</th><th>outcome · statusOrigin · attempt</th></tr>
+  <tr><td>${c.role}</td><td class="mono">${c.met} ${c.end}</td><td>${c.st}</td><td class="mono">${c.ts} UTC</td><td>${c.pt.toLocaleString('pt-BR')} ms</td><td>${c.ttfb==null?'—':c.ttfb+' ms'}</td><td>${c.out} · ${c.orig} · ${c.att}</td></tr></table>
+  <p class="mono muted">clientOrgId ${c.role==='CLIENT'?'Instituição A':c.banco} · serverOrgId ${c.role==='CLIENT'?c.banco:'Instituição A'} · additionalInfo { consentId: urn:bancoalfa:C1DD33123, errorCodes: ${c.ec} }</p></div>
+ <div class="card"><h3>As duas pontas <span class="etq est">estimativa</span></h3>
+  <div class="duas-pontas"><div><b>Instituição A mediu</b><br>statusCode ${c.st}<br><span class="mono">${c.end.split('/').slice(-1)}</span></div>
+  <div class="${timeout?'div':''}"><b>Lote do fornecedor reportou</b><br>statusCode ${timeout?'504':c.st}<br>PCM oficial: ${timeout?'ainda sem resposta':'ACCEPTED'}</div>
+  <div><b>${c.banco} deve reportar</b> <span class="etq est">estimativa</span><br>statusCode ${timeout?'200 (provável)':c.st}</div></div>
+  <p>Previsão de pareamento: <b>${timeout?'PAIRED_INCONSISTENT':'PAIRED'}</b> <span class="etq est">estimativa</span> ${timeout?'· campo divergente: <b>statusCode</b> · ocorrência ligada <a href="#" onclick="ir(\'T22\');return false">OC-309</a>':'· ocorrências ligadas: nenhuma'}</p></div>
+ <div class="card"><h3>Qualidade do conteúdo <span class="leg">(Validador MQD · régua a1b2c3d4 · spec 2.4.2)</span></h3>
+  ${c.mqd==='—'||c.mqd==='not_validated'?`<div class="faixa cinza">Esta resposta não passou pelo Validador MQD (só respostas GET 2XX com corpo passam).</div>`:inval?`<p>resultado: <b>invalid</b> · 1 erro de schema</p><table><tr><th>origem</th><th>campo</th><th>tipo</th><th>esperado × recebido</th><th>ocorrências</th></tr><tr><td>schema</td><td class="mono">data.transactionAmount.amount<br><span class="muted">ex.: /data/37/transactionAmount/amount</span></td><td>pattern</td><td class="mono">^\\d{1,15}\\.\\d{2,4}$ × "1*****0"</td><td>37</td></tr></table>`:`<p>resultado: <b>valid</b></p>`}
+  <p class="muted">IC do Banco Alfa em Contas (CLIENT): 97,8% ${sem('amarelo')} → <a href="#" onclick="ir('T12');return false">ver em MQD › Outras instituições</a></p></div>`}
+const CORPO_MASC=`{
+  "data": [
+    { "transactionId": "T***********9",
+      "transactionName": "P*****O",
+      "creditDebitType": "C*****O",
+      <span class="dest">"transactionAmount": { "amount": "1*****0", "currency": "B*L" }</span>,
+      "transactionDateTime": "2*******************Z" }
+  ],
+  "links": { "self": "h***************s" },
+  "meta": { "totalRecords": 0, "totalPages": 0 }
+}`;
+function telaT08(){return cab('T08','Corpo da resposta como o Validador MQD guarda: string com o primeiro e o último caractere, número 0, booleano false.')+
+ `<div class="card"><div style="display:flex;justify-content:space-between"><h3>Corpo da resposta (mascarado)</h3><span class="muted">disponível até 28/11</span></div><pre class="corpo">${CORPO_MASC}</pre><p class="dica">O campo com erro fica destacado.</p>
+ <div class="acoes"><button class="btn sec" onclick="S.corpoExpirado=!S.corpoExpirado;render()">${S.corpoExpirado?'voltar ao exemplo':'simular resposta de 10 dias atrás'}</button><button class="btn" onclick="ir('T09')">Ver sem máscara</button></div></div>`
+ .replace(/<pre class="corpo">[\s\S]*?<\/pre>/,m=>S.corpoExpirado?`<div class="faixa cinza">O corpo desta resposta não está mais disponível. Os erros continuam abaixo.</div>`:m)}
+function telaT09(){return cab('T09','O corpo sem máscara tem dado pessoal do cliente. O acesso vale por 15 minutos, só para esta chamada, e fica registrado.')+
+ `<div class="faixa vermelha"><b>Ver sem máscara está desligado até a aprovação do jurídico.</b><br>O acesso depende de duas chaves (a do BFF e a de implantação do Validador MQD). Pendente com o jurídico e o DPO (Q03).</div>
+ <div class="card" style="max-width:640px"><label class="campo"><span>Motivo (mínimo de 30 caracteres)</span><textarea rows="3" disabled>Banco Alfa diz que mandou o campo; conferir o valor exato</textarea></label>
+ <label class="campo"><span>Chamado ou incidente</span><input type="text" value="CH-1024" disabled></label>
+ <div class="acoes"><button class="btn sec" onclick="ir('T08')">Voltar ao corpo mascarado</button><button class="btn" disabled>Registrar e ver</button></div></div>`}
+
+/* ============ Estados ============ */
+function telaEST(){return `<div class="migalha">Ajuda › Exemplos de estados</div><h1>Exemplos de estados</h1><p class="intro">Textos comuns a todas as telas (estados-comuns.md). O BFF manda a frase pronta; o portal mostra como veio.</p>${sobre('EST')}
+ <div class="grade g2">
+ <div class="card"><h3>Carregando</h3><div style="height:12px;background:#eef0f3;border-radius:4px;margin:6px 0;width:80%"></div><div style="height:12px;background:#eef0f3;border-radius:4px;margin:6px 0;width:60%"></div><div style="height:12px;background:#eef0f3;border-radius:4px;margin:6px 0;width:70%"></div></div>
+ <div class="card"><h3>Vazio</h3><div class="vazio-estado"><div class="ic">📭</div>Nenhuma ocorrência com esses filtros.</div></div>
+ <div class="card"><h3>Sem permissão (403)</h3><div class="faixa cinza">🔒 Seu perfil não tem acesso a esta tela.</div></div>
+ <div class="card"><h3>Sessão vencida (401)</h3><div class="faixa cinza">Sua sessão terminou. Entre de novo no portal.</div></div>
+ <div class="card"><h3>Valor inválido (422)</h3><input type="text" value="123.456.789-00" disabled><div class="erro-campo">Confira o número digitado</div></div>
+ <div class="card"><h3>Alguém mudou antes (412)</h3><div class="faixa amarela">Alguém mudou este item antes de você. Recarregue para ver o valor atual.</div></div>
+ <div class="card"><h3>Muitas buscas (429)</h3><div class="faixa amarela">Muitas buscas seguidas. Aguarde alguns minutos.</div></div>
+ <div class="card"><h3>Módulo indisponível (parcial)</h3><div class="faixa amarela">Parte das informações está indisponível agora. O que aparece abaixo pode estar incompleto.</div>${sem('cinza')} <span class="muted">itens afetados ficam cinza</span></div>
+ <div class="card"><h3>Módulo indisponível (total, 503)</h3><div class="faixa vermelha">Não conseguimos carregar esta tela agora. Tente de novo em alguns minutos.</div></div>
+ <div class="card"><h3>Erro inesperado (500)</h3><div class="faixa vermelha">Algo deu errado do nosso lado. Tente de novo. Se continuar, avise a Engenharia.${tem([C,E])?'<br><span class="mono" style="font-size:11px">X-Correlation-Id 4b7e…a91c</span>':''}</div></div>
+ <div class="card"><h3>Busca vencida (404)</h3><div class="faixa cinza">Esta busca venceu. Faça a busca de novo.</div></div>
+ <div class="card"><h3>Semáforo</h3>${sem('verde')} ${sem('amarelo')} ${sem('vermelho')} ${sem('cinza')}<p class="dica">Nunca só pela cor: ícone e palavra.</p></div>
+ </div>`}
+
+/* ============ MQD ============ */
+function telaT10(){const f=[{r:'Contas',v:99.1,cor:'#1e8a4c'},{r:'Cartões',v:96.4,cor:'#d99400'},{r:'Crédito',v:98.0,cor:'#1e8a4c'},{r:'Investim.',v:99.5,cor:'#1e8a4c'},{r:'Câmbio',v:0,cor:'#9aa1ab'}];
+ return cab('T10','Como o IQD da instituição deve fechar no mês, antes do resultado oficial. Valores do mês em andamento são provisórios.')+
+ `<div class="grade g4"><div class="card"><div class="kpi-sub">IQD de novembro <span class="etq prov">provisório</span></div><div class="kpi">0,962</div>${sem('verde','CONFORME (limiar 0,95)')}</div>
+ <div class="card"><div class="kpi-sub">Cobertura</div><div class="kpi">97%</div><span class="muted">respostas validadas ÷ recebidas</span></div>
+ <div class="card"><div class="kpi-sub">Atraso de ingestão</div><div class="kpi">42 s</div><span class="muted">p99, últimos 15 min</span></div>
+ <div class="card"><div class="kpi-sub">Cliente oficial</div><div class="kpi">FC</div><span class="muted">não informado (sem métricas)</span></div></div>
+ <div class="grade g2"><div class="card"><h3>IC por família (SERVER)</h3>${barras(f,100,v=>v?v.toLocaleString('pt-BR')+'%':'sem dado')}</div>
+ <div class="card"><h3>Por família</h3><table><tr><th>Família</th><th>IC</th><th>IR</th><th>FC</th><th>IQF</th><th>IA</th><th></th></tr>
+ <tr><td>Contas</td><td>99,1%</td><td>1,00</td><td>não inf.</td><td>0,993</td><td>41%</td><td>${sem('verde')}</td></tr>
+ <tr><td>Cartões</td><td>96,4%</td><td>0,90</td><td>não inf.</td><td>0,948</td><td>22%</td><td>${sem('amarelo')}</td></tr>
+ <tr><td>Crédito</td><td>98,0%</td><td>1,00</td><td>não inf.</td><td>0,985</td><td>37%</td><td>${sem('verde')}</td></tr>
+ <tr><td>Câmbio</td><td>—</td><td>—</td><td>—</td><td>—</td><td>0%</td><td>${sem('cinza')}</td></tr></table></div></div>`}
+function telaT11(){const p=[99.2,99.1,99.3,98.9,98.7,98.8,97.9,97.2,96.8,96.4,96.9,97.5,98.1,98.4,98.6,98.2,97.8,97.4,97.1,96.9,97.3,97.6,97.9,98.0];
+ return cab('T11','IC, cobertura e semáforo por endpoint e versão, no papel SERVER (a instituição como transmissora).')+
+ `<div class="card"><h3>IC de Cartões nas últimas 24 h</h3>${linha(p,94,100,'#1f5fbf',95)}</div>
+ <div class="card"><table><tr><th>Endpoint</th><th>Versão</th><th>Recebidas</th><th>Validadas</th><th>IC</th><th>Cobertura</th><th>Conformidade ampliada</th><th></th></tr>
+ <tr><td class="mono">/accounts/v2/accounts/{accountId}/transactions</td><td>2.4.2</td><td>182.400</td><td>180.100</td><td>99,4%</td><td>98,7%</td><td>99,1%</td><td>${sem('verde')}</td></tr>
+ <tr><td class="mono">/credit-cards-accounts/v2/accounts/{creditCardAccountId}/bills</td><td>2.3.1</td><td>44.210</td><td>43.900</td><td>96,1%</td><td>99,3%</td><td>95,8%</td><td>${sem('amarelo')}</td></tr>
+ <tr><td class="mono">/exchanges/v1/operations</td><td>1.1.0</td><td>18</td><td>18</td><td>—</td><td>—</td><td>—</td><td>${sem('cinza','amostra insuficiente')}</td></tr></table>
+ ${eng()?'':'<p class="dica">Perfil Configuração: painel agregado, sem link para erros nem chamadas.</p>'}</div>`}
+function telaT12(){return cab('T12','Qualidade das transmissoras no papel CLIENT. Uso interno, com a evidência pronta para levar ao banco.')+
+ `<div class="card"><table><tr><th>Transmissora</th><th>IC</th><th>Cobertura</th><th>Erros abertos</th><th></th></tr>
+ <tr><td>Banco Alfa</td><td>97,8%</td><td>99%</td><td>3</td><td>${sem('amarelo')}</td></tr><tr><td>Banco Beta</td><td>99,6%</td><td>98%</td><td>0</td><td>${sem('verde')}</td></tr><tr><td>Cooperativa Gama</td><td>—</td><td>12%</td><td>0</td><td>${sem('cinza','amostra insuficiente')}</td></tr></table></div>`}
+function telaT13(){return cab('T13','Erros de qualidade por papel, instituição, endpoint, campo e tipo, com o ciclo de vida e a evidência.')+
+ `<div class="card"><table><tr><th>Estado</th><th>role</th><th>Instituição</th><th>Endpoint</th><th>Campo · tipo</th><th>Primeira / última vez</th></tr>
+ <tr class="clicavel" onclick="S.chamadaSel='c2';ir('T07')"><td>${sem('amarelo','ativo')}</td><td>CLIENT</td><td>Banco Alfa</td><td class="mono">…/transactions</td><td class="mono">data.transactionAmount.amount · pattern</td><td>20/11 16:30 · 23/11 08:55</td></tr>
+ <tr><td>${sem('vermelho','novo')}</td><td>SERVER</td><td>Instituição A</td><td class="mono">…/credit-cards-accounts/…/bills</td><td class="mono">data.billTotalAmount · required</td><td>23/11 09:05 · 23/11 09:10</td></tr>
+ <tr><td>${sem('verde','resolvido')}</td><td>SERVER</td><td>Instituição A</td><td class="mono">…/balances</td><td class="mono">data.availableAmount.currency · enum</td><td>12/11 · 18/11</td></tr></table>
+ <p class="dica">Abrir mostra o esperado, o valor mascarado, a primeira evidência e até 50 fapiInteractionId por hora.</p></div>`}
+function telaT14(){return cab('T14','Alertas por nível e estado. Reconhecer pede motivo e fica na auditoria.')+
+ `<div class="card"><table><tr><th>Nível</th><th>Gatilho</th><th>Alerta</th><th>Quando</th><th>Estado</th><th></th></tr>
+ ${S.alertas.map(a=>`<tr><td>${sem(a.nivel==='vermelho'?'vermelho':a.nivel==='amarelo'?'amarelo':'cinza',a.nivel)}</td><td>${a.gat}</td><td>${a.txt}</td><td>${a.em}</td><td>${a.estado}</td><td>${a.estado==='aberto'?`<button class="btn sec" onclick="modalMotivo('Reconhecer alerta ${a.id}','mqd','mqd.alertas.${a.id}',()=>{S.alertas.find(x=>x.id==='${a.id}').estado='reconhecido'})">Reconhecer</button>`:''}</td></tr>`).join('')}</table></div>`}
+function telaT15(){return cab('T15','Carga do arquivo de tickets semanais e do IQD mensal, como veio. O canal do retorno oficial ainda está pendente (Q15).')+
+ `<div class="card" style="max-width:640px"><label class="campo"><span>Tipo</span><select><option>Tickets semanais</option><option>IQD mensal</option></select></label><label class="campo"><span>Período</span><input type="text" value="16/11 a 22/11"></label><label class="campo"><span>Arquivo</span><input type="file"></label><label class="campo"><span>Motivo (obrigatório)</span><input type="text" id="motivoGen" placeholder="Por que esta carga?"></label><div class="erro-campo" id="erroGen"></div>
+ <div class="acoes"><button class="btn" onclick="acaoOperacao('mqd','mqd.retornos-oficiais','Arquivo enviado ao Validador MQD e registrado na auditoria.')">Enviar</button></div></div>
+ <div class="card"><h3>Cargas anteriores</h3><table><tr><th>Quando</th><th>Tipo</th><th>Período</th><th>Por</th></tr><tr><td>18/11</td><td>Tickets</td><td>09/11 a 15/11</td><td>Eva Engenharia</td></tr></table></div>`}
+function telaReproc(id,lista,rotulo){return cab(id,'Aplicar uma régua ou versão de regras ao passado recente, com período e motivo. Mostra o progresso.')+
+ `<div class="card" style="max-width:640px"><div class="grade g2"><label class="campo"><span>De</span><input type="text" value="15/11"></label><label class="campo"><span>Até</span><input type="text" value="16/11"></label></div><label class="campo"><span>${rotulo}</span><select><option>${id==='T16'?'r-2026-11 (ativa)':'v15 (vigente)'}</option></select></label><label class="campo"><span>Motivo (obrigatório)</span><input type="text" id="motivoGen"></label><div class="erro-campo" id="erroGen"></div>
+ <div class="acoes"><button class="btn" onclick="acaoOperacao('${id==='T16'?'mqd':'pcm'}','${id==='T16'?'mqd':'pcm'}.reprocessamentos','Reprocessamento aceito (202) e registrado na auditoria.',()=>S.${id==='T16'?'reprocMqd':'reprocPcm'}.unshift({id:'RP-'+Math.floor(Math.random()*90+10),periodo:'15/11 a 16/11',regua:'nova',situacao:'na fila',prog:0}))">Pedir reprocessamento</button></div></div>
+ <div class="card"><h3>Pedidos</h3><table><tr><th>Id</th><th>Período</th><th>${rotulo}</th><th>Situação</th><th>Progresso</th></tr>${lista.map(r=>`<tr><td>${r.id}</td><td>${r.periodo}</td><td>${r.regua}</td><td>${r.situacao}</td><td><div style="background:#eef0f3;border-radius:4px;height:8px;width:120px"><div style="background:#1f5fbf;height:8px;border-radius:4px;width:${r.prog*120}px"></div></div></td></tr>`).join('')}</table></div>`}
+
+/* ============ PCM ============ */
+function card(t,v,c,sub,etq){return `<div class="card"><div class="kpi-sub">${t} ${etq||''}</div><div class="kpi">${v}</div>${sem(c)}<div class="dica">${sub}</div></div>`}
+function telaT20(){return cab('T20','Indicadores do dia, com a meta interna (amarelo) e a meta oficial (vermelho). Janela aberta é provisória.')+
+ `<p class="muted">23/11 · <span class="etq prov">provisório</span> marca d'água 10:00</p><div class="grade g4">
+ ${card('SLA D+1','97,2%','amarelo','interna 98% · oficial 95%')}${card('SLA 7 dias','99,6%','verde','interna 99,5% · oficial 99%')}${card('Pareamento','96,1%','verde','oficial 95%','<span class="etq est">estimativa</span>')}${card('additionalInfo','99,9%','verde','conformidade do reporte')}</div>
+ <div class="card"><h3>SLA D+1 por endpoint</h3>${barras([{r:'consents',v:96,cor:'#d99400'},{r:'accounts',v:98.6,cor:'#1e8a4c'},{r:'credit-cards',v:97.4,cor:'#d99400'},{r:'resources',v:99.1,cor:'#1e8a4c'},{r:'token',v:94.2,cor:'#c0362c'}],100,v=>v.toLocaleString('pt-BR')+'%')}</div>`}
+function telaT21(){return cab('T21','O que falta enviar antes do corte das 08:00 (GMT) de D+1.')+
+ `<div class="grade g3"><div class="card"><div class="kpi-sub">Faltam para o corte</div><div class="kpi">05:42</div><span class="muted">corte 24/11 08:00 GMT</span></div><div class="card"><div class="kpi-sub">Projeção do SLA D+1</div><div class="kpi">96,0%</div>${sem('amarelo')}</div><div class="card"><div class="kpi-sub">Dias de tolerância usados</div><div class="kpi">1 de 3</div><span class="muted">no mês</span></div></div>
+ <div class="card"><table><tr><th>Endpoint</th><th>Método</th><th>Sem envio</th></tr><tr><td class="mono">/consents/v3/consents</td><td>POST</td><td>4% do dia (1.180)</td></tr><tr><td class="mono">/token</td><td>POST</td><td>2.310</td></tr></table></div>`}
+function telaT22(){return cab('T22','Ocorrências do Validador PCM. Mudar o estado pede motivo e usa a versão lida da ocorrência.')+
+ `<div class="card"><table><tr><th>Id</th><th>Severidade</th><th>Validação</th><th>Organização</th><th>Endpoint</th><th>Dia</th><th>Contagem</th><th>Estado</th><th>Mudar para</th></tr>
+ ${S.ocorrencias.map(o=>`<tr><td>${o.id}</td><td>${sem(o.sev==='critica'?'vermelho':o.sev==='alta'?'amarelo':'cinza',o.sev)}</td><td>${o.val}</td><td>${o.org}</td><td class="mono">${o.end}</td><td>${o.dia}</td><td>${o.cont}</td><td>${o.estado}</td>
+ <td><select onchange="mudarOcorrencia('${o.id}',this.value)"><option value="">—</option>${['ABERTA','EM_TRATAMENTO','RESOLVIDA','ACEITA','FALSO_POSITIVO'].map(s=>`<option>${s}</option>`).join('')}</select></td></tr>`).join('')}</table>
+ <p class="dica">Teste: mudar OC-301 (RESOLVIDA) para ABERTA mostra o erro de estado inválido (409).</p></div>`}
+function mudarOcorrencia(id,para){if(!para)return;const o=S.ocorrencias.find(x=>x.id===id);
+ if(o.estado==='RESOLVIDA'&&para==='ABERTA'){toast('Esta mudança não é permitida para o estado atual da ocorrência.','err');render();return}
+ modalMotivo(`Mudar ${id} para ${para}`,'pcm','pcm.ocorrencias.'+id,()=>{o.estado=para;o.versao++})}
+function telaT23(){return cab('T23','Tudo sobre um fapiInteractionId: medição, lote, resposta oficial, pareamento e ocorrências.')+
+ `<div class="card" style="max-width:640px"><label class="campo"><span>fapiInteractionId</span><input type="text" id="fapiInv" value="3c1d9a70-5e2f-4d1b-8a6c-0f9e4b2d7c15"></label><div class="erro-campo" id="erroInv"></div><div class="acoes"><button class="btn" onclick="const v=$('#fapiInv').value.trim();const c=CHAMADAS.find(x=>x.fapi===v);if(!c){$('#erroInv').textContent='O Validador PCM não tem esta chamada.';return}S.chamadaSel=c.id;ir('T07')">Investigar</button></div></div>`}
+function telaT24(){return cab('T24','Uma linha por participante: volume, pareamento estimado e divergências abertas, para levar ao fórum do ecossistema.')+
+ `<div class="card"><table><tr><th>Participante</th><th>Volume</th><th>Pareamento <span class="etq est">estimativa</span></th><th>Divergências abertas</th></tr>
+ <tr><td>Banco Alfa</td><td>412.300</td><td>97,9%</td><td>2</td></tr><tr><td>Banco Beta</td><td>188.020</td><td>94,1% ${sem('vermelho','abaixo da meta')}</td><td>5</td></tr><tr><td>Cooperativa Gama</td><td>9.870</td><td>99,2%</td><td>0</td></tr></table></div>`}
+
+/* ============ Coletor ============ */
+function telaT30(){const fila=[120,140,160,180,210,260,300,340,420,500,620,700,760,820,840,800,760,700,640,600,560,520,500,480];
+ return cab('T30','Se o Coletor está capturando, coletando e enviando. Atualiza a cada 30 segundos.')+
+ `<div class="card" style="display:flex;justify-content:space-between;align-items:center"><div>${sem('amarelo','Atenção')} <b>Banco Beta com 2 h de atraso (e mais 1 banco)</b></div><span class="muted">atualizado às 10:42:30</span></div>
+ <div class="card"><table><tr><th>Transmissora</th><th>Vencidos</th><th>Atraso</th><th>Coletas/h</th><th>429</th><th>423</th><th>529</th><th>Erro</th><th>Quarentena</th><th>Bloqueados</th><th></th></tr>
+ <tr><td>Banco Alfa</td><td>12</td><td>4 min</td><td>1.230</td><td>3</td><td>0</td><td>0</td><td>0,4%</td><td>2</td><td>0</td><td>${sem('verde')}</td></tr>
+ <tr><td>Banco Beta</td><td>840</td><td>2 h</td><td>210</td><td>0</td><td>0</td><td>12</td><td>7,9%</td><td>0</td><td>1</td><td>${sem('vermelho')}</td></tr>
+ <tr><td>Cooperativa Gama</td><td>—</td><td>—</td><td>0</td><td>—</td><td>—</td><td>—</td><td>—</td><td>0</td><td>0</td><td>${sem('cinza')}</td></tr></table></div>
+ <div class="grade g2"><div class="card"><h3>Fila da coleta (24 h)</h3>${linha(fila,0,900,'#a86b00')}</div><div class="card"><h3>Captura e envio</h3><table><tr><td>Registros/s CLIENT · SERVER</td><td>310 · 145</td></tr><tr><td>URLs fora do catálogo (1 h)</td><td>4</td></tr><tr><td>Aceite pelo ingestor MQD · PCM</td><td>99,98% · 100%</td></tr><tr><td>Buffer da coleta</td><td>1.204 eventos · mais antigo 38 s</td></tr><tr><td>Instâncias</td><td>3 ativas · 0 paradas</td></tr></table></div></div>`}
+function telaT31(){const ab=S.abaColetor;const lista=S.fluxos.filter(f=>ab==='quarentena'?f.estado==='em_quarentena':f.estado==='bloqueado');
+ return cab('T31','Fluxos da coleta que pararam. Reativar pede motivo; o resultado vem por fluxo.')+
+ `<div class="abas"><button class="${ab==='quarentena'?'ativa':''}" onclick="S.abaColetor='quarentena';render()">Em quarentena</button><button class="${ab==='bloqueado'?'ativa':''}" onclick="S.abaColetor='bloqueado';render()">Bloqueados</button></div>
+ <div class="card">${lista.length?`<table><tr><th><input type="checkbox" onclick="document.querySelectorAll('.selFluxo').forEach(c=>c.checked=this.checked)"></th><th>Transmissora</th><th>Família</th><th>consentId</th><th>resourceId</th><th>Falhas</th><th>Último desfecho</th><th>Código</th></tr>
+ ${lista.map(f=>`<tr><td><input type="checkbox" class="selFluxo" value="${f.id}"></td><td>${f.transm}</td><td>${f.fam}</td><td class="mono">${f.consent}</td><td class="mono">${f.res}</td><td>${f.falhas}</td><td>${f.desfecho}</td><td class="mono">${f.codigo}</td></tr>`).join('')}</table>
+ <div class="acoes"><button class="btn" onclick="reativar()">Reativar selecionados</button></div>`:`<div class="vazio-estado"><div class="ic">✅</div>Nenhum fluxo ${ab==='quarentena'?'em quarentena':'bloqueado'}.</div>`}</div>`}
+function reativar(){const ids=[...document.querySelectorAll('.selFluxo:checked')].map(c=>c.value);if(!ids.length){toast('Selecione ao menos um fluxo.','err');return}
+ modalMotivo(`Reativar ${ids.length} fluxo(s)`,'coletor','coletor.fluxos.reativacao',()=>{const res=ids.map(id=>{const f=S.fluxos.find(x=>x.id===id);if(f.estado==='bloqueado')return id+': consentimento_sem_validade';f.estado='ativo';return id+': reativado'});setTimeout(()=>toast('Resultado por fluxo:<br>'+res.join('<br>')),50)})}
+
+/* ============ Painel lateral (formulário de cadastro) ============ */
+function abrirPainel(o){S.painel=o;const leit=!!o.leitura;
+ $('#painelTit').innerHTML=o.titulo;$('#painelSub').innerHTML=o.sub||'';
+ $('#painelCorpo').innerHTML=o.corpo+(leit||o.motivo===false?'':`<div class="secao-tit">Registro da mudança</div><label class="campo"><span>Motivo (obrigatório, fica na auditoria)</span><input type="text" id="pMotivo" placeholder="Por que esta mudança?"></label>`)+`<div class="erro-campo" id="pErro" role="alert"></div>`;
+ $('#painelRodape').innerHTML=leit?`<button class="btn" onclick="fecharPainel()">Fechar</button>`:`${o.extraRodape||''}<button class="btn sec" onclick="fecharPainel()">Cancelar</button><button class="btn ${o.perigo?'perigo':''}" onclick="salvarPainel()">${o.rotulo||'Salvar'}</button>`;
+ $('#painel').classList.add('aberto');if(o.aoAbrir)o.aoAbrir()}
+function fecharPainel(){$('#painel').classList.remove('aberto');S.painel=null}
+function salvarPainel(){const o=S.painel;const err=$('#pErro');err.textContent='';let mot='';
+ if(o.motivo!==false){mot=$('#pMotivo').value.trim();if(mot.length<10){err.textContent='Escreva o motivo da mudança (pelo menos 10 caracteres).';return}}
+ const r=o.salvar(mot);if(typeof r==='string'&&r){err.textContent=r;return}
+ fecharPainel();if(o.audit)auditar(Object.assign({tipo:'configuracao',antes:'—',depois:o.titulo,motivo:mot},o.audit));
+ toast(`<b>${o.ok||'Salvo e auditado.'}</b>`);render()}
+/* Campos de formulário */
+const fTxt=(id,label,val,o={})=>`<label class="campo"><span>${label}${o.obr?' *':''}</span><input type="${o.tipo||'text'}" id="${id}" value="${esc(val??'')}" ${o.ro?'disabled':''} ${o.ph?`placeholder="${o.ph}"`:''} ${o.min!=null?`min="${o.min}"`:''} ${o.max!=null?`max="${o.max}"`:''}>${o.dica?`<small class="dica">${o.dica}</small>`:''}</label>`;
+const fSel=(id,label,ops,val,o={})=>`<label class="campo"><span>${label}${o.obr?' *':''}</span><select id="${id}" ${o.ro?'disabled':''} ${o.onchange?`onchange="${o.onchange}"`:''}>${ops.map(x=>{const v=Array.isArray(x)?x[0]:x,t=Array.isArray(x)?x[1]:x;return `<option value="${esc(v)}" ${String(v)===String(val)?'selected':''}>${t}</option>`}).join('')}</select>${o.dica?`<small class="dica">${o.dica}</small>`:''}</label>`;
+const fChecks=(id,label,ops,marc,o={})=>`<fieldset class="campo-grupo"><legend>${label}${o.obr?' *':''}</legend><div class="checks" id="${id}">${ops.map(x=>`<label><input type="checkbox" value="${x[0]}" ${(marc||[]).includes(x[0])?'checked':''} ${o.ro||(o.travados||[]).includes(x[0])?'disabled':''}> ${x[1]}</label>`).join('')}</div>${o.acoes!==false&&!o.ro?`<div class="mini-acoes"><a href="#" onclick="document.querySelectorAll('#${id} input:not(:disabled)').forEach(c=>c.checked=true);return false">marcar todos</a> · <a href="#" onclick="document.querySelectorAll('#${id} input:not(:disabled)').forEach(c=>c.checked=false);return false">limpar</a></div>`:''}${o.dica?`<small class="dica">${o.dica}</small>`:''}</fieldset>`;
+const fRadio=(id,label,ops,val,o={})=>`<fieldset class="campo-grupo"><legend>${label}</legend><div class="radios" id="${id}">${ops.map(x=>`<label><input type="radio" name="${id}" value="${x[0]}" ${x[0]===val?'checked':''} ${o.ro?'disabled':''}> ${x[1]}</label>`).join('')}</div>${o.dica?`<small class="dica">${o.dica}</small>`:''}</fieldset>`;
+const lerChecks=id=>[...document.querySelectorAll(`#${id} input:checked`)].map(c=>c.value);
+const lerRadio=id=>(document.querySelector(`#${id} input:checked`)||{}).value;
+const val=id=>($('#'+id)||{}).value?.trim()??'';
+const chips=(lista,mapa)=>lista.length?lista.map(v=>`<span class="chip">${mapa?(mapa.find(m=>m[0]===v)||[v,v])[1]:v}</span>`).join(''):'<span class="muted">nenhum</span>';
+const btnMini=(txt,acao,o={})=>`<button class="btn mini ${o.cls||'sec'}" onclick="${acao}" ${o.dis?'disabled':''}>${txt}</button>`;
+function barraLista(tit,novo,acaoNovo,filtros){return `<div class="barra-lista"><div><h3 style="margin:0">${tit}</h3></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${filtros||''}${novo?`<button class="btn" onclick="${acaoNovo}">+ ${novo}</button>`:''}</div></div>`}
+const soLeitura=()=>'<p class="dica">Seu perfil só vê esta tela. Quem altera é o perfil Configuração.</p>';
+const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+/* ============ Configuração genérica (abre em leitura, Editar muda para edição) ============ */
+function versao(ch){return 'v'+(S.versoes[ch]||12)}
+function entradaCfg(c,i){
+ if(c.opcoes)return fChecks('cf'+i,'',c.opcoes.map(o=>[o,o]),c.valor.split(', '),{travados:c.travados,acoes:false});
+ if(c.escolhas)return fSel('cf'+i,'',c.escolhas,c.valor);
+ return `<input type="text" id="cf${i}" value="${esc(c.valor)}">`}
+function formCfg(id,intro,ch,modulo,campos,extra){const alt=podeAlterar(id);S.editCfg=S.editCfg||{};const ed=alt&&S.editCfg[id];
+ const ult=S.auditoria.find(a=>a.chave===ch)||{usuario:'Caio Configuração',em:'20/11 14:02'};
+ return cab(id,intro)+`<div class="card"><div class="barra-lista"><div><h3 style="margin:0">${T[id].n}</h3><span class="muted">versão ${versao(ch)} · última mudança: ${ult.usuario}, ${ult.em} · <a href="#" onclick="ir('T53');return false">histórico</a></span></div>
+  ${alt&&!ed?`<button class="btn" onclick="S.editCfg['${id}']=true;render()">Editar</button>`:''}${ed?'<span class="etq prov">editando</span>':''}</div>
+ <table class="cfg"><tr><th style="width:34%">Item</th><th>${ed?'Valor':'Valor atual'}</th><th style="width:28%">Regra</th></tr>
+ ${campos.map((c,i)=>`<tr><td><b>${c.label}</b></td><td>${c.ro?`${esc(c.valor)} <span class="etq">só por implantação</span>`:ed?entradaCfg(c,i):esc(c.valor)}</td><td class="dica">${c.lim||''}</td></tr>`).join('')}</table>
+ ${ed?`<label class="campo" style="margin-top:12px"><span>Motivo da mudança (obrigatório)</span><input type="text" id="motivoCfg" placeholder="Por que esta mudança?"></label><div class="erro-campo" id="erroCfg"></div>
+ <div class="acoes"><label class="muted" style="font-size:12px;margin-right:auto"><input type="checkbox" id="sim412"> simular: alguém mudou antes (412)</label><button class="btn sec" onclick="S.editCfg['${id}']=false;render()">Cancelar</button><button class="btn sec" onclick="verAntesDepois()">Ver antes e depois</button><button class="btn" onclick="salvarCfg('${id}','${ch}','${modulo}')">Salvar</button></div>`:alt?'':soLeitura()}
+ </div>${extra||''}`}
+let CAMPOS_ATUAIS=[];
+function lerMudancas(){const out=[];CAMPOS_ATUAIS.forEach((c,i)=>{let novo;if(c.opcoes){const el=document.getElementById('cf'+i);if(!el)return;novo=lerChecks('cf'+i).concat(c.travados||[]).filter((v,k,a)=>a.indexOf(v)===k);novo=c.opcoes.filter(o=>novo.includes(o)).join(', ')}else{const el=document.getElementById('cf'+i);if(!el)return;novo=el.value}if(novo!==String(c.valor))out.push({c,novo})});return out}
+function verAntesDepois(){const m=lerMudancas();abrirModal(`<h2>Antes e depois</h2>${m.length?m.map(x=>`<div class="dif" style="margin-bottom:8px"><div><b>${x.c.label}</b><br>antes: ${esc(x.c.valor)}</div><div><b>&nbsp;</b><br>depois: ${esc(x.novo)}</div></div>`).join(''):'<p class="muted">Nada mudou.</p>'}<p class="dica">A mudança vale na hora e fica registrada com o seu nome e o motivo. Não há segundo aprovador.</p><div class="acoes"><button class="btn" onclick="fecharModal()">Fechar</button></div>`)}
+function salvarCfg(id,ch,modulo){const err=$('#erroCfg');err.textContent='';const m=lerMudancas();const mot=$('#motivoCfg').value.trim();
+ if(!m.length){err.textContent='Nada mudou.';return}
+ if(mot.length<10){err.textContent='Escreva o motivo da mudança (pelo menos 10 caracteres).';return}
+ for(const x of m){if(x.c.check){const e=x.c.check(x.novo);if(e){err.textContent=e;return}}}
+ if($('#sim412').checked){toast('Alguém mudou este item antes de você. Recarregue para ver o valor atual.','err');return}
+ m.forEach(x=>{x.c.valorAnt=x.c.valor;x.c.valor=x.novo});S.versoes[ch]=(S.versoes[ch]||12)+1;S.editCfg[id]=false;
+ auditar({tipo:'configuracao',modulo,chave:ch,antes:m.map(x=>x.c.label+': '+x.c.valorAnt).join('; '),depois:m.map(x=>x.c.label+': '+x.novo).join('; '),motivo:mot});
+ toast(`<b>Salvo e auditado.</b> ${T[id].n} agora na versão v${S.versoes[ch]}.`);render()}
+function modalMotivo(titulo,modulo,ch,fn){abrirModal(`<h2>${titulo}</h2><label class="campo"><span>Motivo (obrigatório, vai em X-Motivo)</span><input type="text" id="motivoModal"></label><div class="erro-campo" id="erroModal"></div><div class="acoes"><button class="btn sec" onclick="fecharModal();render()">Cancelar</button><button class="btn" id="okModal">Confirmar</button></div>`);
+ $('#okModal').onclick=()=>{const v=$('#motivoModal').value.trim();if(v.length<10){$('#erroModal').textContent='Escreva um motivo com pelo menos 10 caracteres.';return}fn();auditar({tipo:modulo==='simulador'||ch.startsWith('coletor.transmissoras')?'configuracao':'operacao',modulo,chave:ch,antes:'—',depois:titulo,motivo:v});fecharModal();toast('<b>Feito e auditado.</b> '+titulo);render()}}
+function acaoOperacao(modulo,ch,msg,fn){const v=($('#motivoGen')||{}).value||'';if(v.trim().length<10){$('#erroGen').textContent='Escreva o motivo (pelo menos 10 caracteres).';return}if(fn)fn();auditar({tipo:modulo==='simulador'?'configuracao':'operacao',modulo,chave:ch,antes:'—',depois:msg,motivo:v});toast('<b>'+msg+'</b>');render()}
+
+const CAMPOS_MASCARA=['companyCnpj','cpfNumber','cnpjNumber','civilName','socialName','email','phoneNumber','postCode','address'];
+const FLUXOS_COLETA=['Contas · transações','Contas · saldos','Cartão · transações','Cartão · faturas','Cartão · pagamentos de fatura','Crédito · parcelas'];
+const CFG={
+ T17:[{label:'Semáforo: verde a partir de',valor:'99%'},{label:'Semáforo: amarelo a partir de',valor:'95%',lim:'Não pode ficar abaixo de 95%',check:v=>parseFloat(v)<95?'O amarelo do MQD não pode ficar abaixo de 95%':''},{label:'Gatilho A3: limiar do IC',valor:'95%',lim:'Mínimo 95%',check:v=>parseFloat(v)<95?'O gatilho A3 não pode ficar abaixo de 95%':''},{label:'Amostragem SERVER',valor:'100%',escolhas:['100%','50%','25%','10%']},{label:'Amostras por erro',valor:'5',lim:'De 1 a 10',check:v=>(+v<1||+v>10)?'Amostras por erro: de 1 a 10':''},{label:'Campos mascarados',valor:'companyCnpj, cpfNumber, cnpjNumber, civilName, email, phoneNumber',opcoes:CAMPOS_MASCARA,travados:['companyCnpj'],lim:'companyCnpj não pode ser tirado'},{label:'Retenção (corpo bruto · amostras · resultados)',valor:'7 dias · 7 dias · 90 dias',ro:1}],
+ T25:[{label:'SLA D+1: meta oficial',valor:'95%',ro:1},{label:'SLA D+1: meta interna',valor:'98%',lim:'Nunca mais frouxa que a oficial (95%)',check:v=>parseFloat(v)<95?'A meta interna não pode ser mais frouxa que a oficial (95%)':''},{label:'Margem amarela',valor:'80% da folga'},{label:'Antecedência antes das 08:00 GMT de D+1',valor:'2 h',lim:'Maior que zero',check:v=>parseFloat(v)<=0?'A antecedência precisa ser maior que zero':''},{label:'Antecedência antes do 7º dia',valor:'24 h',check:v=>parseFloat(v)<=0?'A antecedência precisa ser maior que zero':''}],
+ T32:[{label:'Teto da coleta na cota',valor:'20%',lim:'1% a 100%, menor que a parada',check:v=>parseFloat(v)>=parseFloat(CFG.T32[1].valor)?'O teto da coleta precisa ser menor que a parada pelo total':''},{label:'Parada pelo total',valor:'70%'},{label:'Filtro do MQD (biblioteca)',valor:'GET · 2XX · corpo não vazio · endpoint do catálogo',ro:1},{label:'Fluxos da coleta',valor:'Contas · transações, Cartão · faturas, Cartão · pagamentos de fatura',opcoes:FLUXOS_COLETA,lim:'Vale em até 30 segundos'},{label:'Semáforo: amarelo / vermelho',valor:'15 min ou 5% de erro / 60 min'},{label:'Timeout',valor:'15 s',lim:'No máximo 15 s (oficial)',check:v=>parseFloat(v)>15?'O timeout não pode passar de 15 s':''}],
+ T51:[{label:'Janela',valor:'24 h',escolhas:['6 h','12 h','24 h','48 h']},{label:'Sucesso mínimo para verde',valor:'95%'},{label:'Tentativas sem sucesso para vermelho',valor:'3'},{label:'Atraso da coleta para amarelo',valor:'15 min'}],
+ T50:[{label:'Validador MQD · amarelo (chat)',valor:'canal-open-finance',escolhas:['canal-open-finance','canal-plataforma','canal-conformidade']},{label:'Validador MQD · vermelho (incidentes)',valor:'serviço plataforma-open-finance + cópia conformidade',escolhas:['serviço plataforma-open-finance + cópia conformidade','serviço plataforma-open-finance']},{label:'Validador PCM · amarelo (chat)',valor:'canal-open-finance',escolhas:['canal-open-finance','canal-plataforma','canal-conformidade']},{label:'Validador PCM · vermelho (incidentes)',valor:'serviço plataforma-open-finance + cópia conformidade',escolhas:['serviço plataforma-open-finance + cópia conformidade','serviço plataforma-open-finance']},{label:'Coletor · amarelo (chat)',valor:'canal-open-finance',escolhas:['canal-open-finance','canal-plataforma','canal-conformidade']},{label:'Coletor · vermelho (incidentes)',valor:'serviço plataforma-open-finance',escolhas:['serviço plataforma-open-finance + cópia conformidade','serviço plataforma-open-finance']}]
+};
+Object.values(CFG).flat().forEach(c=>c.valorAnt=c.valor);
+function telaCfg(id,intro,ch,mod,extra){CAMPOS_ATUAIS=CFG[id];return formCfg(id,intro,ch,mod,CFG[id],extra)}
+
+/* ============ Coletor: instituições da coleta (T33) ============ */
+function telaT33(){const alt=podeAlterar('T33');
+ return cab('T33','Para onde a coleta ativa chama e com qual certificado. O certificado fica no cofre: aqui vai só a referência.')+
+ `<div class="card">${barraLista('Instituições',alt?'Nova instituição':'',"formInst()")}
+ <table><tr><th>Instituição</th><th>organisationId</th><th>URL base</th><th>QCA</th><th>Situação</th><th></th></tr>
+ ${S.inst.map((x,i)=>`<tr><td><b>${x.nome}</b></td><td class="mono">${x.org.slice(0,8)}…</td><td class="mono">${x.url}</td><td>${x.qca.toLocaleString('pt-BR')}</td><td>${x.ativa?sem('verde','ativa'):sem('cinza','inativa')}</td>
+ <td class="acoes-linha">${alt?btnMini('Editar',`formInst(${i})`)+(x.ativa?btnMini('Inativar',`modalMotivo('Inativar ${x.nome}','coletor','coletor.transmissoras.${slug(x.nome)}',()=>S.inst[${i}].ativa=false)`,{cls:'perigo'}):btnMini('Reativar',`modalMotivo('Reativar ${x.nome}','coletor','coletor.transmissoras.${slug(x.nome)}',()=>S.inst[${i}].ativa=true)`)):btnMini('Ver',`formInst(${i},true)`)}</td></tr>`).join('')}</table>
+ <p class="dica">Não há "Apagar": inativar tira a instituição da coleta e mantém o histórico.</p></div>`}
+function formInst(i,leitura){const novo=i==null;const x=novo?{nome:'',org:'',url:'https://',qca:'',cert:'cofre://open-finance/coleta/',ativa:true}:S.inst[i];
+ abrirPainel({titulo:novo?'Nova instituição':(leitura?'':'Editar ')+x.nome,sub:novo?'Cadastre uma transmissora para a coleta ativa.':`versão ${versao('coletor.transmissoras.'+slug(x.nome))}`,leitura,
+  corpo:fTxt('iNome','Nome',x.nome,{obr:1,ro:leitura})+fTxt('iOrg','organisationId (do Diretório do Open Finance)',x.org,{obr:1,ro:!novo||leitura,ph:'00000000-0000-0000-0000-000000000000',dica:novo?'Copie do Diretório. Depois de criado, não muda.':'Não muda depois de criado.'})+
+   fTxt('iUrl','URL base da API',x.url,{obr:1,ro:leitura,dica:'Começa com https://'})+fTxt('iQca','QCA (consentimentos ativos com esta instituição)',x.qca,{tipo:'number',min:0,ro:leitura,dica:'Define o TPM da alta frequência.'})+
+   fTxt('iCert','Referência do certificado no cofre',x.cert,{obr:1,ro:leitura,dica:'Só a referência (cofre://…). Nunca cole o certificado.'})+
+   `<label class="muted" style="font-size:12px"><input type="checkbox" id="iSim422" ${leitura?'disabled':''}> simular: referência não existe no cofre (422)</label>`,
+  salvar:()=>{const nome=val('iNome'),org=val('iOrg'),url=val('iUrl'),cert=val('iCert');
+   if(!nome)return 'Informe o nome.';if(novo&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(org))return 'O organisationId tem 36 caracteres, no formato do Diretório.';
+   if(!/^https:\/\//.test(url))return 'A URL base precisa começar com https://';
+   if(/-----BEGIN|^[A-Za-z0-9+/=]{120,}$/.test(cert))return 'Informe só a referência do cofre.';if(!/^cofre:\/\/.+/.test(cert))return 'A referência começa com cofre://';
+   if($('#iSim422').checked)return 'O Coletor recusou: a referência de certificado não existe no cofre (422).';
+   const reg={nome,org:novo?org:x.org,url,qca:+val('iQca')||0,cert,ativa:x.ativa};if(novo)S.inst.push(reg);else S.inst[i]=reg;
+   const ch='coletor.transmissoras.'+slug(nome);S.versoes[ch]=(S.versoes[ch]||12)+1;S.painel.audit={modulo:'coletor',chave:ch,depois:novo?'criada':'URL, QCA ou certificado'}},
+  ok:novo?'Instituição criada e auditada.':'Salvo e auditado. Vale na hora no Coletor.'})}
+
+/* ============ Simulador: dados de referência ============ */
+const PRODUTOS=[['accounts','Contas'],['credit-cards-accounts','Cartão de crédito'],['loans','Empréstimos'],['financings','Financiamentos'],['invoice-financings','Direitos creditórios descontados'],['unarranged-accounts-overdraft','Adiantamento a depositantes'],['bank-fixed-incomes','Renda fixa bancária'],['credit-fixed-incomes','Renda fixa crédito'],['variable-incomes','Renda variável'],['treasure-titles','Títulos do Tesouro Direto'],['funds','Fundos de investimento'],['exchanges','Câmbio']];
+const PERFIS_COMP=[['estavel','Estável','Dentro de todos os limites oficiais, poucos erros'],['lento','Lento','Responde, mas com p95 acima do SLA oficial'],['instavel','Instável','Muitos erros 5xx e janelas curtas de indisponibilidade'],['timeout','Timeout','Parte das chamadas não termina dentro de 15 segundos'],['restritivo','Restritivo','Limites apertados e chave de paginação curta']];
+const PUBLICO=[['PF','Pessoa física'],['PJ','Pessoa jurídica'],['PF_PJ','Os dois']];
+const TIPOS_LANC=[['PIX','Pix'],['TED','TED'],['BOLETO','Boleto'],['CARTAO','Cartão'],['DEPOSITO','Depósito'],['SAQUE','Saque'],['FOLHA_PAGAMENTO','Folha de pagamento'],['TARIFA_SERVICOS_AVULSOS','Tarifas'],['RENDIMENTO_APLIC_FINANCEIRA','Rendimento de aplicação'],['OUTROS','Outros']];
+const DEFEITOS=[['campo-obrigatorio-ausente','Campo obrigatório ausente'],['formato-invalido','Formato inválido'],['enum-invalido','Valor fora da lista'],['valor-incoerente','Valor incoerente'],['transaction-id-repetido','transactionId repetido'],['total-records-incoerente','totalRecords incoerente'],['data-fora-da-janela','Data fora da janela'],['dado-muda-na-paginacao','Dado muda na paginação']];
+const ANOMALIAS=[['revogado-com-403','Revogado responde 403','Troca o 401 de consentimento inválido por 403'],['chave-recusada-com-422','Chave de paginação recusada com 422','Recusa a pagination-key em vez de gerar uma nova'],['interacao-diferente','x-fapi-interaction-id diferente','Devolve outro valor em vez de espelhar o recebido']];
+const EFEITOS=[['status','Forçar status HTTP'],['indisponivel','Janela de indisponibilidade'],['latencia','Atraso extra'],['defeito','Defeito de dado'],['transporte','Falha de transporte']];
+const ENDPOINTS_EX=[['','Todos os endpoints'],['accounts:/accounts','Contas · lista de contas'],['accounts:/balances','Contas · saldos'],['accounts:/transactions','Contas · transações'],['credit-cards-accounts:/bills','Cartão · faturas'],['credit-cards-accounts:/transactions','Cartão · transações'],['resources:/resources','Recursos · lista'],['consents:/consents','Consentimentos · criar']];
+const PERMISSOES=[['cadastro','Dados cadastrais'],['contas','Contas (saldos, limites e transações)'],['cartao','Cartão de crédito'],['credito','Operações de crédito'],['investimentos','Investimentos'],['cambio','Câmbio']];
+const ESTADOS_REC=['AVAILABLE','TEMPORARILY_UNAVAILABLE','UNAVAILABLE','PENDING_AUTHORISATION'];
+const nomeBanco=end=>(S.bancosSim.find(b=>b.end===end)||{nome:end}).nome;
+const bancosOps=(todos)=>(todos?[['','Todos os bancos']]:[]).concat(S.bancosSim.filter(b=>b.sit==='ativo').map(b=>[b.end,b.nome]));
+const perfilDesc=p=>(PERFIS_COMP.find(x=>x[0]===p)||[p,p])[1];
+
+/* ============ T40 Bancos simulados ============ */
+function telaT40(){const alt=podeAlterar('T40');
+ return cab('T40','Bancos simulados: endereço, perfil de comportamento e situação. Toda mudança vale na hora e leva o seu usuário em x-sim-autor.')+
+ `<div class="card">${barraLista('Bancos',alt?'Novo banco':'',"formBanco()")}
+ <table><tr><th>Banco</th><th>Endereço</th><th>Perfil</th><th>Público</th><th>Produtos</th><th>Situação</th><th></th></tr>
+ ${S.bancosSim.map((b,i)=>`<tr><td><b>${b.nome}</b>${(S.anomalias[b.end]||[]).length?' <span class="etq prov" title="Há anomalias ligadas">anomalia</span>':''}</td><td class="mono">${b.end}</td><td>${perfilDesc(b.perfil)}</td><td>${(PUBLICO.find(p=>p[0]===b.publico)||['',''])[1]}</td><td>${b.produtos.length} de ${PRODUTOS.length}</td><td>${b.sit==='ativo'?sem('verde','ativo'):sem('cinza','inativo')}</td>
+ <td class="acoes-linha">${alt?btnMini('Editar',`formBanco(${i})`)+(b.sit==='ativo'?btnMini('Inativar',`modalMotivo('Inativar ${b.nome}','simulador','simulador.instituicoes.${b.end}',()=>S.bancosSim[${i}].sit='inativo')`,{cls:'perigo'}):btnMini('Reativar',`modalMotivo('Reativar ${b.nome}','simulador','simulador.instituicoes.${b.end}',()=>S.bancosSim[${i}].sit='ativo')`)):btnMini('Ver',`formBanco(${i},true)`)}</td></tr>`).join('')}</table>
+ <p class="dica">Inativo, o banco responde 503, como fora do ar. Banco com clientes não é apagado, só inativado.</p></div>`}
+function formBanco(i,leitura){const novo=i==null;const b=novo?{nome:'',end:'',perfil:'estavel',publico:'PF_PJ',produtos:PRODUTOS.map(p=>p[0]),qca:1000000,cap:300,limOp:true,marca:''}:S.bancosSim[i];
+ abrirPainel({titulo:novo?'Novo banco simulado':(leitura?'':'Editar ')+b.nome,sub:novo?'Só o nome é obrigatório; o resto já vem preenchido com o padrão.':`endereço ${b.end}`,leitura,
+  corpo:fTxt('bNome','Nome',b.nome,{obr:1,ro:leitura,ph:'Banco Azul'})+
+   `<div style="margin-bottom:12px"><span class="muted" style="font-size:12px">Endereço (gerado do nome)</span><div class="mono" id="bEnd">${novo?'banco-…':b.end}</div></div>`+
+   fSel('bPerfil','Perfil de comportamento',PERFIS_COMP.map(p=>[p[0],`${p[1]} — ${p[2]}`]),b.perfil,{ro:leitura,dica:'O perfil é copiado para o banco; dá para ajustar os valores depois sem mudar o modelo.'})+
+   fRadio('bPub','Público atendido',PUBLICO,b.publico,{ro:leitura})+
+   fChecks('bProd','Produtos oferecidos',PRODUTOS,b.produtos,{ro:leitura,dica:'Produto não oferecido sai das permissões de seleção individual do consentimento, como manda a regra oficial.'})+
+   `<details class="avancado"><summary>Limites e comportamento (avançado)</summary>`+fTxt('bQca','QCA (consentimentos ativos)',b.qca,{tipo:'number',min:0,ro:leitura,dica:'Define o TPM da alta frequência.'})+fTxt('bCap','Capacidade (requisições por segundo)',b.cap,{tipo:'number',min:300,ro:leitura,dica:'Mínimo oficial: 300.'})+`<label class="campo"><input type="checkbox" id="bLim" ${b.limOp?'checked':''} ${leitura?'disabled':''}> Limite operacional mensal ligado</label></details>`,
+  aoAbrir:()=>{const n=$('#bNome');if(n&&novo)n.oninput=()=>{$('#bEnd').textContent=slug(n.value)||'banco-…'}},
+  salvar:()=>{const nome=val('bNome');if(!nome)return 'Informe o nome do banco.';const prod=lerChecks('bProd');if(!prod.length)return 'Marque ao menos um produto.';
+   if(+val('bCap')<300)return 'A capacidade não pode ficar abaixo de 300 requisições por segundo.';
+   const end=novo?slug(nome):b.end;if(novo&&S.bancosSim.some(x=>x.end===end))return 'Já existe um banco com este endereço. Escolha outro nome.';
+   const reg={nome,end,perfil:val('bPerfil'),publico:lerRadio('bPub'),produtos:prod,qca:+val('bQca'),cap:+val('bCap'),limOp:$('#bLim').checked,sit:novo?'ativo':b.sit};
+   if(novo)S.bancosSim.push(reg);else S.bancosSim[i]=reg;S.painel.audit={modulo:'simulador',chave:'simulador.instituicoes.'+end,depois:novo?'banco criado':'banco alterado'}},
+  ok:novo?'Banco criado e auditado. Já responde no endereço dele.':'Salvo e auditado. Vale na próxima chamada.'})}
+
+/* ============ T41 Perfis ============ */
+function telaT41(){const alt=podeAlterar('T41');
+ return cab('T41','Perfis de comportamento (prontos, só leitura) e perfis de dados, os moldes da massa de clientes fictícios.')+
+ `<div class="card"><h3>Perfis de comportamento <span class="etq">prontos · só leitura</span></h3><p class="dica" style="margin-top:0">Dizem como um banco simulado responde. Para usar, escolha o perfil no cadastro do banco (Bancos simulados).</p>
+ <table><tr><th>Perfil</th><th>Como se comporta</th><th>Usado por</th></tr>${PERFIS_COMP.map(p=>`<tr><td><b>${p[1]}</b> <span class="mono muted">${p[0]}</span></td><td>${p[2]}</td><td>${S.bancosSim.filter(b=>b.perfil===p[0]).map(b=>b.nome).join(', ')||'<span class="muted">nenhum banco</span>'}</td></tr>`).join('')}</table></div>
+ <div class="card">${barraLista('Perfis de dados',alt?'Novo perfil de dados':'',"formPerfilDados()")}<p class="dica" style="margin-top:0">Molde para gerar clientes fictícios: quantas transações, de que valor, saldo inicial e produtos. É escolhido ao criar um lote ou um cliente avulso (Massa de dados).</p>
+ <table><tr><th>Nome</th><th>Transações por dia</th><th>Valor por transação</th><th>Saldo inicial</th><th>Produtos</th><th>Origem</th><th></th></tr>
+ ${S.perfisDados.map((p,i)=>`<tr><td><b>${p.nome}</b></td><td>${p.trans}</td><td>R$ ${p.vmin.toLocaleString('pt-BR')} a R$ ${p.vmax.toLocaleString('pt-BR')}</td><td>R$ ${p.saldo.toLocaleString('pt-BR')}</td><td>${p.produtos.length}</td><td>${p.pronto?'<span class="etq">pronto</span>':'criado'}</td>
+ <td class="acoes-linha">${btnMini(p.pronto||!alt?'Ver':'Editar',`formPerfilDados(${i},${p.pronto||!alt})`)}${alt?btnMini('Copiar',`formPerfilDados(${i},false,true)`):''}${alt&&!p.pronto?btnMini('Apagar',`modalMotivo('Apagar o perfil ${p.nome}','simulador','simulador.perfis-de-dados.${p.nome}',()=>S.perfisDados.splice(${i},1))`,{cls:'perigo'}):''}</td></tr>`).join('')}</table>
+ <p class="dica">Os perfis prontos não mudam: use "Copiar" para criar um parecido e ajustar.</p></div>`}
+function formPerfilDados(i,leitura,copia){const novo=i==null||copia;const base=i==null?S.perfisDados[0]:S.perfisDados[i];const p=Object.assign({},base,novo?{nome:copia?base.nome+'-copia':'',pronto:false}:{});
+ abrirPainel({titulo:leitura?'Perfil de dados '+p.nome:novo?'Novo perfil de dados':'Editar '+p.nome,sub:copia?`Cópia de ${base.nome}`:leitura&&p.pronto?'Perfil pronto: só leitura. Use "Copiar" para ajustar.':'',leitura,
+  corpo:fTxt('pNome','Nome',p.nome,{obr:1,ro:leitura||!novo,ph:'muitas-transacoes',dica:'Letras minúsculas, números e hífen.'})+
+   `<div class="grade g3">${fTxt('pTrans','Transações por dia',p.trans,{tipo:'number',min:0,ro:leitura})+fTxt('pVmin','Valor mínimo (R$)',p.vmin,{tipo:'number',min:0,ro:leitura})+fTxt('pVmax','Valor máximo (R$)',p.vmax,{tipo:'number',min:0,ro:leitura})}</div>`+
+   fTxt('pSaldo','Saldo inicial (R$)',p.saldo,{tipo:'number',min:0,ro:leitura})+
+   fChecks('pTipos','Tipos de lançamento',TIPOS_LANC,p.tipos,{ro:leitura})+fChecks('pProd','Produtos que o cliente pode ter',PRODUTOS,p.produtos,{ro:leitura})+
+   (i!=null&&!novo?`<p class="dica">Usado em ${S.dists.filter(d=>d.perfis[p.nome]).length} distribuição(ões) e por ${S.clientes.filter(c=>c.perfil===p.nome).length} cliente(s) avulso(s).</p>`:''),
+  salvar:()=>{const nome=val('pNome');if(!/^[a-z0-9-]+$/.test(nome))return 'Nome: só letras minúsculas, números e hífen.';if(novo&&S.perfisDados.some(x=>x.nome===nome))return 'Já existe um perfil com este nome.';
+   if(+val('pVmin')>+val('pVmax'))return 'O valor mínimo não pode ser maior que o máximo.';const prod=lerChecks('pProd');if(!prod.length)return 'Marque ao menos um produto.';
+   const reg={nome,trans:+val('pTrans'),vmin:+val('pVmin'),vmax:+val('pVmax'),saldo:+val('pSaldo'),tipos:lerChecks('pTipos'),produtos:prod,pronto:false};
+   if(novo)S.perfisDados.push(reg);else S.perfisDados[i]=reg;S.painel.audit={modulo:'simulador',chave:'simulador.perfis-de-dados.'+nome,depois:novo?'perfil criado':'perfil alterado'}},
+  ok:novo?'Perfil de dados criado e auditado.':'Perfil de dados salvo e auditado.'})}
+
+/* ============ T42 Cenários e anomalias ============ */
+function telaT42(){const alt=podeAlterar('T42');
+ return cab('T42','Regras de cenário e anomalias por banco. Ligar e desligar vale na hora.')+
+ `<div class="card">${barraLista('Regras de cenário',alt?'Nova regra':'',"formRegra()")}<p class="dica" style="margin-top:0">Uma regra muda o comportamento numa parte do banco (alcance), por exemplo "Banco Lento: +3 s nas faturas". Com várias valendo, ganha a mais específica.</p>
+ <table><tr><th>Regra</th><th>Alcance</th><th>Efeito</th><th>Período</th><th>Ligada</th><th></th></tr>
+ ${S.regras.map((r,i)=>`<tr><td><b>${r.nome}</b>${r.pacote?`<br><span class="leg">pacote ${r.pacote}</span>`:''}</td><td>${r.banco?nomeBanco(r.banco):'Todos os bancos'} · ${(ENDPOINTS_EX.find(e=>e[0]===r.endpoint)||['',r.endpoint||'todos'])[1]}${r.cliente?` · cliente ${r.cliente}`:''}</td><td>${(EFEITOS.find(e=>e[0]===r.efeito)||['',''])[1]}: ${r.valor}</td><td>${r.periodo||'sempre'}</td>
+ <td><label class="sw"><input type="checkbox" ${r.ligada?'checked':''} ${alt?'':'disabled'} onchange="this.checked=${r.ligada};modalMotivo('${r.ligada?'Desligar':'Ligar'} a regra ${r.nome}','simulador','simulador.cenarios.${r.nome}',()=>S.regras[${i}].ligada=${!r.ligada})"><span></span></label></td>
+ <td class="acoes-linha">${alt?btnMini('Editar',`formRegra(${i})`)+btnMini('Apagar',`modalMotivo('Apagar a regra ${r.nome}','simulador','simulador.cenarios.${r.nome}',()=>S.regras.splice(${i},1))`,{cls:'perigo'}):btnMini('Ver',`formRegra(${i},true)`)}</td></tr>`).join('')}</table></div>
+ <div class="card"><h3>Anomalias de protocolo por banco</h3><p class="dica" style="margin-top:0">Fazem o banco desobedecer uma regra oficial de propósito, para provar que a plataforma percebe. Todo banco nasce com todas desligadas.</p>
+ <table><tr><th>Banco</th>${ANOMALIAS.map(a=>`<th title="${a[2]}">${a[1]}</th>`).join('')}</tr>
+ ${S.bancosSim.map(b=>`<tr><td><b>${b.nome}</b></td>${ANOMALIAS.map(a=>{const on=(S.anomalias[b.end]||[]).includes(a[0]);return `<td><label class="sw"><input type="checkbox" ${on?'checked':''} ${alt?'':'disabled'} onchange="this.checked=${on};modalMotivo('${on?'Desligar':'Ligar'} ${a[1]} no ${b.nome}','simulador','simulador.anomalias.${b.end}',()=>{const l=S.anomalias['${b.end}']=S.anomalias['${b.end}']||[];${on?`l.splice(l.indexOf('${a[0]}'),1)`:`l.push('${a[0]}')`}})"><span></span></label></td>`}).join('')}</tr>`).join('')}</table>
+ <p class="dica">Passe o mouse no nome da anomalia para ver o que ela faz.</p></div>`}
+function formRegra(i,leitura){const novo=i==null;const r=novo?{nome:'',banco:'',endpoint:'',cliente:'',efeito:'status',status:'500',freq:100,atraso:3,defeito:'formato-invalido',inicio:'',fim:'',pacote:''}:S.regras[i];
+ const camposEfeito=e=>e==='status'?fSel('rStatus','Status',['500','502','503','504','429','422','403','401','400'],r.status||'500',{ro:leitura,dica:'Só vale onde a especificação do endpoint declara o status (exceto 503).'})+fTxt('rFreq','Frequência (% das chamadas)',r.freq,{tipo:'number',min:1,max:100,ro:leitura})
+  :e==='latencia'?fTxt('rAtraso','Atraso extra (segundos)',r.atraso,{tipo:'number',min:0,max:15,ro:leitura,dica:'Passou de 15 s, termina em 504 (timeout oficial).'})
+  :e==='defeito'?fSel('rDef','Defeito',DEFEITOS,r.defeito,{ro:leitura})+fTxt('rFreq','Frequência (% das chamadas)',r.freq,{tipo:'number',min:1,max:100,ro:leitura})
+  :e==='indisponivel'?fSel('rInd','Como fica indisponível',[['503','Responde 503'],['504','Responde 504'],['corte','Corta a conexão']],'503',{ro:leitura})
+  :fSel('rTransp','Falha',[['corte','Conexão cortada'],['truncado','Corpo truncado'],['json','JSON inválido']],'corte',{ro:leitura})+fTxt('rFreq','Frequência (% das chamadas)',r.freq,{tipo:'number',min:1,max:100,ro:leitura});
+ window.trocaEfeito=()=>{$('#rEfeitoCampos').innerHTML=camposEfeito(val('rEfeito'))};
+ abrirPainel({titulo:novo?'Nova regra de cenário':(leitura?'Regra ':'Editar ')+r.nome,sub:'Precisa de ao menos um filtro no alcance.',leitura,
+  corpo:fTxt('rNome','Nome',r.nome,{obr:1,ro:leitura||!novo,ph:'lentidao-faturas'})+`<div class="secao-tit">Alcance</div>`+
+   fSel('rBanco','Banco',bancosOps(true),r.banco,{ro:leitura})+fSel('rEnd','Endpoint',ENDPOINTS_EX,r.endpoint,{ro:leitura})+fTxt('rCli','Cliente fictício (opcional)',r.cliente,{ro:leitura,ph:'912.345.678-09'})+
+   `<div class="secao-tit">Efeito</div>`+fSel('rEfeito','Tipo de efeito',EFEITOS,r.efeito,{ro:leitura,onchange:'trocaEfeito()'})+`<div id="rEfeitoCampos">${camposEfeito(r.efeito)}</div>`+
+   `<div class="secao-tit">Quando (opcional)</div><div class="grade g2">${fTxt('rIni','Início (UTC)',r.inicio,{tipo:'datetime-local',ro:leitura})+fTxt('rFim','Fim (UTC)',r.fim,{tipo:'datetime-local',ro:leitura})}</div><p class="dica" style="margin-top:-6px">Sem período, vale até ser desligada.</p>`+
+   fSel('rPac','Pacote (liga e desliga junto)',[['','Nenhum'],['demo-lentidao','demo-lentidao'],['demo-falhas','demo-falhas']],r.pacote,{ro:leitura}),
+  salvar:()=>{const nome=val('rNome');if(!/^[a-z0-9-]+$/.test(nome))return 'Nome: só letras minúsculas, números e hífen.';
+   if(!val('rBanco')&&!val('rEnd')&&!val('rCli'))return 'Escolha ao menos um filtro no alcance: banco, endpoint ou cliente.';
+   if(val('rIni')&&val('rFim')&&val('rFim')<=val('rIni'))return 'O fim precisa ser depois do início.';const ef=val('rEfeito');
+   const v=ef==='status'?`${val('rStatus')} em ${val('rFreq')}%`:ef==='latencia'?`+${val('rAtraso')} s`:ef==='defeito'?`${val('rDef')} em ${val('rFreq')}%`:ef==='indisponivel'?val('rInd'):`${val('rTransp')} em ${val('rFreq')}%`;
+   const reg={nome,banco:val('rBanco'),endpoint:val('rEnd'),cliente:val('rCli'),efeito:ef,valor:v,periodo:val('rIni')?`${val('rIni').replace('T',' ')} a ${val('rFim').replace('T',' ')||'…'}`:'',pacote:val('rPac'),ligada:novo?true:r.ligada,status:val('rStatus'),freq:val('rFreq')};
+   if(novo)S.regras.push(reg);else S.regras[i]=reg;S.painel.audit={modulo:'simulador',chave:'simulador.cenarios.'+nome,depois:v}},
+  ok:novo?'Regra criada, ligada e auditada.':'Regra salva e auditada.'})}
+
+/* ============ T43 Massa de dados ============ */
+function telaT43(){const ab=S.abaMassa;const alt=podeAlterar('T43');const abas=[['clientes','Clientes'],['lotes','Lotes'],['distribuicoes','Distribuições'],['mundo','Mundo virtual'],['ajustes','Ajustes'],['limpeza','Limpeza']];
+ let corpo='';
+ if(ab==='clientes')corpo=barraLista('Clientes fictícios',alt?'Cliente avulso':'',"formCliente()",fSel('fBancoCli','',bancosOps(true),S.filtroBancoCli||'',{onchange:"S.filtroBancoCli=this.value;render()"}))+
+  `<table><tr><th>Documento (gerado)</th><th>Tipo</th><th>Bancos</th><th>Perfil de dados</th><th>Produtos</th><th>Consentimentos</th><th>Natureza</th><th></th></tr>${S.clientes.filter(c=>!S.filtroBancoCli||c.bancos.includes(S.filtroBancoCli)).map((c,i)=>`<tr><td class="mono">${c.doc}</td><td>${c.tipo}</td><td>${c.bancos.map(nomeBanco).join(', ')}</td><td>${c.perfil}</td><td>${chips(c.produtos,PRODUTOS)}</td><td>${c.cons}</td><td><span class="etq">${c.natureza}</span></td><td class="acoes-linha">${alt?btnMini('Adicionar produto',`formProdutoCliente(${i})`,{dis:c.natureza==='virtual'}):''}</td></tr>`).join('')}</table><p class="dica">Cliente virtual não recebe produto novo: ajuste-o na aba Ajustes.</p>`;
+ else if(ab==='lotes')corpo=barraLista('Lotes',alt?'Novo lote':'',"formLote()")+`<table><tr><th>Lote</th><th>Quantidade</th><th>Tipo</th><th>Distribuição</th><th>Situação</th><th></th></tr>${S.lotes.map((l,i)=>`<tr><td>${l.id}</td><td>${l.qtd.toLocaleString('pt-BR')}</td><td>${l.tipo}</td><td>${l.dist}</td><td>${l.sit==='Em andamento'?sem('amarelo',`Em andamento · ${l.prog}%`):l.sit==='Cancelado'?sem('cinza','Cancelado'):sem('verde',l.sit)}</td><td class="acoes-linha">${alt?(l.sit==='Em andamento'?btnMini('Cancelar',`modalMotivo('Cancelar o lote ${l.id}','simulador','simulador.massa.lotes.${l.id}',()=>S.lotes[${i}].sit='Cancelado')`,{cls:'perigo'}):btnMini('Apagar lote',`modalMotivo('Apagar o lote ${l.id} e tudo o que ele criou','simulador','simulador.massa.lotes.${l.id}',()=>S.lotes.splice(${i},1))`,{cls:'perigo'})):''}</td></tr>`).join('')}</table><p class="dica">Apagar um lote remove os clientes, consentimentos, recursos e ajustes dele.</p>`;
+ else if(ab==='distribuicoes')corpo=barraLista('Distribuições',alt?'Nova distribuição':'',"formDist()")+`<p class="dica" style="margin-top:0">Dizem como a massa se divide: consentimentos entre bancos, clientes entre perfis de dados (cada um fecha 100%) e a chance de cada produto.</p><table><tr><th>Nome</th><th>Bancos</th><th>Perfis de dados</th><th></th></tr>${S.dists.map((d,i)=>`<tr><td><b>${d.nome}</b></td><td>${Object.entries(d.bancos).map(([k,v])=>`${nomeBanco(k)} ${v}%`).join(' · ')}</td><td>${Object.entries(d.perfis).map(([k,v])=>`${k} ${v}%`).join(' · ')}</td><td class="acoes-linha">${alt?btnMini('Editar',`formDist(${i})`):btnMini('Ver',`formDist(${i},true)`)}</td></tr>`).join('')}</table>`;
+ else if(ab==='mundo')corpo=`<div class="barra-lista"><h3 style="margin:0">Mundo virtual</h3>${alt?`<button class="btn" onclick="formMundo()">Redefinir mundo virtual</button>`:''}</div><p class="dica" style="margin-top:0">Milhões de clientes calculados na hora a partir de uma semente, sem gravar, para teste de carga. Um por ambiente.</p><table class="cfg"><tr><td><b>Itens</b></td><td>${S.mundo.qtd.toLocaleString('pt-BR')} consentimentos</td></tr><tr><td><b>Distribuição</b></td><td>${S.mundo.dist}</td></tr><tr><td><b>Semente</b></td><td>${S.mundo.semente}</td></tr><tr><td><b>Definido em</b></td><td>${S.mundo.em}</td></tr></table>`;
+ else if(ab==='ajustes')corpo=barraLista('Ajustes',alt?'Novo ajuste':'',"formAjuste()")+`<p class="dica" style="margin-top:0">Muda um dado gerado: o ajuste vence o cálculo. Serve, por exemplo, para revogar um consentimento virtual ou mudar o valor de uma transação.</p><table><tr><th>Quando</th><th>Alvo</th><th>Mudança</th><th>Por</th></tr>${S.ajustes.map(a=>`<tr><td>${a.em}</td><td class="mono">${a.alvo}</td><td>${a.mud}</td><td>${a.por}</td></tr>`).join('')}</table>`;
+ else corpo=`<h3>Limpeza</h3><p class="dica" style="margin-top:0">Apaga massa de teste. Mostra antes o que será apagado e pede confirmação.</p>${alt?`<div class="grade g2">${fSel('lBanco','Banco',bancosOps(false),'')}${fSel('lOrig','Origem',[['tudo','Tudo do banco'],['avulsos','Só clientes avulsos'],['lote','Um lote']],'tudo')}</div><div class="acoes" style="justify-content:flex-start"><button class="btn sec" onclick="S.previaLimpeza={banco:val('lBanco'),cli:312,cons:401,rec:655};render()">Ver o que será apagado</button></div>
+  ${S.previaLimpeza?`<div class="faixa amarela"><b>Será apagado de ${nomeBanco(S.previaLimpeza.banco)}:</b> ${S.previaLimpeza.cli} clientes, ${S.previaLimpeza.cons} consentimentos, ${S.previaLimpeza.rec} recursos e os ajustes deles. Não dá para desfazer.</div><label class="campo"><input type="checkbox" id="lConf"> Entendi que isso não pode ser desfeito</label><label class="campo"><span>Motivo (obrigatório)</span><input type="text" id="motivoGen"></label><div class="erro-campo" id="erroGen"></div><div class="acoes" style="justify-content:flex-start"><button class="btn perigo" onclick="if(!$('#lConf').checked){$('#erroGen').textContent='Confirme que entendeu.';return}acaoOperacao('simulador','simulador.massa.limpezas','Limpeza feita e auditada.',()=>S.previaLimpeza=null)">Apagar</button><button class="btn sec" onclick="S.previaLimpeza=null;render()">Cancelar</button></div>`:''}`:soLeitura()}`;
+ return cab('T43','Clientes de mentira dos bancos simulados. Nada aqui é dado de cliente real.')+
+ `<div class="card"><b>Resumo:</b> ${S.clientes.length+12396} clientes · ${S.bancosSim.length} bancos · mundo virtual definido <span class="etq">fictício</span></div>
+ <div class="abas">${abas.map(a=>`<button class="${ab===a[0]?'ativa':''}" onclick="S.abaMassa='${a[0]}';render()">${a[1]}</button>`).join('')}</div><div class="card">${corpo}</div>`}
+const perfisOps=()=>S.perfisDados.map(p=>[p.nome,p.nome]);
+function formCliente(){abrirPainel({titulo:'Novo cliente avulso',sub:'O documento é gerado pelo Simulador (CPF começa com 9) e não pode ser informado.',
+ corpo:fRadio('cTipo','Tipo',[['PF','Pessoa física'],['PJ','Pessoa jurídica']],'PF')+fSel('cBanco','Banco',bancosOps(false),'banco-estavel',{obr:1})+fSel('cPerfil','Perfil de dados',perfisOps(),'cliente-comum',{dica:'Define volume, valores e saldo.'})+fChecks('cProd','Produtos neste banco',PRODUTOS,['accounts']),
+ salvar:()=>{const prod=lerChecks('cProd');if(!prod.length)return 'Marque ao menos um produto.';const b=S.bancosSim.find(x=>x.end===val('cBanco'));const fora=prod.filter(p=>!b.produtos.includes(p));if(fora.length)return `${b.nome} não oferece: ${fora.map(p=>PRODUTOS.find(x=>x[0]===p)[1]).join(', ')}.`;
+  const doc=lerRadio('cTipo')==='PF'?`9${String(Math.floor(Math.random()*1e2)).padStart(2,'0')}.${String(Math.floor(Math.random()*1e3)).padStart(3,'0')}.${String(Math.floor(Math.random()*1e3)).padStart(3,'0')}-${String(Math.floor(Math.random()*1e2)).padStart(2,'0')}`:'9A.B12.C34/0001-56';
+  S.clientes.unshift({doc,tipo:lerRadio('cTipo'),bancos:[b.end],perfil:val('cPerfil'),produtos:prod,cons:0,natureza:'persistido'});S.painel.ok=`Cliente criado: ${doc}. Auditado.`;S.painel.audit={modulo:'simulador',chave:'simulador.massa.clientes',depois:'cliente avulso '+doc}}})}
+function formProdutoCliente(i){const c=S.clientes[i];abrirPainel({titulo:'Adicionar produto',sub:`Cliente ${c.doc}`,
+ corpo:fSel('apBanco','Banco',bancosOps(false),c.bancos[0])+fChecks('apProd','Produtos',PRODUTOS.filter(p=>!c.produtos.includes(p[0])),[],{dica:'Em seleção agrupada, o produto novo entra sozinho no consentimento vigente.'}),
+ salvar:()=>{const p=lerChecks('apProd');if(!p.length)return 'Marque ao menos um produto.';c.produtos.push(...p);if(!c.bancos.includes(val('apBanco')))c.bancos.push(val('apBanco'));S.painel.audit={modulo:'simulador',chave:'simulador.massa.clientes',depois:'produtos adicionados'}},ok:'Produto adicionado e auditado.'})}
+function formLote(){abrirPainel({titulo:'Novo lote',sub:'Gera muitos clientes de uma vez, já com consentimentos e recursos.',
+ corpo:fTxt('lQtd','Quantidade de clientes',200,{tipo:'number',min:1,obr:1})+fRadio('lTipo','Tipo de cliente',[['PF','Pessoa física'],['PJ','Pessoa jurídica'],['PF_PJ','Os dois']],'PF')+fSel('lDist','Distribuição',S.dists.map(d=>[d.nome,d.nome]),'padrao',{dica:'Diz como os clientes se dividem entre bancos, perfis e produtos. Veja a aba Distribuições.'})+fTxt('lSem','Semente (opcional)','',{ph:'gerada se vazia',dica:'A mesma semente gera os mesmos dados.'}),
+ salvar:()=>{const q=+val('lQtd');if(!(q>0))return 'Informe a quantidade.';S.lotes.unshift({id:'L-'+(13+S.lotes.length),qtd:q,tipo:lerRadio('lTipo'),dist:val('lDist'),sit:'Em andamento',prog:0});S.painel.audit={modulo:'simulador',chave:'simulador.massa.lotes',depois:`lote de ${q}`}},ok:'Lote criado (202). Acompanhe a situação na lista.'})}
+function formDist(i,leitura){const novo=i==null;const d=novo?{nome:'',bancos:Object.fromEntries(S.bancosSim.filter(b=>b.sit==='ativo').map((b,k,a)=>[b.end,k?Math.floor(100/a.length):100-Math.floor(100/a.length)*(a.length-1)])),perfis:{'cliente-comum':100},produtos:{accounts:100,'credit-cards-accounts':60}}:S.dists[i];
+ const linhaPct=(pref,k,rot,v)=>`<div class="pct"><span>${rot}</span><input type="number" min="0" max="100" class="${pref}" data-k="${k}" value="${v||0}" ${leitura?'disabled':''} oninput="somaPct('${pref}')"> %</div>`;
+ window.somaPct=pref=>{const s=[...document.querySelectorAll('.'+pref)].reduce((a,e)=>a+(+e.value||0),0);const el=$('#tot-'+pref);if(el){el.textContent=`Total: ${s}%`;el.className=s===100?'ok-pct':'erro-campo'}};
+ abrirPainel({titulo:novo?'Nova distribuição':(leitura?'Distribuição ':'Editar ')+d.nome,leitura,
+  corpo:fTxt('dNome','Nome',d.nome,{obr:1,ro:leitura||!novo})+
+   `<fieldset class="campo-grupo"><legend>Consentimentos por banco (precisa fechar 100%)</legend>${S.bancosSim.filter(b=>b.sit==='ativo').map(b=>linhaPct('pb',b.end,b.nome,d.bancos[b.end])).join('')}<div id="tot-pb"></div></fieldset>`+
+   `<fieldset class="campo-grupo"><legend>Clientes por perfil de dados (precisa fechar 100%)</legend>${S.perfisDados.map(p=>linhaPct('pp',p.nome,p.nome,d.perfis[p.nome])).join('')}<div id="tot-pp"></div></fieldset>`+
+   `<fieldset class="campo-grupo"><legend>Chance de cada produto (0 a 100%, sem fechar)</legend>${PRODUTOS.map(p=>linhaPct('pr',p[0],p[1],d.produtos[p[0]])).join('')}</fieldset>`,
+  aoAbrir:()=>{somaPct('pb');somaPct('pp')},
+  salvar:()=>{const nome=val('dNome');if(!nome)return 'Informe o nome.';const ler=pref=>Object.fromEntries([...document.querySelectorAll('.'+pref)].filter(e=>+e.value>0).map(e=>[e.dataset.k,+e.value]));
+   const sb=Object.values(ler('pb')).reduce((a,b)=>a+b,0),sp=Object.values(ler('pp')).reduce((a,b)=>a+b,0);if(sb!==100)return `Os bancos somam ${sb}%: precisa dar 100%.`;if(sp!==100)return `Os perfis somam ${sp}%: precisa dar 100%.`;
+   const reg={nome,bancos:ler('pb'),perfis:ler('pp'),produtos:ler('pr')};if(novo)S.dists.push(reg);else S.dists[i]=reg;S.painel.audit={modulo:'simulador',chave:'simulador.massa.distribuicoes.'+nome,depois:'distribuição salva'}},ok:'Distribuição salva e auditada.'})}
+function formMundo(){abrirPainel({titulo:'Redefinir mundo virtual',sub:'Troca todos os itens virtuais do ambiente. Os ajustes feitos sobre o mundo atual deixam de valer.',
+ corpo:fTxt('mQtd','Quantidade de consentimentos',S.mundo.qtd,{tipo:'number',min:1})+fSel('mDist','Distribuição',S.dists.map(d=>[d.nome,d.nome]),S.mundo.dist)+fSel('mBanco','Só um banco (opcional)',bancosOps(true),'')+fTxt('mSem','Semente',S.mundo.semente,{tipo:'number'})+`<label class="campo"><input type="checkbox" id="mConf"> Entendi que o mundo virtual atual será substituído</label>`,
+ rotulo:'Redefinir',perigo:true,salvar:()=>{if(!$('#mConf').checked)return 'Confirme que entendeu a troca.';S.mundo={qtd:+val('mQtd'),dist:val('mDist'),semente:val('mSem'),em:agora()};S.painel.audit={modulo:'simulador',chave:'simulador.massa.mundo-virtual',depois:`${S.mundo.qtd} itens, semente ${S.mundo.semente}`}},ok:'Mundo virtual redefinido e auditado.'})}
+function formAjuste(){const camposAlvo={consentimento:[['estado','Revogar']],recurso:[['estado','Estado do recurso']],transacao:[['valor','Valor'],['data','Data']],cliente:[['saldo','Saldo inicial']]};
+ window.trocaAlvo=()=>{const t=val('ajTipo');$('#ajCampoBox').innerHTML=fSel('ajCampo','O que mudar',camposAlvo[t],camposAlvo[t][0][0],{onchange:'trocaValorAj()'})+'<div id="ajValorBox"></div>';trocaValorAj()};
+ window.trocaValorAj=()=>{const t=val('ajTipo'),c=val('ajCampo');$('#ajValorBox').innerHTML=t==='recurso'?fSel('ajValor','Novo estado',ESTADOS_REC,'TEMPORARILY_UNAVAILABLE'):t==='consentimento'?'<p class="dica">O consentimento vai para REJECTED, com USER e CUSTOMER_MANUALLY_REVOKED.</p>':fTxt('ajValor','Novo valor','',{tipo:c==='data'?'date':'number'})};
+ abrirPainel({titulo:'Novo ajuste',sub:'O ajuste fica gravado por cima do dado gerado.',
+  corpo:fSel('ajTipo','Tipo de alvo',[['consentimento','Consentimento'],['recurso','Recurso'],['transacao','Transação'],['cliente','Cliente']],'recurso',{onchange:'trocaAlvo()'})+fTxt('ajId','Identificador do alvo','',{obr:1,ph:'acc-7781',dica:'O consentId, resourceId, transactionId ou documento fictício.'})+'<div id="ajCampoBox"></div>',
+  aoAbrir:()=>trocaAlvo(),
+  salvar:()=>{if(!val('ajId'))return 'Informe o identificador do alvo.';const t=val('ajTipo');S.ajustes.unshift({em:agora(),alvo:`${t} ${val('ajId')}`,mud:t==='consentimento'?'revogado':`${$('#ajCampo').selectedOptions[0].text}: ${val('ajValor')}`,por:nomeUsuario()});S.painel.audit={modulo:'simulador',chave:'simulador.massa.ajustes',depois:S.ajustes[0].mud}},ok:'Ajuste aplicado e auditado.'})}
+
+/* ============ T44 Consentimentos ============ */
+function telaT44(){const alt=podeAlterar('T44');const cor={AUTHORISED:'verde',AWAITING_AUTHORISATION:'amarelo',REJECTED:'vermelho'};
+ return cab('T44','Crie e mude consentimentos de teste nos bancos simulados, como se o cliente tivesse autorizado.')+
+ `<div class="card">${barraLista('Consentimentos',alt?'Novo consentimento':'',"formConsent()")}
+ <table><tr><th>consentId</th><th>Cliente (fictício)</th><th>Banco</th><th>Receptora</th><th>Permissões</th><th>Estado</th><th></th></tr>
+ ${S.consents.map((c,i)=>`<tr><td class="mono">${c.id}</td><td class="mono">${c.cli}</td><td>${nomeBanco(c.banco)}</td><td>${c.rec}</td><td>${chips(c.perm,PERMISSOES)}</td><td>${sem(cor[c.estado],c.estado)}${c.alcada?`<br><span class="leg">alçada: ${c.alcada}</span>`:''}</td>
+ <td class="acoes-linha">${btnMini('Recursos',`formRecursos(${i},${!alt})`)}${alt&&c.estado==='AWAITING_AUTHORISATION'?btnMini('Aprovar alçada',`modalMotivo('Aprovar a alçada de ${c.id}','simulador','simulador.consentimentos.${i}',()=>{const c=S.consents[${i}];c.ok++;c.alcada=c.ok+' de '+c.tot+' aprovadas';if(c.ok>=c.tot){c.estado='AUTHORISED';c.alcada=''}})`)+btnMini('Recusar alçada',`modalMotivo('Recusar a alçada de ${c.id}','simulador','simulador.consentimentos.${i}',()=>{S.consents[${i}].estado='REJECTED';S.consents[${i}].alcada='recusada por um titular'})`,{cls:'perigo'}):''}${alt&&c.estado==='AUTHORISED'?btnMini('Revogar',`formRevogar(${i})`,{cls:'perigo'}):''}</td></tr>`).join('')}</table>
+ <p class="dica">"Aprovar" e "recusar" aqui são a decisão do titular simulado na alçada múltipla, não aprovação de configuração.</p></div>`}
+function formConsent(){
+ window.trocaCliCons=()=>{const c=S.clientes.find(x=>x.doc===val('nCli'));$('#nBancoBox').innerHTML=fSel('nBanco','Banco (onde o cliente tem produtos)',c.bancos.map(b=>[b,nomeBanco(b)]),c.bancos[0]);$('#nPjBox').innerHTML=c.tipo==='PJ'?fTxt('nAlc','Aprovações pendentes (alçada múltipla)',1,{tipo:'number',min:1,max:10,dica:'Só PJ. Com mais de uma, o consentimento espera as aprovações.'}):''};
+ abrirPainel({titulo:'Novo consentimento',sub:'Nasce autorizado (AUTHORISED), salvo PJ com alçada múltipla.',
+  corpo:fSel('nCli','Cliente fictício',S.clientes.filter(c=>c.natureza==='persistido').map(c=>[c.doc,`${c.doc} · ${c.tipo}`]),S.clientes[0].doc,{onchange:'trocaCliCons()'})+'<div id="nBancoBox"></div>'+
+   fSel('nRec','Receptora',S.receptoras.map(r=>[r.nome,r.nome]),S.receptoras.find(r=>r.padrao).nome)+
+   fChecks('nPerm','Permissões (grupos oficiais)',PERMISSOES,['cadastro','contas'],{dica:'Combinação fora dos grupos oficiais é recusada pelo Simulador (COMBINACAO_PERMISSOES_INCORRETA).'})+
+   fSel('nPrazo','Prazo',[['3','3 meses'],['6','6 meses'],['12','12 meses'],['','Sem prazo']],'12')+'<div id="nPjBox"></div>',
+  aoAbrir:()=>trocaCliCons(),
+  salvar:()=>{const perm=lerChecks('nPerm');if(!perm.length)return 'Marque ao menos um grupo de permissões.';if(perm.length===1&&perm[0]==='cadastro')return 'Sem permissão funcional além de dados cadastrais (SEM_PERMISSOES_FUNCIONAIS_RESTANTES).';
+   const c=S.clientes.find(x=>x.doc===val('nCli'));const alc=c.tipo==='PJ'?+val('nAlc'):0;const banco=val('nBanco');const id=`urn:${banco}:hml-${Math.random().toString(16).slice(2,6).toUpperCase()}`;
+   S.consents.unshift({id,cli:c.doc,banco,rec:val('nRec'),perm,estado:alc>1?'AWAITING_AUTHORISATION':'AUTHORISED',alcada:alc>1?`0 de ${alc} aprovadas`:'',ok:0,tot:alc,recursos:c.produtos.map((p,k)=>({id:p.slice(0,3)+'-'+(100+k),tipo:PRODUTOS.find(x=>x[0]===p)[1],estado:'AVAILABLE'}))});c.cons++;
+   S.painel.ok=`Consentimento criado: ${id}. Auditado.`;S.painel.audit={modulo:'simulador',chave:'simulador.consentimentos',depois:id}}})}
+function formRevogar(i){const c=S.consents[i];abrirPainel({titulo:'Revogar consentimento',sub:c.id,rotulo:'Revogar',perigo:true,
+ corpo:fRadio('rvQuem','Quem revoga',[['USER','Cliente (pelo painel)'],['ASPSP','Banco, por suspeita de fraude']],'USER',{dica:'Grava rejectedBy e a razão oficial. REJECTED é final.'}),
+ salvar:()=>{c.estado='REJECTED';c.alcada=lerRadio('rvQuem')==='ASPSP'?'rejectedBy ASPSP':'rejectedBy USER';S.painel.audit={modulo:'simulador',chave:'simulador.consentimentos',depois:'revogado '+c.id}},ok:'Consentimento revogado e auditado.'})}
+function formRecursos(i,leitura){const c=S.consents[i];abrirPainel({titulo:'Recursos do consentimento',sub:c.id,leitura,
+ corpo:c.recursos.length?`<table><tr><th>resourceId</th><th>Produto</th><th>Estado</th></tr>${c.recursos.map((r,k)=>`<tr><td class="mono">${r.id}</td><td>${r.tipo}</td><td>${leitura||c.estado==='REJECTED'?r.estado:fSel('rec'+k,'',ESTADOS_REC.filter(e=>e!=='PENDING_AUTHORISATION'||r.estado==='PENDING_AUTHORISATION'),r.estado)}</td></tr>`).join('')}</table><p class="dica">UNAVAILABLE é final (exceto Fundos e Renda variável). Recurso fora de AVAILABLE responde 403 no acesso direto.</p>`:'<p class="muted">Sem recursos.</p>',
+ motivo:!(leitura||c.estado==='REJECTED'),leitura:leitura||c.estado==='REJECTED',
+ salvar:()=>{c.recursos.forEach((r,k)=>{const v=val('rec'+k);if(v)r.estado=v});S.painel.audit={modulo:'simulador',chave:'simulador.recursos',depois:'estado de recurso'}},ok:'Estado dos recursos salvo e auditado. Vale na próxima chamada.'})}
+
+/* ============ T45 Receptoras ============ */
+function telaT45(){const alt=podeAlterar('T45');const n=S.receptoraNova;
+ return cab('T45','As instituições receptoras que podem pedir token aos bancos simulados.')+
+ `${n?`<div class="faixa amarela"><b>Credenciais de ${esc(n.nome)}.</b> Aparecem uma vez só e não ficam na auditoria.<br>Usuário <code>${n.u}</code> · Senha <code>${n.s}</code> <button class="btn sec mini" onclick="S.receptoraNova=null;render()">Já copiei</button></div>`:''}
+ <div class="card">${barraLista('Receptoras',alt?'Nova receptora':'',"formReceptora()")}
+ <table><tr><th>Nome</th><th>organisationId</th><th>Padrão</th></tr>${S.receptoras.map((r,i)=>`<tr><td><b>${r.nome}</b></td><td class="mono">${r.org}</td><td>${r.padrao?sem('verde','padrão'):''}</td>
+ <td></td></tr>`).join('')}</table>
+ <p class="dica">Usuário e senha de teste aparecem só uma vez, logo depois de cadastrar. Não há como vê-los de novo.</p></div>`}
+function formReceptora(){abrirPainel({titulo:'Nova receptora',sub:'O organisationId é gerado. Usuário e senha aparecem uma vez, depois de salvar.',
+ corpo:fTxt('rcNome','Nome',`App de homologação`,{obr:1}),
+ salvar:()=>{const nome=val('rcNome');if(!nome)return 'Informe o nome.';S.receptoras.push({nome,org:'demo-p-'+slug(nome),padrao:false});S.receptoraNova={nome,u:'teste-'+Math.random().toString(36).slice(2,8),s:Math.random().toString(36).slice(2,14)};S.painel.audit={modulo:'simulador',chave:'simulador.receptoras',depois:'receptora '+nome+' (sem as credenciais)'}},ok:'Receptora cadastrada e auditada (sem as credenciais).'})}
+
+/* ============ Auditoria ============ */
+function telaT53(){return cab('T53','Quem mudou o quê, quando, antes, depois e motivo, para configuração e operação. Não há segundo aprovador.')+
+ `<div class="card"><div class="grade g4" style="margin-bottom:10px"><select><option>módulo: todos</option><option>mqd</option><option>pcm</option><option>coletor</option><option>simulador</option></select><select><option>tipo: todos</option><option>configuração</option><option>operação</option></select><input type="text" placeholder="pessoa"><select><option>últimos 7 dias</option></select></div>
+ ${S.auditoria.length?`<table><tr><th>Quando</th><th>Tipo</th><th>Módulo · item</th><th>Quem</th><th>Antes → depois</th><th>Motivo</th><th>Resultado</th></tr>${S.auditoria.map(a=>`<tr><td>${a.em}</td><td>${a.tipo}</td><td class="mono">${a.modulo} · ${a.chave}</td><td>${a.usuario}<br><span class="leg">${a.perfil}</span></td><td>${esc(a.antes)}<br>→ ${esc(a.depois)}</td><td>${esc(a.motivo)}</td><td>${a.resultado==='aplicada'?sem('verde','aplicada'):sem('vermelho','recusada pelo módulo')}</td></tr>`).join('')}</table>`:'<div class="vazio-estado">Nenhuma mudança com esses filtros.</div>'}
+ <p class="dica">O registro de acessos a dados de cliente (buscas, casos, corpo bruto) é auditoria interna: não aparece aqui (Q14).</p></div>`}
+
+/* ============ Roteamento ============ */
+const TELAS={T01:telaT01,T02:telaT02,T04:telaT04,T05:telaT05,T06:telaT06,T07:telaT07,T08:telaT08,T09:telaT09,EST:telaEST,
+ T10:telaT10,T11:telaT11,T12:telaT12,T13:telaT13,T14:telaT14,T15:telaT15,T16:()=>telaReproc('T16',S.reprocMqd,'Régua'),
+ T17:()=>telaCfg('T17','Limiares, gatilhos, amostragem, máscara e régua do Validador MQD. A retenção muda só por implantação.','mqd.configuracao','mqd'),
+ T20:telaT20,T21:telaT21,T22:telaT22,T23:telaT23,T24:telaT24,T25:()=>telaCfg('T25','Metas internas, margem amarela e antecedência dos alertas de prazo do Validador PCM. Regras versionadas viram uma versão nova.','pcm.metas','pcm'),T26:()=>telaReproc('T26',S.reprocPcm,'Versão das regras'),
+ T30:telaT30,T31:telaT31,T32:()=>telaCfg('T32','Cota da coleta, filtros da biblioteca, famílias, semáforo e parâmetros da coleta.','coletor.configuracao','coletor'),T33:telaT33,
+ T40:telaT40,T41:telaT41,T42:telaT42,T43:telaT43,T44:telaT44,T45:telaT45,
+ T50:()=>telaCfg('T50','Os níveis são iguais nos três módulos. Escolha para onde vão o amarelo e o vermelho. O informativo fica só no painel.','alertas.destinos','mqd/pcm/coletor'),
+ GUIA:telaGUIA,T51:()=>telaCfg('T51','Janela e limites do semáforo que o Atendimento vê por banco e produto.','bff.semaforo-do-cliente','bff'),T53:telaT53};
+function ir(id){S.tela=id;render();window.scrollTo(0,0)}
+function render(){
+  const vis=Object.keys(T).filter(podeVer);
+  if(!S.perfis.size){$('#menu').innerHTML='<div class="vazio">Marque ao menos um perfil no topo.</div>';$('#tela').innerHTML=semAcesso();$('#usuario').textContent='sem perfil';return}
+  if(!vis.includes(S.tela))S.tela=vis[0];
+  $('#menu').innerHTML=GRUPOS.map(g=>{const its=vis.filter(id=>T[id].g===g);if(!its.length)return'';
+    return `<h4>${g}</h4>`+its.map(id=>`<a class="${S.tela===id?'ativo':''}" onclick="ir('${id}')"><span class="cod">${T[id].cod||id}</span>${T[id].n}</a>`).join('')}).join('');
+  $('#usuario').textContent=nomeUsuario()+' · '+[...S.perfis].join(' + ');
+  $('#tela').innerHTML=podeVer(S.tela)?TELAS[S.tela]():semAcesso();
+  if(S.tela==='T01')trocaCrit();
+}
+$('#explicar').addEventListener('change',e=>{S.explicar=e.target.checked;render()});
+document.querySelectorAll('#perfis input:not(#explicar)').forEach(cb=>cb.addEventListener('change',()=>{cb.checked?S.perfis.add(cb.value):S.perfis.delete(cb.value);render()}));
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')fecharModal()});
+render();
+</script>
+</body>
+</html>
