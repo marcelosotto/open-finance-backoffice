@@ -2,15 +2,13 @@
 
 Relacionados: [modelo de domínio](../03-design/classes/modelo-de-dominio.md) · [ADR-006](../05-adr/ADR-006-stack-e-execucao-local.md) · [regras de retenção](../01-requisitos/regras-de-negocio.md#rn60)
 
-Proposta. O BFF guarda só o que é dele, no **MongoDB**: auditoria de mudanças e de operação, chamados abertos, justificativas de acesso ao corpo, registro de acessos e o que sustenta esses fluxos. Não há proposta nem aprovação: toda mudança vale na hora e fica auditada ([Q06](../07-gerenciamento/perguntas.md#q06)). O dado de Open Finance (chamadas, validações, consentimentos) continua nos módulos e **não** é copiado.
+Proposta. O BFF guarda só o que é dele, no **MongoDB**: auditoria de mudanças e de operação, casos escalados, justificativas de acesso ao corpo, registro de acessos e o que sustenta esses fluxos. Não há proposta nem aprovação: toda mudança vale na hora e fica auditada ([Q06](../07-gerenciamento/perguntas.md#q06)). O dado de Open Finance (chamadas, validações, consentimentos) continua nos módulos e **não** é copiado.
 
 ## MER
 
 ```mermaid
 erDiagram
   BUSCA ||--o| CASO : "vira, ao escalar"
-  CASO ||--|| CHAMADO : "abre"
-  CHAMADO ||--o{ TENTATIVA_DE_ENVIO : "tenta"
   BUSCA ||--o{ REGISTRO_DE_ACESSO : "gera"
   CASO ||--o{ REGISTRO_DE_ACESSO : "gera"
   JUSTIFICATIVA_DE_ACESSO ||--|| ACESSO_AO_CORPO : "libera"
@@ -32,33 +30,16 @@ erDiagram
   }
   CASO {
     string casoId PK
+    string codigo UK "curto, vai no texto para copiar"
     string buscaId FK
     json pseudonimos "cópia da busca"
     string criterioMascarado
     string escaladoPor
-    datetime escaladoEm
-    datetime guardarAte "90 dias após fechar o chamado"
-  }
-  CHAMADO {
-    string chamadoId PK
-    string casoId FK
-    string idempotencyKey UK
-    string situacao "PENDENTE_DE_ENVIO, ABERTO, FALHOU, FECHADO"
-    string numeroExterno
-    string linkExterno
-    json conteudo "título, resumo, frases, dito ao cliente, observação, link do caso"
+    string observacao
+    string textoParaCopiar "sem dado do cliente"
     string versaoDoCatalogoDeFrases
-    datetime criadoEm
-    datetime abertoEm
-    datetime fechadoEm
-  }
-  TENTATIVA_DE_ENVIO {
-    string chamadoId FK
-    int tentativa
-    datetime em
-    string resultado
-    string erro "sem conteúdo do chamado"
-    datetime proximaEm
+    datetime escaladoEm
+    datetime guardarAte "90 dias após escalar"
   }
   REGISTRO_DE_ACESSO {
     string id PK
@@ -96,7 +77,7 @@ erDiagram
     string usuario
     string fapiInteractionId
     string motivo
-    string chamado "chamado ou incidente"
+    string referencia "código do caso ou incidente"
     string casoId FK
     datetime em
   }
@@ -119,9 +100,7 @@ erDiagram
 | Coleção | Índices e observações | Retenção ([RN60](../01-requisitos/regras-de-negocio.md#rn60), pendente do jurídico) |
 |---|---|---|
 | `buscas` | `{ buscaId: 1 }` único; TTL em `expiraEm` | 24 horas |
-| `casos` | `{ casoId: 1 }` único; `{ buscaId: 1 }`; TTL em `guardarAte` | Até 90 dias depois do fechamento do chamado |
-| `chamados` | `{ casoId: 1 }` com índice único parcial para situação diferente de `FECHADO` (um aberto por caso); `{ idempotencyKey: 1 }` único; `{ situacao: 1, proximaEm: 1 }` para o worker | 13 meses |
-| `caixa_de_saida` | Item a enviar à ferramenta de chamados, gravado na mesma transação do chamado; lease para uma instância só | Até o envio |
+| `casos` | `{ casoId: 1 }` único; `{ buscaId: 1 }`; `{ codigo: 1 }` único; TTL em `guardarAte` | Até 90 dias depois de escalar |
 | `registros_de_acesso` | `{ em: -1 }`, `{ usuario: 1, em: -1 }`; só inserção. Auditoria interna: não há tela nem exportação de "quem viu este cliente" ([Q14](../07-gerenciamento/perguntas.md#q14)) | 5 anos, pendente do jurídico |
 | `auditoria` | `{ em: -1 }`, `{ modulo: 1, chave: 1, em: -1 }`, `{ usuario: 1, em: -1 }`, `{ tipo: 1, em: -1 }`; só inserção, sem permissão de update ou delete para o usuário da aplicação | 5 anos |
 | `justificativas_de_acesso`, `acessos_ao_corpo`, `leituras_do_corpo` | `{ acessoId: 1 }` único; `{ usuario: 1, em: -1 }`; `{ fapiInteractionId: 1 }` | 5 anos |
@@ -129,7 +108,7 @@ erDiagram
 
 **Operação da Engenharia:** reconhecer alerta, mudar estado de ocorrência, reativar fluxo, reprocessar e registrar retorno oficial gravam um registro de auditoria com `tipo = operacao`. A reativação do Coletor guarda o resultado por `fluxoId` em `resultadoPorItem` ([RN47](../01-requisitos/regras-de-negocio.md#rn47)).
 
-**Transações:** chamado e caixa de saída, e justificativa e acesso são gravados na mesma transação do MongoDB.
+**Transações:** justificativa e acesso são gravados na mesma transação do MongoDB. O caso é um documento só; o índice único em `buscaId` garante um caso por busca ([RN30](../01-requisitos/regras-de-negocio.md#rn30)).
 
 ## O que não é gravado
 - CPF, CNPJ e conta em claro, em nenhuma coleção ([PR05](../00-visao-geral/premissas.md#pr05)).

@@ -11,7 +11,7 @@ O documento do cliente só existe na plataforma como HMAC-SHA256 (`documentHash`
 - O cofre libera a leitura da chave para a identidade do BFF.
 - O BFF calcula o HMAC com **todas as versões válidas** da chave e busca por todas ([RN13](../01-requisitos/regras-de-negocio.md#rn13)).
 - A conta segue a mesma regra, com o `accountHash` que a biblioteca passa a enviar ([C-01](../01-requisitos/apis-necessarias-dos-modulos.md#c-01)).
-- O valor em claro chega no corpo de um `POST`, é descartado logo depois do cálculo e nunca vai para log, trace, banco, URL ou chamado.
+- O valor em claro chega no corpo de um `POST`, é descartado logo depois do cálculo e nunca vai para log, trace, banco, URL ou texto para copiar.
 - No local, a chave falsa fixa da plataforma, versão `local-1`.
 
 ## Alternativas consideradas

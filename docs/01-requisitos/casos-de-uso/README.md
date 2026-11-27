@@ -10,7 +10,6 @@ Relacionados: [regras de negócio](../regras-de-negocio.md) · [requisitos](../r
 | **Engenharia** | Engenheiro de Open Finance (Igor). Perfil `engenharia` |
 | **Portal interno** | Front-end da instituição. Faz o login e envia a identidade e o perfil ao BFF |
 | **Módulos** | Validador MQD, Validador PCM, Coletor e Simulador, pelas APIs de consulta e configuração |
-| **Ferramenta de chamados** | Sistema de chamados da empresa (a definir pelo time de infra) |
 
 ## Diagrama
 
@@ -118,14 +117,13 @@ Todos começam como **Rascunho**.
 ### <a id="uc04"></a>UC04 — Escalar para Engenharia
 - **Status:** Rascunho
 - **Ator:** Atendimento (também Engenharia)
-- **Objetivo:** passar o caso para a Engenharia sem retrabalho e sem expor dado do cliente no chamado.
+- **Objetivo:** passar o caso para a Engenharia sem retrabalho e sem expor dado do cliente. Sem chamado: o atendente copia um texto pronto.
 - **Fluxo principal:**
   1. Bruna clica em "Escalar para Engenharia" e escreve uma observação, se quiser.
   2. O BFF confere que a observação não tem documento nem conta.
-  3. O BFF transforma a busca em caso e abre o chamado na ferramenta de chamados, com o resumo e o link do caso.
-  4. A tela mostra "Chamado aberto" com o número e o link.
-- **Fluxo alternativo — já escalado:** a tela mostra "Este caso já foi escalado em {data}" e o chamado existente ([RN30](../regras-de-negocio.md#rn30)).
-- **Fluxo alternativo — ferramenta fora do ar:** o chamado fica pendente de envio e a tela diz "Registramos o pedido. O chamado será aberto assim que possível."
+  3. O BFF transforma a busca em caso e devolve o código do caso e o texto para copiar.
+  4. A tela mostra o código e o texto, com o botão "Copiar". Bruna cola o texto no canal que a equipe já usa.
+- **Fluxo alternativo — já escalado:** a tela mostra "Este caso já foi escalado em {data}", com o mesmo código e o mesmo texto ([RN30](../regras-de-negocio.md#rn30)).
 - **Exceção:** observação com documento ou conta: 422 "Não escreva documento nem conta na observação".
 - **Regras:** [RN28](../regras-de-negocio.md#rn28) a [RN30a](../regras-de-negocio.md#rn30a).
 
@@ -134,9 +132,9 @@ Todos começam como **Rascunho**.
 ### <a id="uc05"></a>UC05 — Investigar o caso
 - **Status:** Rascunho
 - **Ator:** Engenharia
-- **Objetivo:** do chamado à chamada, à regra quebrada e à evidência.
+- **Objetivo:** do caso escalado à chamada, à regra quebrada e à evidência.
 - **Fluxo principal:**
-  1. Igor abre o link do caso no chamado. O portal mostra a mesma tela do Atendimento.
+  1. Igor recebe o texto com o código do caso e abre o caso pelo código. O portal mostra a mesma tela do Atendimento.
   2. Abaixo, a lista técnica das chamadas: `fapiInteractionId`, `role`, `statusCode`, `processTimespan`, `timeToFirstByte`, `errorCodes` e o resultado do MQD.
   3. Igor abre uma chamada e vê a medição, o lote do fornecedor, a resposta da PCM oficial, a previsão de pareamento, o cruzamento das duas pontas e os erros do MQD (regra, campo, esperado × recebido).
   4. Se precisar, segue para os menus MQD e PCM (erro, ocorrência, outras instituições).
@@ -149,12 +147,12 @@ Todos começam como **Rascunho**.
 - **Objetivo:** ver o conteúdo que o banco mandou, com o mínimo de exposição.
 - **Fluxo principal:**
   1. No detalhe da chamada, Igor abre "Corpo da resposta". O BFF mostra o corpo mascarado.
-  2. Para ver o bruto, Igor clica em "Ver sem máscara", escreve o motivo e o número do chamado ou do incidente.
+  2. Para ver o bruto, Igor clica em "Ver sem máscara", escreve o motivo e o código do caso ou o número do incidente.
   3. O BFF confere que a chamada tem menos de 7 dias, registra a justificativa e libera o acesso por 15 minutos.
   4. O BFF lê o bruto no Validador MQD e mostra, com a faixa "dado pessoal, acesso registrado".
 - **Fluxo alternativo — mais de 7 dias:** "O corpo desta resposta não está mais disponível. Os erros continuam abaixo."
 - **Fluxo alternativo — acesso desligado:** "Ver sem máscara está desligado até a aprovação do jurídico."
-- **Exceções:** motivo curto ou sem número de chamado: 422; acesso vencido: 410.
+- **Exceções:** motivo curto ou sem código do caso nem número do incidente: 422; acesso vencido: 410.
 - **Regras:** [RN43](../regras-de-negocio.md#rn43) a [RN45](../regras-de-negocio.md#rn45).
 
 ### <a id="uc10"></a>UC10 — Operar pelos menus dos módulos

@@ -25,14 +25,14 @@ As telas **não são desenvolvidas aqui**. Elas ficam dentro do **portal interno
 
 ## Escopo
 **Dentro:**
-- BFF do back-office: contrato, regras, perfis, matriz, auditoria, chamados e justificativas de acesso ao corpo.
+- BFF do back-office: contrato, regras, perfis, matriz, auditoria, casos escalados e justificativas de acesso ao corpo.
 - Descrição das telas de cada perfil no portal interno, para o time do portal construir com o design system corporativo (React) e a biblioteca de componentes corporativa.
 - Lista dos endpoints que cada módulo precisa oferecer ao BFF.
 
 **Fora:**
 - Front-end, login, cadastro de usuários e de perfis: já existem no portal interno ([PR02](premissas.md#pr02)).
 - As regras de cada módulo: o BFF só mostra e encaminha. A regra continua no módulo dono ([PR04](premissas.md#pr04)).
-- A ferramenta de chamados da empresa: o BFF só abre o chamado nela. Qual ferramenta é ainda depende do time de infra ([Q01](../07-gerenciamento/perguntas.md#q01)).
+- Controle de chamados: não há. Ao escalar, o atendente copia um texto pronto com o código do caso e cola no canal que a equipe já usa ([RN28](../01-requisitos/regras-de-negocio.md#rn28)).
 
 ## Partes interessadas
 | Papel | Interesse |
@@ -42,7 +42,7 @@ As telas **não são desenvolvidas aqui**. Elas ficam dentro do **portal interno
 | Engenharia de Open Finance | Investigar a fundo e corrigir antes do regulador |
 | Conformidade e jurídico | LGPD, acesso ao corpo bruto e retenção |
 | Time do portal interno | Construir as telas a partir desta documentação |
-| Time de infra | Ferramenta de chamados, cofre, identidade de serviço e onde tudo roda |
+| Time de infra | Cofre, identidade de serviço e onde tudo roda |
 
 ## Aprovação
 O staff de engenharia aprova o técnico e as ADRs. Conformidade e jurídico aprovam o que é regulatório e de LGPD ([Q03](../07-gerenciamento/perguntas.md#q03), [Q04](../07-gerenciamento/perguntas.md#q04)).

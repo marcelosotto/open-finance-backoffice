@@ -20,13 +20,11 @@ flowchart TB
   end
 
   cofre[("<b>Cofre de segredos</b><br/><small>chave do HMAC</small>")]
-  cham["<b>Ferramenta de chamados</b><br/><small>a definir (infra)</small>"]
 
   at & cf & en --> portal
   portal -->|"HTTPS · token do usuário<br/>com o perfil"| bff
   bff -->|"consulta e configuração"| mqd & pcm & col & sim
   bff -->|"lê a chave pelo componente<br/>de pseudônimo do Coletor"| cofre
-  bff -->|"abre chamado preenchido"| cham
 ```
 
 | Elemento | Papel |
@@ -38,6 +36,5 @@ flowchart TB
 | Coletor | Consentimentos e fluxos da coleta ativa, saúde, cota e filtros da biblioteca; dono da função do HMAC |
 | Simulador | Faz o papel das outras instituições fora de produção |
 | Cofre de segredos | Guarda a chave única do HMAC, versionada ([ADR-005](../../05-adr/ADR-005-pseudonimo-na-busca.md)) |
-| Ferramenta de chamados | Recebe o chamado do botão "Escalar para Engenharia". Qual ferramenta é depende do time de infra ([Q01](../../07-gerenciamento/perguntas.md#q01)) |
 
 **Fora do contexto:** a PCM oficial, o MQD oficial, o fornecedor de Open Finance e as outras instituições. O BFF nunca fala com eles: tudo chega pelos módulos.

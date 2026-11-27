@@ -10,7 +10,7 @@ flowchart LR
   api["<b>Backoffice.Bff.Api</b><br/><small>rotas /v1, identidade, matriz,<br/>Swagger UI, problem+json</small>"]
   app["<b>Backoffice.Bff.Aplicacao</b><br/><small>casos de uso: buscar, escalar,<br/>detalhar, mudar configuração</small>"]
   dom["<b>Backoffice.Bff.Dominio</b><br/><small>perfis, semáforo, frases,<br/>auditoria</small>"]
-  inf["<b>Backoffice.Bff.Infra</b><br/><small>MongoDB, adaptadores dos módulos,<br/>ferramenta de chamados, pseudonimizador</small>"]
+  inf["<b>Backoffice.Bff.Infra</b><br/><small>MongoDB, adaptadores dos módulos,<br/>pseudonimizador</small>"]
   tst["<b>tests/</b><br/><small>domínio, contrato, Gherkin (Reqnroll),<br/>integração com Testcontainers</small>"]
 
   api --> app --> dom
@@ -85,16 +85,11 @@ classDiagram
   }
   class Caso {
     +string CasoId
+    +string Codigo
     +string BuscaId
     +Pseudonimo[] Pseudonimos
     +string EscaladoPor
-  }
-  class Chamado {
-    +string ChamadoId
-    +string CasoId
-    +string NumeroExterno
-    +SituacaoDoChamado Situacao
-    +int Tentativas
+    +string TextoParaCopiar
   }
   class ItemDeConfiguracao {
     +string Chave
@@ -122,7 +117,7 @@ classDiagram
   }
   class Justificativa {
     +string Motivo
-    +string Chamado
+    +string Referencia "código do caso ou incidente"
   }
 
   Usuario --> Perfil
@@ -131,7 +126,6 @@ classDiagram
   BancoProduto --> Cor
   ResultadoDoCliente --> Frase
   Caso --> Busca
-  Chamado --> Caso
   RegistroDeAuditoria --> ItemDeConfiguracao
   AcessoAoCorpo --> Justificativa
 ```
@@ -144,9 +138,8 @@ classDiagram
 | `IClienteColetor` | HTTP para a API de operação do Coletor | Busca, menus, configuração |
 | `IClienteSimulador` | HTTP para a administração do Simulador | Menu Simulador, configuração |
 | `IPseudonimizador` | Componente de pseudônimo do Coletor ([C-02](../../01-requisitos/apis-necessarias-dos-modulos.md#c-02)); no local, chave falsa fixa | Busca |
-| `IFerramentaDeChamados` | A definir pelo time de infra; no local, falsa | Escalonamento |
 | `IRelogio` | Relógio do sistema; nos testes, fixo | Semáforo, vencimentos |
-| `IRepositorio*` | MongoDB | Buscas, casos, chamados, auditoria, acessos |
+| `IRepositorio*` | MongoDB | Buscas, casos, auditoria, acessos |
 
 ## Estado das entidades
 ```mermaid

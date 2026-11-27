@@ -8,12 +8,11 @@
 | **Matriz de permissões** | Tabela perfil × tela × ação aplicada pelo BFF ([matriz](matriz-de-permissoes.md)) |
 | **Classe de campo** | `agregado`, `cliente`, `tecnico`, `corpo`, `corpo-bruto` ou `configuracao`: diz quem pode ver cada campo da resposta |
 | **Busca registrada** | Resultado de uma busca do Atendimento guardado por 24 h com um `buscaId`, só com pseudônimos |
-| **Caso** | Busca que foi escalada para a Engenharia. Guarda os pseudônimos até depois do fechamento do chamado |
-| **Chamado** | Registro aberto na ferramenta de chamados da empresa pelo botão "Escalar para Engenharia" |
+| **Caso** | Busca que foi escalada para a Engenharia. Tem um **código** curto, que vai no texto para copiar. Guarda os pseudônimos por até 90 dias depois de escalar |
 | **Auditoria** | Registro imutável de toda mudança de configuração e de toda ação de operação: quem, quando, antes, depois, motivo (`X-Motivo`) e resultado. Não há segundo aprovador |
 | **Massa do Simulador** | Clientes, contas e consentimentos fictícios dos bancos simulados. Não é dado de cliente |
 | **Registro de acesso** | Registro interno de quem buscou ou abriu um cliente ou um corpo bruto. Sem tela nem exportação |
-| **Justificativa de acesso** | Motivo e número de chamado ou incidente exigidos para ver o corpo bruto |
+| **Justificativa de acesso** | Motivo e o código do caso ou o número do incidente, exigidos para ver o corpo bruto |
 | **HMAC** / **pseudônimo** | HMAC-SHA256 do documento (`documentHash`) ou da conta (`accountHash`), com a chave única da plataforma e a versão em `hmacKeyVersion` |
 | **Semáforo do cliente** | Cor por banco e produto na tela do Atendimento: verde, amarelo, vermelho ou cinza ([RN19](regras-de-negocio.md#rn19)) |
 | **Produto** | Família da API do Open Finance com nome simples: Conta, Cartão de crédito, Empréstimo… ([produtos](regras-de-negocio.md#produtos)) |

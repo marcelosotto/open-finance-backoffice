@@ -1,6 +1,6 @@
 # ADR-002: Telas dentro do portal interno da instituição
 
-**Status:** Aceito (decisão do usuário)
+**Status:** Aceito (decisão do usuário); mudado em parte pelo [ADR-010](ADR-010-telas-proprias-em-react.md): as telas também são construídas por nós em React, no formato do portal
 **Data:** 2026-11-23
 
 ## Contexto

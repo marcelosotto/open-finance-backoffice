@@ -115,28 +115,28 @@ Janela sobre o resultado.
 
 | Resultado | Texto |
 |---|---|
-| Aberto | "Chamado aberto: {número}. A Engenharia vai olhar este caso." + link do chamado |
-| Já escalado | "Este caso já foi escalado em {data}." + número |
-| Pendente de envio | "Registramos o pedido. O chamado será aberto assim que possível." |
+| Escalado | "Caso {código} guardado. Copie o texto abaixo e cole no canal da equipe." + o texto pronto e o botão "Copiar" |
+| Já escalado | "Este caso já foi escalado em {data}." + o mesmo código e o mesmo texto |
 | Observação com documento | "Não escreva documento nem conta na observação" (embaixo do campo) |
+
+O texto pronto tem o pior banco e produto, o semáforo, as frases, o que foi dito ao cliente, a observação, a hora e o código do caso. Não abre chamado ([RN28](../01-requisitos/regras-de-negocio.md#rn28)).
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Caso C-1024 guardado                                         │
+│ Copie o texto abaixo e cole no canal da equipe.              │
+│ ┌──────────────────────────────────────────────────────────┐ │
+│ │ Open Finance · caso C-1024 · 23/11 09:40                  │ │
+│ │ Cartão de crédito no Banco Alfa: amarelo.                 │ │
+│ │ Ontem, o Banco Alfa pediu para esperarmos um pouco.       │ │
+│ │ Dito ao cliente: os dados devem aparecer em algumas horas.│ │
+│ │ Observação: Cliente ligou duas vezes hoje.                │ │
+│ └──────────────────────────────────────────────────────────┘ │
+│                                   [ Fechar ]  [ Copiar ]     │
+└──────────────────────────────────────────────────────────────┘
+```
 
 Regras: [RN28](../01-requisitos/regras-de-negocio.md#rn28) a [RN30a](../01-requisitos/regras-de-negocio.md#rn30a).
 
-## <a id="t04"></a>T04 — Meus chamados
-**Para que serve (topo):** "Acompanhe os casos que você escalou."
-
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│ Atendimento › Meus chamados                                          │
-│ Acompanhe os casos que você escalou.                                 │
-│                                                                      │
-│  Quando          Caso                              Situação          │
-│  23/11 09:40     Cartão de crédito · Banco Alfa    Aberto  CH-1024   │
-│  22/11 16:05     Conta · Banco Beta                Fechado CH-1019   │
-│  22/11 11:30     Conta · Banco Gama                Enviando…         │
-└──────────────────────────────────────────────────────────────────────┘
-```
-
-- O Atendimento vê só os próprios chamados; a Engenharia vê todos, com filtro por situação.
-- Vazio: "Você ainda não escalou nenhum caso."
-- A linha não mostra o documento do cliente, só o pior banco e produto.
+## <a id="t04"></a>T04 — Meus chamados (removida)
+**Removida em 2026-11-27** (sem chamado, decisão do usuário). Não há lista nem andamento de casos escalados.

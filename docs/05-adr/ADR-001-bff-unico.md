@@ -10,7 +10,7 @@ Cada módulo da plataforma (Validador MQD, Validador PCM, Coletor, Simulador) te
 - Um **BFF único** do back-office, na frente das APIs de consulta e configuração dos quatro módulos.
 - O portal **só fala com o BFF** ([PR03](../00-visao-geral/premissas.md#pr03)). Os módulos só aceitam o BFF (e as ferramentas deles) ([T-02](../01-requisitos/apis-necessarias-dos-modulos.md#t-02)).
 - O BFF recebe a identidade e o perfil do portal, aplica a matriz ([ADR-004](ADR-004-perfis-e-matriz.md)), junta os módulos e traduz para a tela. As frases do Atendimento saem do BFF ([ADR-008](ADR-008-frases-do-atendimento-no-bff.md)).
-- O BFF é dono só de perfis, frases, semáforo do cliente, chamados, justificativas e auditoria. Regra de módulo fica no módulo ([PR04](../00-visao-geral/premissas.md#pr04)).
+- O BFF é dono só de perfis, frases, semáforo do cliente, casos escalados, justificativas e auditoria. Regra de módulo fica no módulo ([PR04](../00-visao-geral/premissas.md#pr04)).
 
 ## Alternativas consideradas
 - **O portal chama cada módulo direto:** cada módulo teria de conhecer os perfis do portal e cortar campo por perfil; a busca do Atendimento juntaria três respostas no front; o portal precisaria de credencial para quatro APIs. Muita regra espalhada e um ponto de vazamento por módulo.

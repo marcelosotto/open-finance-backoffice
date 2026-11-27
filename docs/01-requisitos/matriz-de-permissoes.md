@@ -32,13 +32,12 @@ Todo campo de resposta do BFF tem uma classe, marcada no contrato com `x-classe`
 |---|---|---|---|---|---|
 | [T01 Busca do cliente](../08-telas/atendimento.md#t01) | Buscar por CPF/CNPJ, consentimento, protocolo ou conta | `POST /v1/atendimento/buscas` | Fazer | — | Fazer |
 | [T02 Resultado do cliente](../08-telas/atendimento.md#t02) | Ver semáforo, linha do tempo e "o que dizer ao cliente" | `GET /v1/atendimento/buscas/{buscaId}` | Ver | — | Ver |
-| [T03 Escalar para Engenharia](../08-telas/atendimento.md#t03) | Abrir chamado preenchido | `POST /v1/atendimento/buscas/{buscaId}/escalacoes` | Fazer | — | Fazer |
-| [T04 Meus chamados](../08-telas/atendimento.md#t04) | Ver a situação dos chamados abertos | `GET /v1/atendimento/chamados` | Ver (os próprios) | — | Ver (todos) |
+| [T03 Escalar para Engenharia](../08-telas/atendimento.md#t03) | Guardar o caso e receber o código e o texto para copiar | `POST /v1/atendimento/buscas/{buscaId}/escalacoes` | Fazer | — | Fazer |
 
 ## Detalhe da Engenharia
 | Tela | Ação | Rota do BFF | Atendimento | Configuração | Engenharia |
 |---|---|---|---|---|---|
-| [T05 Caso](../08-telas/engenharia.md#t05) | Abrir o caso pelo link do chamado | `GET /v1/engenharia/casos/{casoId}` | — | — | Ver |
+| [T05 Caso](../08-telas/engenharia.md#t05) | Abrir o caso pelo código | `GET /v1/engenharia/casos/{codigo}` | — | — | Ver |
 | [T06 Chamadas da busca](../08-telas/engenharia.md#t06) | Ver a lista técnica | `GET /v1/engenharia/buscas/{buscaId}/chamadas` | — | — | Ver |
 | [T07 Detalhe da chamada](../08-telas/engenharia.md#t07) | Ver medição, regras MQD e PCM e cruzamento das duas pontas | `GET /v1/engenharia/chamadas/{fapiInteractionId}` | — | — | Ver |
 | [T08 Corpo mascarado](../08-telas/engenharia.md#t08) | Ver o corpo da resposta mascarado | `GET /v1/engenharia/chamadas/{fapiInteractionId}/corpo` | — | — | Ver |

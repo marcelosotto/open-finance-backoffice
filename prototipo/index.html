@@ -168,10 +168,6 @@ table.cfg td{vertical-align:top}
 /* ============ Estado e dados fictícios ============ */
 const A='atendimento',C='configuracao',E='engenharia';
 const S={perfis:new Set([A]),tela:'T01',explicar:true,busca:null,moduloFora:false,chamadaSel:'c2',corpoMascarado:true,
-  chamados:[
-    {id:'CH-1019',quando:'22/11 16:05',caso:'Conta · Banco Beta',situacao:'Fechado',por:'Ana Atendimento'},
-    {id:null,quando:'22/11 11:30',caso:'Conta · Cooperativa Gama',situacao:'Enviando…',por:'Ana Atendimento'},
-    {id:'CH-1011',quando:'21/11 09:12',caso:'Cartão de crédito · Banco Alfa',situacao:'Aberto',por:'outro atendente'}],
   escalado:null,
   auditoria:[
     {em:'20/11 14:02',tipo:'configuracao',usuario:'Caio Configuração',perfil:'configuracao',modulo:'pcm',chave:'pcm.metas',antes:'margem amarela SLA D+1: 85%',depois:'80%',motivo:'Ajuste depois da release da PCM oficial',resultado:'aplicada'},
@@ -210,8 +206,7 @@ const S={perfis:new Set([A]),tela:'T01',explicar:true,busca:null,moduloFora:fals
 const T={
  T01:{g:'Atendimento',n:'Buscar cliente',ver:[A,E]},
  T02:{g:'Atendimento',n:'Resultado do cliente',ver:[A,E]},
- T04:{g:'Atendimento',n:'Meus chamados',ver:[A,E]},
- T05:{g:'Atendimento',n:'Caso escalado',ver:[E],tec:1},
+ T05:{g:'Atendimento',n:'Abrir caso pelo código',ver:[E],tec:1},
  T06:{g:'Atendimento',n:'Chamadas da busca',ver:[E],tec:1},
  T07:{g:'Atendimento',n:'Detalhe da chamada',ver:[E],tec:1},
  T08:{g:'Atendimento',n:'Corpo mascarado',ver:[E],tec:1},
@@ -268,17 +263,12 @@ const D={
    ['Dados que o cliente levou','Dados da instituição enviados a outro banco. Aqui ela é a transmissora (papel SERVER).'],
    ['O que dizer ao cliente','Frase pronta, de um catálogo aprovado, com botão para copiar.'],
    ['O que aconteceu','Linha do tempo em frases simples, da mais recente para a mais antiga.'],
-   ['Escalar para Engenharia','Abre um chamado na ferramenta de chamados da empresa com o resumo do caso. A observação não pode ter documento nem conta.'],
+   ['Escalar para Engenharia','Guarda o caso e mostra um código e um texto pronto, com botão para copiar. O atendente cola no canal da equipe. Não abre chamado. A observação não pode ter documento nem conta.'],
    ['Simular Validador MQD fora do ar','Só no protótipo: mostra como a tela fica quando parte das informações não pode ser conferida.'],
    ['Detalhe técnico','Aparece só para a Engenharia: as chamadas por trás do resultado.']]},
- T04:{p:'Acompanhamento dos casos escalados e da situação de cada chamado.',
-  q:'Para saber se a Engenharia já pegou ou resolveu um caso.',
-  i:[['Situação','Aberto: a Engenharia ainda está olhando. Fechado: resolvido. Enviando…: a ferramenta de chamados estava fora do ar; o pedido ficou guardado e o chamado abre sozinho depois.'],
-   ['Chamado','Número do chamado na ferramenta de chamados.'],
-   ['Quem vê o quê','O Atendimento vê os casos que escalou. A Engenharia vê todos e pode abrir cada caso.']]},
- T05:{p:'O que a Engenharia vê ao abrir o link do chamado: o mesmo resultado que o Atendimento viu, a observação e a lista técnica das chamadas.',
-  q:'Quando chega um chamado escalado pelo Atendimento.',
-  i:[['Faixa azul','Quem escalou, quando, o número do chamado e a observação escrita.'],
+ T05:{p:'O que a Engenharia vê ao abrir o caso pelo código: o mesmo resultado que o Atendimento viu, a observação e a lista técnica das chamadas.',
+  q:'Quando o Atendimento cola no canal da equipe o texto de um caso escalado.',
+  i:[['Código do caso','Vem no texto que o atendente colou. Digite e clique em Abrir.'],['Faixa azul','Quem escalou, quando, o código do caso e a observação escrita.'],
    ['Resultado','Exatamente o que o atendente viu, para a Engenharia partir do mesmo ponto.'],
    ['Chamadas da busca','As chamadas entre bancos daquele cliente. Clicar numa linha abre o detalhe.']]},
  T06:{p:'Lista técnica de todas as chamadas entre bancos ligadas à busca, como a plataforma mediu.',
@@ -309,7 +299,7 @@ const D={
    ['Ver sem máscara','Leva à tela de acesso excepcional ao conteúdo original.']]},
  T09:{p:'Acesso excepcional ao conteúdo original da resposta, com dado pessoal. Hoje está desligado até o jurídico e o DPO aprovarem.',
   q:'Só quando a máscara não basta para resolver um caso.',
-  i:[['Motivo e chamado','Obrigatórios. O motivo tem no mínimo 30 caracteres.'],
+  i:[['Motivo e referência','Obrigatórios. O motivo tem no mínimo 30 caracteres. A referência é o código do caso ou o número do incidente.'],
    ['15 minutos','O acesso vale só por esse tempo e só para esta chamada, e fica registrado.'],
    ['Duas chaves','Precisa estar ligado no back-office e na implantação do Validador MQD. Uma sozinha não abre.']]},
  EST:{p:'Catálogo das mensagens padrão que todas as telas usam: carregando, vazio, sem permissão, erro e outras.',
@@ -615,22 +605,24 @@ function resultadoHTML(comBotoes){
   ${eng()&&comBotoes?`<div class="card"><h3>Detalhe técnico <span class="tag-perfil">Engenharia</span></h3>${tabelaChamadas()}</div>`:''}`;
 }
 function telaT02(){return cab('T02','Veja como está cada banco e o que dizer ao cliente. Se não resolver, escale para a Engenharia.')+resultadoHTML(true)}
+function textoDoCaso(cod,q,o){return `Open Finance · caso ${cod} · ${q}
+Cartão de crédito no Banco Alfa: amarelo.
+Ontem, o Banco Alfa pediu para esperarmos um pouco, porque recebeu pedidos demais ao mesmo tempo.
+Dito ao cliente: os dados do cartão devem aparecer nas próximas horas.${o?`
+Observação: ${o}`:''}`}
+function mostrarCaso(titulo){const c=S.escalado;
+  abrirModal(`<h2>${titulo}</h2><p class="muted">Copie o texto abaixo e cole no canal da equipe. A Engenharia abre o caso pelo código <b class="mono">${c.cod}</b>.</p>
+  <textarea id="textoCaso" rows="7" readonly style="width:100%">${c.texto}</textarea>
+  <div class="acoes"><button class="btn sec" onclick="fecharModal()">Fechar</button><button class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText($('#textoCaso').value);toast('Texto copiado.')">Copiar</button></div>`)}
 function modalEscalar(){
-  if(S.escalado){toast(`Este caso já foi escalado em ${S.escalado.quando}. Chamado ${S.escalado.id}.`,'err');return}
-  abrirModal(`<h2>Escalar para Engenharia</h2><p class="muted">A Engenharia recebe o resumo deste caso e o que foi dito ao cliente. Não escreva documento nem conta.</p>
+  if(S.escalado){mostrarCaso(`Este caso já foi escalado em ${S.escalado.quando}.`);return}
+  abrirModal(`<h2>Escalar para Engenharia</h2><p class="muted">Vamos guardar este caso e montar um texto para você colar no canal da equipe. Não escreva documento nem conta.</p>
   <label class="campo"><span>Observação (opcional, até 1.000 caracteres)</span><textarea id="obs" rows="4" maxlength="1000">Cliente ligou duas vezes hoje.</textarea></label><div class="erro-campo" id="erroObs"></div>
-  <label class="muted" style="font-size:12px"><input type="checkbox" id="ferrFora"> simular ferramenta de chamados fora do ar</label>
   <div class="acoes"><button class="btn sec" onclick="fecharModal()">Cancelar</button><button class="btn" onclick="confirmarEscalar()">Escalar</button></div>`)}
 function confirmarEscalar(){const o=$('#obs').value;
   if(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}|conta\s*\d{4,}/i.test(o)){$('#erroObs').textContent='Não escreva documento nem conta na observação';return}
-  const fora=$('#ferrFora').checked;fecharModal();const q=agora();
-  if(fora){S.chamados.unshift({id:null,quando:q,caso:'Cartão de crédito · Banco Alfa',situacao:'Enviando…',por:nomeUsuario()});toast('Registramos o pedido. O chamado será aberto assim que possível.');S.escalado={id:'(pendente)',quando:q}}
-  else{const id='LOCAL-'+String(S.chamados.length+7).padStart(4,'0');S.chamados.unshift({id,quando:q,caso:'Cartão de crédito · Banco Alfa',situacao:'Aberto',por:nomeUsuario()});S.escalado={id,quando:q};toast(`Chamado aberto: <b>${id}</b>. A Engenharia vai olhar este caso.`)}
-}
-function telaT04(){const meus=eng()?S.chamados:S.chamados.filter(c=>c.por===nomeUsuario()||c.por==='Ana Atendimento');
-  return cab('T04',eng()?'Todos os casos escalados (a Engenharia vê todos).':'Acompanhe os casos que você escalou.')+
-  `<div class="card">${meus.length?`<table><tr><th>Quando</th><th>Caso</th><th>Situação</th><th>Chamado</th>${eng()?'<th>Escalado por</th><th></th>':''}</tr>
-  ${meus.map(c=>`<tr><td>${c.quando}</td><td>${c.caso}</td><td>${c.situacao==='Aberto'?sem('amarelo','Aberto'):c.situacao==='Fechado'?sem('verde','Fechado'):sem('cinza','Enviando…')}</td><td class="mono">${c.id||'—'}</td>${eng()?`<td>${c.por}</td><td><a href="#" onclick="ir('T05');return false">abrir caso</a></td>`:''}</tr>`).join('')}</table>`:`<div class="vazio-estado"><div class="ic">📂</div>Você ainda não escalou nenhum caso.</div>`}</div>`}
+  const q=agora();const cod='C-'+String(1024+Math.floor(Math.random()*900));S.escalado={cod,quando:q,texto:textoDoCaso(cod,q,o)};
+  mostrarCaso(`Caso ${cod} guardado`)}
 
 /* ============ Engenharia ============ */
 const CHAMADAS=[
@@ -641,8 +633,9 @@ const CHAMADAS=[
 function mqdTag(m){return m==='invalid'?sem('vermelho','inválida'):m==='valid'?sem('verde','válida'):m==='not_validated'?'<span class="etq">não validada</span>':'—'}
 function tabelaChamadas(){return `<table><tr><th>timestamp (UTC)</th><th>role</th><th>banco</th><th>endpoint</th><th>statusCode</th><th>processTimespan</th><th>timeToFirstByte</th><th>outcome</th><th>errorCodes</th><th>MQD</th></tr>
  ${CHAMADAS.map(c=>`<tr class="clicavel" onclick="S.chamadaSel='${c.id}';ir('T07')"><td class="mono">${c.ts}</td><td>${c.role}</td><td>${c.banco}</td><td class="mono">${c.met} ${c.end}<br><span class="muted">fapiInteractionId ${c.fapi}</span></td><td>${c.st}</td><td>${c.pt.toLocaleString('pt-BR')} ms</td><td>${c.ttfb==null?'—':c.ttfb+' ms'}</td><td>${c.out}</td><td class="mono">${c.ec}</td><td>${mqdTag(c.mqd)}</td></tr>`).join('')}</table>`}
-function telaT05(){return cab('T05','Caso aberto pelo link do chamado: o mesmo resultado que o Atendimento viu, com o detalhe técnico.')+
- `<div class="faixa azul">Caso escalado por <b>Ana Atendimento</b> em 23/11 às 09:40 · chamado <b>CH-1024</b> · observação: “Cliente ligou duas vezes hoje.”</div>`+
+function telaT05(){const cod=(S.escalado&&S.escalado.cod)||'C-1024';return cab('T05','Abra o caso pelo código que veio no texto colado pelo Atendimento: o mesmo resultado que o Atendimento viu, com o detalhe técnico.')+
+ `<div class="card" style="max-width:520px"><label class="campo"><span>Abrir caso pelo código</span><input type="text" id="codCaso" value="${cod}"></label><div class="acoes" style="justify-content:flex-start"><button class="btn" onclick="toast('Caso '+$('#codCaso').value+' aberto.')">Abrir</button></div></div>`+
+ `<div class="faixa azul">Caso <b>${cod}</b> escalado por <b>Ana Atendimento</b> em 23/11 às 09:40 · observação: “Cliente ligou duas vezes hoje.”</div>`+
  (S.busca&&S.busca.achou?'':(S.busca={crit:'Cliente ***.456.789-**',achou:true,tipo:'doc',periodo:'Últimos 30 dias',id:'b-caso'},''))+resultadoHTML(false)+`<div class="card"><h3>Chamadas da busca</h3>${tabelaChamadas()}</div>`}
 function telaT06(){return cab('T06','Todas as chamadas desta busca, como a plataforma mediu. Clique numa linha para ver o detalhe.')+
  `<div class="card"><div class="grade g4" style="margin-bottom:10px"><select><option>role: todos</option><option>CLIENT</option><option>SERVER</option></select><select><option>banco: todos</option><option>Banco Alfa</option><option>Banco Beta</option><option>Cooperativa Gama</option></select><select><option>produto: todos</option></select><select><option>status: todos</option></select></div>${tabelaChamadas()}<p class="dica">Exportar CSV (sem pseudônimo) · 100 linhas por página</p></div>`}
@@ -679,7 +672,7 @@ function telaT08(){return cab('T08','Corpo da resposta como o Validador MQD guar
 function telaT09(){return cab('T09','O corpo sem máscara tem dado pessoal do cliente. O acesso vale por 15 minutos, só para esta chamada, e fica registrado.')+
  `<div class="faixa vermelha"><b>Ver sem máscara está desligado até a aprovação do jurídico.</b><br>O acesso depende de duas chaves (a do BFF e a de implantação do Validador MQD). Pendente com o jurídico e o DPO (Q03).</div>
  <div class="card" style="max-width:640px"><label class="campo"><span>Motivo (mínimo de 30 caracteres)</span><textarea rows="3" disabled>Banco Alfa diz que mandou o campo; conferir o valor exato</textarea></label>
- <label class="campo"><span>Chamado ou incidente</span><input type="text" value="CH-1024" disabled></label>
+ <label class="campo"><span>Código do caso ou incidente</span><input type="text" value="C-1024" disabled></label>
  <div class="acoes"><button class="btn sec" onclick="ir('T08')">Voltar ao corpo mascarado</button><button class="btn" disabled>Registrar e ver</button></div></div>`}
 
 /* ============ Estados ============ */
@@ -1064,7 +1057,7 @@ function telaT53(){return cab('T53','Quem mudou o quê, quando, antes, depois e 
  <p class="dica">O registro de acessos a dados de cliente (buscas, casos, corpo bruto) é auditoria interna: não aparece aqui (Q14).</p></div>`}
 
 /* ============ Roteamento ============ */
-const TELAS={T01:telaT01,T02:telaT02,T04:telaT04,T05:telaT05,T06:telaT06,T07:telaT07,T08:telaT08,T09:telaT09,EST:telaEST,
+const TELAS={T01:telaT01,T02:telaT02,T05:telaT05,T06:telaT06,T07:telaT07,T08:telaT08,T09:telaT09,EST:telaEST,
  T10:telaT10,T11:telaT11,T12:telaT12,T13:telaT13,T14:telaT14,T15:telaT15,T16:()=>telaReproc('T16',S.reprocMqd,'Régua'),
  T17:()=>telaCfg('T17','Limiares, gatilhos, amostragem, máscara e régua do Validador MQD. A retenção muda só por implantação.','mqd.configuracao','mqd'),
  T20:telaT20,T21:telaT21,T22:telaT22,T23:telaT23,T24:telaT24,T25:()=>telaCfg('T25','Metas internas, margem amarela e antecedência dos alertas de prazo do Validador PCM. Regras versionadas viram uma versão nova.','pcm.metas','pcm'),T26:()=>telaReproc('T26',S.reprocPcm,'Versão das regras'),

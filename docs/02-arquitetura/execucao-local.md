@@ -6,11 +6,11 @@ O back-office roda 100% local com `docker compose` ([PR10](../00-visao-geral/pre
 | Serviço | Papel | Porta no host |
 |---|---|---|
 | `bff` | BFF do back-office no **modo local** (`Bff__ModoLocal=true`, `Bff__Ambiente=local`) | `127.0.0.1:8090` |
+| `portal` | As telas em React do repositório `open-finance-portal` ([ADR-010](../05-adr/ADR-010-telas-proprias-em-react.md)), com o seletor de perfil no topo. Só chama o BFF | `127.0.0.1:5173` |
 | Swagger UI | Servido pelo próprio BFF em `/swagger`, lendo `openapi/bff.yaml`, com "Try it out" ligado só no local | `127.0.0.1:8090/swagger` |
 | `mongo-bff` | MongoDB do BFF | — (só na rede do compose) |
 | `simulador` | Simulador, no papel dos outros bancos. As APIs Open Finance em 8080 e a administração em 8081, que o BFF chama pela rede do compose (`simulador:8081`) | `8080`, `127.0.0.1:8081` |
 | `mqd`, `pcm`, `coletor` | **Perfil `dubles`** (padrão enquanto os módulos não existem): servidores falsos gerados do OpenAPI de cada módulo, com respostas de exemplo. **Perfil `modulos`**: as imagens dos módulos, quando existirem, com o Simulador no papel dos bancos | — |
-| Ferramenta de chamados falsa | Dentro do BFF: grava o chamado no MongoDB e devolve `LOCAL-nnnn` | — |
 
 ## Perfil fixo de teste
 No modo local, o BFF aceita a identidade por cabeçalho, sem token ([RN05](../01-requisitos/regras-de-negocio.md#rn05)). `X-Perfil-Teste` aceita mais de um perfil, separados por vírgula:

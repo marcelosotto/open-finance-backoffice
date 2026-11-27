@@ -5,7 +5,7 @@ Um afastamento da regra oficial do Open Finance Brasil só existe com ADR ([PR01
 | ID | Título | Status |
 |---|---|---|
 | [001](ADR-001-bff-unico.md) | BFF único do back-office na frente dos módulos | Proposto |
-| [002](ADR-002-telas-no-portal-interno.md) | Telas dentro do portal interno da instituição | Aceito (decisão do usuário) |
+| [002](ADR-002-telas-no-portal-interno.md) | Telas dentro do portal interno da instituição | Aceito (decisão do usuário); mudado em parte pelo 010 |
 | [003](ADR-003-openapi-e-swagger-ui.md) | Contrato em OpenAPI 3.1, visto com Swagger UI | Aceito (decisão do usuário) |
 | [004](ADR-004-perfis-e-matriz.md) | Três perfis e matriz aplicada no BFF, por rota e por campo | Proposto |
 | [005](ADR-005-pseudonimo-na-busca.md) | HMAC na busca pelo componente de pseudônimo do Coletor | Proposto (muda o ADR-006 do Coletor) |
@@ -13,5 +13,6 @@ Um afastamento da regra oficial do Open Finance Brasil só existe com ADR ([PR01
 | [007](ADR-007-mudanca-com-segundo-aprovador.md) | Mudança de configuração por proposta, com segundo aprovador | **Rejeitado** (decisão do usuário: mudança direta e auditada) |
 | [008](ADR-008-frases-do-atendimento-no-bff.md) | Frases do Atendimento geradas no BFF, de um catálogo versionado | Proposto |
 | [009](ADR-009-gherkin-reqnroll.md) | Cenários Gherkin executados com Reqnroll | Proposto |
+| [010](ADR-010-telas-proprias-em-react.md) | Telas próprias em React, no formato do portal interno | Proposto (pedido do usuário) |
 
 Modelo: [template](template.md).

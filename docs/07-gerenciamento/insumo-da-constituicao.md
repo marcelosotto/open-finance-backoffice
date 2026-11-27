@@ -6,7 +6,7 @@ Texto para usar no `/speckit-constitution`, depois de aprovar as premissas e as 
 2. **Regra oficial por padrão.** Nomes, códigos e status vêm do Open Finance Brasil, com fonte e versão em [referências](../00-visao-geral/referencias.md). Desvio só com ADR ([PR01](../00-visao-geral/premissas.md#pr01)).
 3. **Telas no portal, BFF como porta única.** Nada de front nem de login neste repositório; o portal só fala com o BFF ([PR02](../00-visao-geral/premissas.md#pr02), [PR03](../00-visao-geral/premissas.md#pr03)).
 4. **A regra fica no módulo dono** ([PR04](../00-visao-geral/premissas.md#pr04)).
-5. **Documento e conta só em HMAC**, calculado pelo componente de pseudônimo do Coletor, nunca em log, URL, banco ou chamado ([PR05](../00-visao-geral/premissas.md#pr05)).
+5. **Documento e conta só em HMAC**, calculado pelo componente de pseudônimo do Coletor, nunca em log, URL, banco ou texto para copiar ([PR05](../00-visao-geral/premissas.md#pr05)).
 6. **Matriz por rota e por campo**, gerada do contrato; Atendimento sem técnico, Configuração sem cliente ([PR06](../00-visao-geral/premissas.md#pr06), [PR07](../00-visao-geral/premissas.md#pr07)).
 7. **Toda mudança vale na hora e fica auditada**, com quem, quando, antes, depois e `X-Motivo`; não há segundo aprovador ([PR08](../00-visao-geral/premissas.md#pr08)).
 8. **Corpo bruto só com justificativa, dentro dos 7 dias, desligado até o jurídico** ([PR09](../00-visao-geral/premissas.md#pr09)).

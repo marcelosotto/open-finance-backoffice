@@ -3,10 +3,10 @@
 Perfil: `engenharia` ([matriz](../01-requisitos/matriz-de-permissoes.md#detalhe-da-engenharia)). A Engenharia vê tudo do [Atendimento](atendimento.md) e, abaixo, o detalhe técnico. Casos de uso: [UC05](../01-requisitos/casos-de-uso/README.md#uc05), [UC06](../01-requisitos/casos-de-uso/README.md#uc06). Horários em UTC, com a indicação "UTC".
 
 ## <a id="t05"></a>T05 — Caso
-Abre pelo link do chamado. Mostra o [T02](atendimento.md#t02) inteiro, com uma faixa no topo: "Caso escalado por {usuário} em {data} · chamado {número}", e a observação do atendente. Abaixo, o [T06](#t06).
+Abre pelo código do caso: o menu Atendimento tem o campo "Abrir caso pelo código" (o código vem no texto que o atendente colou no canal da equipe). Mostra o [T02](atendimento.md#t02) inteiro, com uma faixa no topo: "Caso {código} escalado por {usuário} em {data}", e a observação do atendente. Abaixo, o [T06](#t06).
 
 - Caso de outro perfil: 403 "Seu perfil não tem acesso a esta tela."
-- Caso vencido ([RN30a](../01-requisitos/regras-de-negocio.md#rn30a)): "Este caso não está mais disponível. O chamado continua na ferramenta de chamados."
+- Caso vencido ([RN30a](../01-requisitos/regras-de-negocio.md#rn30a)): "Este caso não está mais disponível. Faça a busca de novo."
 
 ## <a id="t06"></a>T06 — Chamadas da busca
 **Para que serve (topo):** "Todas as chamadas desta busca, como a plataforma mediu. Clique numa linha para ver o detalhe."
@@ -127,7 +127,7 @@ Painel lateral aberto por "Corpo da resposta".
 │ ┌──────────────────────────────────────────────────────────┐ │
 │ │ Banco Alfa diz que mandou o campo; conferir o valor exato│ │
 │ └──────────────────────────────────────────────────────────┘ │
-│ Chamado ou incidente  [ CH-1024        ]                     │
+│ Código do caso ou incidente  [ C-1024   ]                    │
 │                                                              │
 │                          [ Cancelar ]  [ Registrar e ver ]   │
 └──────────────────────────────────────────────────────────────┘
