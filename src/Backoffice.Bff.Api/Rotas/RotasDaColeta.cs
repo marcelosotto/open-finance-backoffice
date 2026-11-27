@@ -111,7 +111,29 @@ internal static class RotasDaColeta
     /// <summary>T40: bancos do Simulador (S-01).</summary>
     public static Task<object> BancosSimulados(HttpContext contexto) =>
         DoSimulador(contexto, async (ler) =>
-            await ler("/admin/instituicoes").ConfigureAwait(false) is JsonArray bancos ? new JsonObject { ["itens"] = bancos } : null);
+        {
+            var bancos = ler("/admin/instituicoes");
+            var catalogo = RotasDaConfiguracao.Catalogo(contexto.RequestServices.GetRequiredService<ClienteDosModulos>(), Quem(contexto), contexto.RequestAborted);
+            await Task.WhenAll(bancos, catalogo).ConfigureAwait(false);
+            if (bancos.Result is not JsonArray lista)
+            {
+                return null;
+            }
+
+            // O perfil que vale é o do comportamento atual (spec 004), não o gravado na criação do banco. A lista do
+            // Simulador não traz o comportamento: ele vem do detalhe de cada banco, lido em paralelo.
+            var itens = lista.OfType<JsonObject>().ToList();
+            var detalhes = await Task.WhenAll(itens.Select(b => ler($"/admin/instituicoes/{Uri.EscapeDataString(b["endereco"]?.ToString() ?? string.Empty)}"))).ConfigureAwait(false);
+            for (var i = 0; i < itens.Count; i++)
+            {
+                if (detalhes[i] is JsonObject detalhe)
+                {
+                    itens[i]["perfil"] = RotasDaConfiguracao.PerfilEfetivo(detalhe, catalogo.Result);
+                }
+            }
+
+            return new JsonObject { ["itens"] = lista };
+        });
 
     /// <summary>T41: perfis de comportamento (leitura) e perfis de massa (S-01).</summary>
     public static Task<object> PerfisDoSimulador(HttpContext contexto) =>
@@ -132,7 +154,8 @@ internal static class RotasDaColeta
             var regras = ler("/admin/cenarios/regras");
             var pacotes = ler("/admin/cenarios/pacotes");
             var bancos = ler("/admin/instituicoes");
-            await Task.WhenAll(regras, pacotes, bancos).ConfigureAwait(false);
+            var catalogo = ler("/admin/cenarios/anomalias");
+            await Task.WhenAll(regras, pacotes, bancos, catalogo).ConfigureAwait(false);
             if (regras.Result is not JsonArray r || pacotes.Result is not JsonArray p || bancos.Result is not JsonArray b)
             {
                 return null;
@@ -144,7 +167,13 @@ internal static class RotasDaColeta
                 ["nome"] = i["nome"]?.DeepClone(),
                 ["anomaliasLigadas"] = i["anomaliasLigadas"]?.DeepClone() ?? new JsonArray(),
             });
-            return new JsonObject { ["regras"] = r, ["pacotes"] = p, ["anomalias"] = new JsonArray([.. anomalias]) };
+            return new JsonObject
+            {
+                ["regras"] = r,
+                ["pacotes"] = p,
+                ["anomalias"] = new JsonArray([.. anomalias]),
+                ["catalogoDeAnomalias"] = catalogo.Result as JsonArray ?? [],
+            };
         });
 
     private static async Task<object> DoSimulador(HttpContext contexto, Func<Func<string, Task<JsonNode?>>, Task<JsonObject?>> montar)

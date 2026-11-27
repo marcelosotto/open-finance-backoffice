@@ -994,6 +994,7 @@ paths:
                   regras: { type: array, items: { type: object }, x-classe: configuracao }
                   pacotes: { type: array, items: { type: object }, x-classe: configuracao }
                   anomalias: { type: array, items: { type: object }, x-classe: configuracao }
+                  catalogoDeAnomalias: { type: array, items: { type: object }, description: 'Anomalias que o Simulador conhece (nome e descrição), para ligar por banco', x-classe: configuracao }
         '403': { $ref: '#/components/responses/SemPermissao' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '503': { $ref: '#/components/responses/ModuloIndisponivel' }
@@ -1798,7 +1799,7 @@ components:
       name: X-Motivo
       in: header
       required: true
-      description: Motivo da mudança, obrigatório em toda escrita; vai ao módulo e à auditoria (RN35).
+      description: Motivo da mudança, obrigatório em toda escrita; vai ao módulo e à auditoria (RN35). Com acento ou outro caractere fora do ASCII, vai codificado por percentual (UTF-8, RFC 3986), e o BFF decodifica.
       schema: { type: string, minLength: 10, maxLength: 1000 }
     IfMatch:
       name: If-Match

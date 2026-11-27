@@ -224,6 +224,23 @@ public sealed partial class ContextoDaBusca : IDisposable
         UltimaDuracao = relogio.Elapsed;
     }
 
+    /// <summary>Um pedido qualquer ao BFF, com corpo e cabeçalhos (If-Match, X-Motivo).</summary>
+    public async Task Pedir(HttpMethod metodo, string caminho, JsonObject? corpo = null, IReadOnlyDictionary<string, string>? cabecalhos = null)
+    {
+        using var pedido = new HttpRequestMessage(metodo, caminho);
+        if (corpo is not null)
+        {
+            pedido.Content = JsonContent.Create(corpo);
+        }
+
+        foreach (var (nome, valor) in cabecalhos ?? new Dictionary<string, string>())
+        {
+            pedido.Headers.TryAddWithoutValidation(nome, valor);
+        }
+
+        await Enviar(pedido);
+    }
+
     public async Task Reabrir(string? buscaId = null)
     {
         using var pedido = new HttpRequestMessage(HttpMethod.Get, $"/v1/atendimento/buscas/{buscaId ?? BuscaId}");
