@@ -30,6 +30,7 @@ public sealed class ModulosHttp(IHttpClientFactory clientes, OpcoesDosModulosHtt
     public const string Mqd = "mqd";
     private const int Limite = 500;
 
+    private readonly ClienteDosModulos _envio = new(clientes, opcoes);
     private readonly object _trava = new();
     private (IReadOnlyDictionary<string, string> Nomes, DateTimeOffset Ate)? _cacheDosNomes;
 
@@ -113,45 +114,8 @@ public sealed class ModulosHttp(IHttpClientFactory clientes, OpcoesDosModulosHtt
         return nomes;
     }
 
-    private async Task<(HttpStatusCode? Status, JsonNode? Json)> Enviar(string modulo, HttpMethod metodo, string caminho, JsonObject? corpo, QuemPede quem, CancellationToken cancelamento)
-    {
-        var cliente = clientes.CreateClient(modulo);
-        if (cliente.BaseAddress is null)
-        {
-            return (null, null);
-        }
-
-        using var tempo = CancellationTokenSource.CreateLinkedTokenSource(cancelamento);
-        tempo.CancelAfter(opcoes.TempoMaximoMs);
-        using var pedido = new HttpRequestMessage(metodo, caminho);
-        if (!string.IsNullOrEmpty(opcoes.TokenDeServico))
-        {
-            pedido.Headers.Authorization = new("Bearer", opcoes.TokenDeServico);
-        }
-
-        pedido.Headers.Add("X-Usuario", quem.Usuario);
-        pedido.Headers.Add("X-Perfil", quem.Perfil);
-        if (quem.CorrelationId is not null)
-        {
-            pedido.Headers.Add("X-Correlation-Id", quem.CorrelationId);
-        }
-
-        if (corpo is not null)
-        {
-            pedido.Content = JsonContent.Create(corpo);
-        }
-
-        try
-        {
-            using var resposta = await cliente.SendAsync(pedido, tempo.Token).ConfigureAwait(false);
-            var texto = await resposta.Content.ReadAsStringAsync(tempo.Token).ConfigureAwait(false);
-            return (resposta.StatusCode, string.IsNullOrWhiteSpace(texto) ? null : JsonNode.Parse(texto));
-        }
-        catch (Exception erro) when (erro is HttpRequestException or OperationCanceledException or JsonException)
-        {
-            return (null, null);
-        }
-    }
+    private Task<(HttpStatusCode? Status, JsonNode? Json)> Enviar(string modulo, HttpMethod metodo, string caminho, JsonObject? corpo, QuemPede quem, CancellationToken cancelamento) =>
+        _envio.Enviar(modulo, metodo, caminho, corpo, quem, cancelamento);
 
     private static JsonObject Criterio(CriterioParaOsModulos criterio, bool incluirProtocolo)
     {

@@ -64,6 +64,18 @@ internal static class Problemas
         return Criar(contexto, 429, "urn:backoffice:muitas-buscas", "Muitas buscas seguidas. Aguarde alguns minutos.");
     }
 
+    /// <summary>422 de outra tela, com a frase dela em <c>title</c>.</summary>
+    public static IResult Invalido(HttpContext contexto, string titulo, IEnumerable<ErroDoProblema> erros) => Criar(contexto, 422,
+        "urn:backoffice:invalido", titulo, [.. erros]);
+
+    /// <summary>503 do estado comum "Módulo indisponível (total)".</summary>
+    public static IResult ModuloIndisponivel(HttpContext contexto) => Criar(contexto, 503,
+        "urn:backoffice:modulo-indisponivel", "Não conseguimos carregar esta tela agora. Tente de novo em alguns minutos.");
+
+    /// <summary>404 das rotas do Simulador onde ele não existe (RN40).</summary>
+    public static IResult SimuladorAusente(HttpContext contexto) => Criar(contexto, 404,
+        "urn:backoffice:simulador-ausente", "O Simulador não existe neste ambiente.");
+
     public static IResult BuscaVencida(HttpContext contexto) => Criar(contexto, 404,
         "urn:backoffice:busca-vencida", "Esta busca venceu. Faça a busca de novo.");
 

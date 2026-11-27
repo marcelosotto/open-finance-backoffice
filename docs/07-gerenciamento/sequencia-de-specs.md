@@ -27,6 +27,8 @@ Pedido do usuário: ver a plataforma funcionando o quanto antes, pelos perfis, c
 
 As specs 003 a 006 da tabela acima seguem depois, na mesma ordem. MQD e PCM entram na T00 como cinza ("ainda sem informação") até terem a saúde deles.
 
+**Numeração na pasta `specs/`:** segue a ordem em que as specs rodam, não a coluna "#" da tabela. Ficou assim: `001-fundacao-e-perfis`, `002-busca-do-atendimento` e `003-situacao-e-coleta` (item 3 da primeira entrega). As specs `escalar-para-engenharia` e seguintes ganham o próximo número livre quando rodarem; os cenários delas no Gherkin levam a marca `@escalar-para-engenharia`, e não um número.
+
 ## Ciclo de cada spec
 1. `/speckit-specify` da linha.
 2. `/speckit-clarify`: resolver ambiguidades.

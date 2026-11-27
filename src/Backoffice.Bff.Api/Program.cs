@@ -6,6 +6,7 @@ using Backoffice.Bff.Api.Rotas;
 using Backoffice.Bff.Aplicacao.Busca;
 using Backoffice.Bff.Aplicacao.Contrato;
 using Backoffice.Bff.Aplicacao.Menus;
+using Backoffice.Bff.Aplicacao.Situacao;
 using Backoffice.Bff.Infra.Contrato;
 using Backoffice.Bff.Infra.Modulos;
 using Backoffice.Bff.Infra.Mongo;
@@ -47,7 +48,7 @@ builder.Services.AddSingleton<IPseudonimizador>(s =>
     var versoes = s.GetRequiredService<IConfiguration>().GetSection("Bff:Pseudonimo:Versoes").Get<List<VersaoConfigurada>>() ?? [];
     return versoes.Count == 0 ? new PseudonimizadorIndisponivel() : new PseudonimizadorDoColetor(versoes);
 });
-foreach (var modulo in new[] { ModulosHttp.Coletor, ModulosHttp.Pcm, ModulosHttp.Mqd })
+foreach (var modulo in new[] { ModulosHttp.Coletor, ModulosHttp.Pcm, ModulosHttp.Mqd, ClienteDosModulos.Simulador })
 {
     builder.Services.AddHttpClient(modulo, (s, cliente) =>
     {
@@ -61,6 +62,11 @@ foreach (var modulo in new[] { ModulosHttp.Coletor, ModulosHttp.Pcm, ModulosHttp
 
 builder.Services.AddSingleton<IModulosDaBusca, ModulosHttp>();
 builder.Services.AddSingleton<BuscaDoCliente>();
+
+// Situação da plataforma e leituras da coleta e do Simulador (spec 003).
+builder.Services.AddSingleton<ClienteDosModulos>();
+builder.Services.AddSingleton<ISaudeDosModulos, SaudeHttp>();
+builder.Services.AddSingleton<SituacaoDaPlataformaServico>();
 
 var app = builder.Build();
 

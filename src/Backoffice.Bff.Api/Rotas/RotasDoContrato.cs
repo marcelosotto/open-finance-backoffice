@@ -26,6 +26,12 @@ internal static class RotasDoContrato
         ["obterEu"] = ObterEu,
         ["buscarCliente"] = RotasDaBusca.Buscar,
         ["obterBusca"] = RotasDaBusca.Reabrir,
+        ["obterSituacaoDaPlataforma"] = RotasDaColeta.Situacao,
+        ["obterSaudeDoColetor"] = RotasDaColeta.SaudeDoColetor,
+        ["listarFluxosComAtencao"] = RotasDaColeta.Fluxos,
+        ["listarBancosSimulados"] = RotasDaColeta.BancosSimulados,
+        ["listarPerfisDoSimulador"] = RotasDaColeta.PerfisDoSimulador,
+        ["listarCenariosDoSimulador"] = RotasDaColeta.CenariosDoSimulador,
         ["saudeVivo"] = _ => Task.FromResult<object>(Results.Ok()),
         ["saudePronto"] = SaudePronto,
     };

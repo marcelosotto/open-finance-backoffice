@@ -1,0 +1,62 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Backoffice.Bff.Aplicacao.Busca;
+
+namespace Backoffice.Bff.Infra.Modulos;
+
+/// <summary>
+/// O envio comum a todo módulo (T-02, T-03, RN14): token de serviço, <c>X-Usuario</c>, <c>X-Perfil</c> e
+/// <c>X-Correlation-Id</c>, tempo máximo por chamada. Falha de rede, demora ou corpo inválido devolvem
+/// status nulo, que quem chama trata como "sem informação".
+/// </summary>
+public sealed class ClienteDosModulos(IHttpClientFactory clientes, OpcoesDosModulosHttp opcoes)
+{
+    public const string Simulador = "simulador";
+
+    /// <summary>Verdadeiro se o módulo tem endereço configurado (o Simulador só existe onde existe, RN40).</summary>
+    public bool Configurado(string modulo) => clientes.CreateClient(modulo).BaseAddress is not null;
+
+    public async Task<(HttpStatusCode? Status, JsonNode? Json)> Enviar(
+        string modulo, HttpMethod metodo, string caminho, JsonNode? corpo, QuemPede quem, CancellationToken cancelamento)
+    {
+        ArgumentNullException.ThrowIfNull(quem);
+        var cliente = clientes.CreateClient(modulo);
+        if (cliente.BaseAddress is null)
+        {
+            return (null, null);
+        }
+
+        using var tempo = CancellationTokenSource.CreateLinkedTokenSource(cancelamento);
+        tempo.CancelAfter(opcoes.TempoMaximoMs);
+        using var pedido = new HttpRequestMessage(metodo, caminho);
+        if (!string.IsNullOrEmpty(opcoes.TokenDeServico))
+        {
+            pedido.Headers.Authorization = new("Bearer", opcoes.TokenDeServico);
+        }
+
+        pedido.Headers.Add("X-Usuario", quem.Usuario);
+        pedido.Headers.Add("X-Perfil", quem.Perfil);
+        if (quem.CorrelationId is not null)
+        {
+            pedido.Headers.Add("X-Correlation-Id", quem.CorrelationId);
+        }
+
+        if (corpo is not null)
+        {
+            pedido.Content = JsonContent.Create(corpo);
+        }
+
+        try
+        {
+            using var resposta = await cliente.SendAsync(pedido, tempo.Token).ConfigureAwait(false);
+            var texto = await resposta.Content.ReadAsStringAsync(tempo.Token).ConfigureAwait(false);
+            return (resposta.StatusCode, string.IsNullOrWhiteSpace(texto) ? null : JsonNode.Parse(texto));
+        }
+        catch (Exception erro) when (erro is HttpRequestException or OperationCanceledException or JsonException)
+        {
+            return (null, null);
+        }
+    }
+}

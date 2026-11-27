@@ -13,8 +13,9 @@ info:
     - `x-classe` em cada propriedade de resposta: `agregado`, `cliente`, `tecnico`, `corpo`, `corpo-bruto`
       ou `configuracao`. O BFF corta da resposta a classe que o perfil não vê (RN03, ADR-004).
       O corte vale para as respostas 2xx; as de erro (`Problema`) são escritas pelo próprio BFF.
-    - `x-sem-corte: true` na operação: a resposta descreve o próprio usuário e a matriz, sem dado de
-      módulo, e não passa pelo corte por campo (só `GET /v1/eu`; spec 001).
+    - `x-sem-corte: true` na operação: a resposta não passa pelo corte por campo. Só em `GET /v1/eu`, que
+      descreve o próprio usuário e a matriz (spec 001), e em `GET /v1/situacao`, que só tem cores e frases
+      sobre a plataforma, sem dado de cliente nem número técnico, para os três perfis (T00, spec 003).
     - `x-rota-no-modulo`: as rotas finais dos módulos que a operação usa, dos contratos publicados por eles
       (Validador MQD `openapi/validador-mqd.yaml`, commit 6e03070; Validador PCM `openapi/validador-pcm.yaml`,
       commit 30ca249; Coletor `openapi/coletor-operacao.yaml`, commit 34658d4; Simulador, administração na
@@ -71,6 +72,29 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Eu' }
         '400': { $ref: '#/components/responses/CabecalhoDeTesteForaDoLocal' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /v1/situacao:
+    get:
+      tags: [Comum]
+      operationId: obterSituacaoDaPlataforma
+      summary: Situação da plataforma, a primeira tela de todos (T00)
+      description: |
+        Cores e frases do catálogo (ST-nn e SD-nn), sem recalcular a cor do módulo (PR04). Módulo fora do ar ou
+        acima de 3 s deixa o bloco cinza, sem derrubar a resposta (PR12, RN14). MQD e PCM ficam cinza até
+        informarem a saúde. O bloco Simulador só existe onde o Simulador existe (RN40).
+      x-sem-corte: true
+      x-perfis: [atendimento, configuracao, engenharia]
+      x-rota-no-modulo: ['coletor GET /api/v1/saude', 'coletor GET /api/v1/alertas', 'simulador GET /admin/instituicoes']
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Situação da plataforma
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SituacaoDaPlataforma' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
         '403': { $ref: '#/components/responses/SemPermissao' }
 
@@ -826,6 +850,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SaudeDoColetor' }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/coletor/fluxos:
     get:
@@ -859,6 +884,8 @@ paths:
                   itens: { type: array, items: { $ref: '#/components/schemas/Fluxo' }, x-classe: tecnico }
                   proximoCursor: { type: [string, 'null'], x-classe: tecnico }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/coletor/fluxos/reativacoes:
     post:
@@ -917,6 +944,7 @@ paths:
                 properties:
                   itens: { type: array, items: { $ref: '#/components/schemas/BancoSimulado' }, x-classe: configuracao }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
         '404':
           description: Simulador não existe neste ambiente
           content:
@@ -943,6 +971,8 @@ paths:
                   comportamento: { type: array, items: { type: object }, x-classe: configuracao }
                   massa: { type: array, items: { type: object }, x-classe: configuracao }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/simulador/cenarios:
     get:
@@ -965,6 +995,8 @@ paths:
                   pacotes: { type: array, items: { type: object }, x-classe: configuracao }
                   anomalias: { type: array, items: { type: object }, x-classe: configuracao }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/simulador/massa:
     get:
@@ -2369,6 +2401,7 @@ components:
             type: object
             properties:
               nome: { type: string, x-classe: agregado }
+              cor: { $ref: '#/components/schemas/Cor', x-classe: agregado }
               vencidos: { type: integer, x-classe: agregado }
               atrasoMinutos: { type: integer, x-classe: agregado }
               coletasUltimaHora: { type: integer, x-classe: agregado }
@@ -2378,12 +2411,84 @@ components:
               taxaDeErro: { type: number, x-classe: agregado }
               emQuarentena: { type: integer, x-classe: agregado }
               bloqueados: { type: integer, x-classe: agregado }
+        captura:
+          type: object
+          x-classe: agregado
+          description: Captura pelo gateway na última hora, como o Coletor devolve.
+          properties:
+            chamadasPorResultado: { type: object, additionalProperties: { type: integer }, x-classe: agregado }
+        envio:
+          type: object
+          x-classe: agregado
+          description: Envio aos ingestores na última hora e o buffer da coleta agora.
+          properties:
+            aceitesPorDestino: { type: object, additionalProperties: { type: integer }, x-classe: agregado }
+            recusasPorDestino: { type: object, additionalProperties: { type: integer }, x-classe: agregado }
+            descartesPorMotivo: { type: object, additionalProperties: { type: integer }, x-classe: agregado }
+            bufferTamanho: { type: integer, x-classe: agregado }
+            bufferIdadeMaisAntigoSegundos: { type: integer, x-classe: agregado }
+        baseDeTransacoes:
+          type: object
+          x-classe: agregado
+          properties:
+            gravadosUltimaHora: { type: integer, x-classe: agregado }
+            falhasUltimaHora: { type: integer, x-classe: agregado }
         instancias:
           type: object
           x-classe: agregado
           properties:
             ativas: { type: integer, x-classe: agregado }
             paradas: { type: integer, x-classe: agregado }
+        alertasAbertos:
+          type: array
+          x-classe: agregado
+          description: Alertas abertos do Coletor nos três níveis da plataforma (C-10); o banco pelo nome.
+          items:
+            type: object
+            properties:
+              nivel: { $ref: '#/components/schemas/NivelDeAlerta', x-classe: agregado }
+              tipo: { type: string, x-classe: agregado }
+              abertoEm: { type: string, format: date-time, x-classe: agregado }
+              banco: { type: [string, 'null'], x-classe: agregado }
+              detalhe: { type: string, x-classe: agregado }
+
+    SituacaoDaPlataforma:
+      type: object
+      description: T00. Só cores e frases sobre a plataforma (x-sem-corte).
+      properties:
+        atualizadoEm: { type: string, format: date-time, x-classe: agregado }
+        cor: { $ref: '#/components/schemas/Cor', x-classe: agregado }
+        informacaoFaltando: { type: boolean, x-classe: agregado }
+        frase: { $ref: '#/components/schemas/FraseDaSituacao', x-classe: agregado }
+        blocos:
+          type: array
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              codigo: { type: string, enum: [coleta, simulador, mqd, pcm], x-classe: agregado }
+              nome: { type: string, examples: ['Qualidade (MQD)'], x-classe: agregado }
+              cor: { $ref: '#/components/schemas/Cor', x-classe: agregado }
+              frase: { $ref: '#/components/schemas/FraseDaSituacao', x-classe: agregado }
+              desde: { type: [string, 'null'], examples: ['desde 08:15'], x-classe: agregado }
+        bancos:
+          type: array
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              banco: { type: string, x-classe: agregado }
+              cor: { $ref: '#/components/schemas/Cor', x-classe: agregado }
+              frase: { $ref: '#/components/schemas/FraseDaSituacao', x-classe: agregado }
+        oQueDizer: { $ref: '#/components/schemas/FraseDaSituacao', x-classe: agregado }
+        resumoParaCopiar: { type: string, description: 'Texto de "Copiar resumo para a engenharia", sem nada técnico', x-classe: agregado }
+        versaoDoCatalogo: { type: string, x-classe: agregado }
+
+    FraseDaSituacao:
+      type: object
+      properties:
+        codigo: { type: string, examples: [ST-02, SD-02], x-classe: agregado }
+        texto: { type: string, x-classe: agregado }
 
     Fluxo:
       type: object
@@ -2406,6 +2511,7 @@ components:
         nome: { type: string, x-classe: configuracao }
         perfil: { type: string, x-classe: configuracao }
         situacao: { type: string, x-classe: configuracao }
+        anomaliasLigadas: { type: array, items: { type: string }, x-classe: configuracao }
 
     ItemDeConfiguracao:
       type: object

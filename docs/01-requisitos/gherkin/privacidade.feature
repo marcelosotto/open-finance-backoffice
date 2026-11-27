@@ -37,7 +37,7 @@ Funcionalidade: Privacidade no BFF
     E o registro não deve ter o CPF em claro
 
   # RN28
-  @ignore @spec-003
+  @ignore @escalar-para-engenharia
   Cenário: Texto para copiar sem dado do cliente
     Quando Bruna escala um caso
     Então o texto para copiar não deve ter CPF, CNPJ, conta, pseudônimo, "consentId" nem "fapiInteractionId"

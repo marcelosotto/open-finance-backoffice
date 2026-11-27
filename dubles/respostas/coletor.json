@@ -1,4 +1,40 @@
 {
+  "GET /api/v1/saude": {
+    "status": 200,
+    "corpo": {
+      "semaforo": "amarelo",
+      "motivo": "Banco Lento com 2h de atraso (e mais 1 banco)",
+      "atualizadoEm": "{{agora}}",
+      "transmissoras": [
+        { "organisationId": "a1a1a1a1-0000-4000-8000-000000000001", "nome": "Banco Alfa", "cor": "verde", "vencidos": 12, "atrasoMinutos": 4, "coletasUltimaHora": 1230, "respostas429": 3, "respostas423": 0, "respostas529": 0, "taxaDeErro": 0.004, "emQuarentena": 0, "bloqueados": 2 },
+        { "organisationId": "e5e5e5e5-0000-4000-8000-000000000005", "nome": "Banco Lento", "cor": "amarelo", "vencidos": 840, "atrasoMinutos": 120, "coletasUltimaHora": 210, "respostas429": 0, "respostas423": 0, "respostas529": 12, "taxaDeErro": 0.079, "emQuarentena": 0, "bloqueados": 0 },
+        { "organisationId": "b2b2b2b2-0000-4000-8000-000000000002", "nome": "Banco Beta", "cor": "vermelho", "vencidos": 95, "atrasoMinutos": 30, "coletasUltimaHora": 40, "respostas429": 0, "respostas423": 0, "respostas529": 0, "taxaDeErro": 0.31, "emQuarentena": 5, "bloqueados": 0 }
+      ],
+      "captura": { "chamadasPorResultado": { "2xx": 9120, "4xx": 41, "5xx": 12 } },
+      "envio": { "aceitesPorDestino": { "mqd": 9100, "pcm": 9100 }, "recusasPorDestino": {}, "descartesPorMotivo": {}, "bufferTamanho": 0, "bufferIdadeMaisAntigoSegundos": 0 },
+      "baseDeTransacoes": { "gravadosUltimaHora": 4210, "falhasUltimaHora": 0 },
+      "instancias": { "ativas": 3, "paradas": 0 }
+    }
+  },
+  "GET /api/v1/alertas": {
+    "status": 200,
+    "corpo": {
+      "itens": [
+        { "alertaId": "al-1", "tipo": "atraso-da-coleta", "nivel": "amarelo", "estado": "aberto", "abertoEm": "{{agora-150m}}", "resolvidoEm": null, "transmissora": "e5e5e5e5-0000-4000-8000-000000000005", "detalhe": "Atraso acima do limite" },
+        { "alertaId": "al-2", "tipo": "fluxos-em-quarentena", "nivel": "vermelho", "estado": "aberto", "abertoEm": "{{agora-40m}}", "resolvidoEm": null, "transmissora": "b2b2b2b2-0000-4000-8000-000000000002", "detalhe": "5 fluxos em quarentena" }
+      ],
+      "proximoCursor": null
+    }
+  },
+  "GET /api/v1/fluxos": {
+    "status": 200,
+    "corpo": {
+      "itens": [
+        { "fluxoId": "f-beta-1", "transmissora": "b2b2b2b2-0000-4000-8000-000000000002", "consentId": "urn:bancobeta:B7731", "resourceId": "r-beta-conta", "familia": "accounts", "fluxo": "contas-saldos", "estado": "em_quarentena", "dataCoberta": null, "ultimaColetaEm": "{{agora-1h}}", "ultimoDesfecho": "5xx", "ultimoCodigoDeErro": null, "falhasSeguidas": 6, "proximoVencimento": null, "atrasoMinutos": 30 }
+      ],
+      "proximoCursor": null
+    }
+  },
   "POST /api/v1/consentimentos/consultas": {
     "status": 200,
     "corpo": {
