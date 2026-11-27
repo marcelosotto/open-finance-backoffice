@@ -6,7 +6,7 @@ O back-office roda 100% local com `docker compose` ([PR10](../00-visao-geral/pre
 | Serviço | Papel | Porta no host |
 |---|---|---|
 | `bff` | BFF do back-office no **modo local** (`Bff__ModoLocal=true`, `Bff__Ambiente=local`) | `127.0.0.1:8090` |
-| `portal` | As telas em React do repositório `open-finance-portal` ([ADR-010](../05-adr/ADR-010-telas-proprias-em-react.md)), com o seletor de perfil no topo. Só chama o BFF | `127.0.0.1:5173` |
+| `portal` | As telas em React do repositório `open-finance-portal` ([ADR-010](../05-adr/ADR-010-telas-proprias-em-react.md)), com o seletor de perfil no topo. Só chama o BFF: o nginx do portal repassa `/v1` ao `bff:8090`. Abrir `http://localhost:5173` | `127.0.0.1:5173` |
 | Swagger UI | Servido pelo próprio BFF em `/swagger`, lendo `openapi/bff.yaml`, com "Try it out" ligado só no local | `127.0.0.1:8090/swagger` |
 | `mongo-bff` | MongoDB do BFF | — (só na rede do compose) |
 | `simulador` | Simulador, no papel dos outros bancos. As APIs Open Finance em 8080 e a administração em 8081, que o BFF chama pela rede do compose (`simulador:8081`) | `8080`, `127.0.0.1:8081` |
