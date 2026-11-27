@@ -7,7 +7,7 @@
 Os cenários em [gherkin](../01-requisitos/gherkin/) são a especificação por perfil. Os módulos usam Reqnroll em .NET.
 
 ## Decisão
-- Os `.feature` deste repositório são executados com **Reqnroll**, contra o BFF no ambiente local, com os dublês dos módulos e a ferramenta de chamados falsa.
+- Os `.feature` deste repositório são executados com **Reqnroll**, contra o BFF no ambiente local, com os dublês dos módulos.
 - Os passos usam o perfil fixo de teste por cabeçalho ([RN05](../01-requisitos/regras-de-negocio.md#rn05)).
 - Depois de todos os cenários, roda a varredura de privacidade nos logs e no MongoDB do BFF ([RNF02](../01-requisitos/requisitos.md#rnf02)).
 

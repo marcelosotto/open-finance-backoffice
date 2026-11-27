@@ -32,13 +32,12 @@ Todo campo de resposta do BFF tem uma classe, marcada no contrato com `x-classe`
 |---|---|---|---|---|---|
 | [T01 Busca do cliente](../08-telas/atendimento.md#t01) | Buscar por CPF/CNPJ, consentimento, protocolo ou conta | `POST /v1/atendimento/buscas` | Fazer | — | Fazer |
 | [T02 Resultado do cliente](../08-telas/atendimento.md#t02) | Ver semáforo, linha do tempo e "o que dizer ao cliente" | `GET /v1/atendimento/buscas/{buscaId}` | Ver | — | Ver |
-| [T03 Escalar para Engenharia](../08-telas/atendimento.md#t03) | Abrir chamado preenchido | `POST /v1/atendimento/buscas/{buscaId}/escalacoes` | Fazer | — | Fazer |
-| [T04 Meus chamados](../08-telas/atendimento.md#t04) | Ver a situação dos chamados abertos | `GET /v1/atendimento/chamados` | Ver (os próprios) | — | Ver (todos) |
+| [T03 Escalar para Engenharia](../08-telas/atendimento.md#t03) | Guardar o caso e receber o código e o texto para copiar | `POST /v1/atendimento/buscas/{buscaId}/escalacoes` | Fazer | — | Fazer |
 
 ## Detalhe da Engenharia
 | Tela | Ação | Rota do BFF | Atendimento | Configuração | Engenharia |
 |---|---|---|---|---|---|
-| [T05 Caso](../08-telas/engenharia.md#t05) | Abrir o caso pelo link do chamado | `GET /v1/engenharia/casos/{casoId}` | — | — | Ver |
+| [T05 Caso](../08-telas/engenharia.md#t05) | Abrir o caso pelo código | `GET /v1/engenharia/casos/{codigo}` | — | — | Ver |
 | [T06 Chamadas da busca](../08-telas/engenharia.md#t06) | Ver a lista técnica | `GET /v1/engenharia/buscas/{buscaId}/chamadas` | — | — | Ver |
 | [T07 Detalhe da chamada](../08-telas/engenharia.md#t07) | Ver medição, regras MQD e PCM e cruzamento das duas pontas | `GET /v1/engenharia/chamadas/{fapiInteractionId}` | — | — | Ver |
 | [T08 Corpo mascarado](../08-telas/engenharia.md#t08) | Ver o corpo da resposta mascarado | `GET /v1/engenharia/chamadas/{fapiInteractionId}/corpo` | — | — | Ver |
@@ -81,7 +80,7 @@ Só onde o Simulador existe ([RN40](regras-de-negocio.md#rn40)).
 | Tela | Ação | Rota do BFF | Atendimento | Configuração | Engenharia |
 |---|---|---|---|---|---|
 | [T40 Bancos simulados](../08-telas/configuracao.md#t40) | Criar, alterar, inativar e reativar bancos | `GET /v1/simulador/bancos`, `POST /v1/configuracao/colecoes/{colecao}`, `PUT` e `DELETE /v1/configuracao/itens/{chave}` | — | Ver, Alterar | Ver |
-| [T41 Perfis](../08-telas/configuracao.md#t41) | Perfis de comportamento (leitura) e perfis de massa | `GET /v1/simulador/perfis`, `PUT /v1/configuracao/itens/{chave}` | — | Ver, Alterar | Ver |
+| [T41 Perfis](../08-telas/configuracao.md#t41) | Perfis de comportamento (leitura) e perfis de dados | `GET /v1/simulador/perfis`, `PUT /v1/configuracao/itens/{chave}` | — | Ver, Alterar | Ver |
 | [T42 Cenários e anomalias](../08-telas/configuracao.md#t42) | Regras de cenário, pacotes e anomalias por banco | `GET /v1/simulador/cenarios`, `PUT /v1/configuracao/itens/{chave}` | — | Ver, Alterar | Ver |
 | [T43 Massa de dados](../08-telas/configuracao.md#t43) | Resumo, clientes, lotes, distribuições, mundo virtual, ajustes, limpeza e histórico | `GET /v1/simulador/massa`, `POST /v1/simulador/massa/clientes/consultas`, `GET /v1/simulador/massa/lotes`, `GET /v1/simulador/massa/historico` (ver); `POST /v1/simulador/massa/clientes`, `/massa/clientes/produtos`, `/massa/lotes`, `/massa/lotes/{loteId}/cancelamento`, `/massa/ajustes`, `/massa/limpezas`, `PUT /v1/simulador/massa/mundo-virtual`, `PUT` e `DELETE /v1/simulador/massa/distribuicoes/{nome}` (alterar) | — | Ver, Alterar | Ver |
 | [T44 Consentimentos do Simulador](../08-telas/configuracao.md#t44) | Opções, criar, ver, decisão de alçada, revogar, estado do recurso | `POST /v1/simulador/consentimentos/opcoes`, `GET /v1/simulador/consentimentos/{consentId}` (ver); `POST /v1/simulador/consentimentos`, `.../{consentId}/alcada/aprovacao`, `.../alcada/recusa`, `.../revogacao`, `PUT /v1/simulador/recursos/{resourceId}/estado` (alterar) | — | Ver, Alterar | Ver |

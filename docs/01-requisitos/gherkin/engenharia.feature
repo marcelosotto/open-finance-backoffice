@@ -4,7 +4,7 @@
 # Regras (RNxx): ../regras-de-negocio.md
 Funcionalidade: Investigação pela Engenharia
   Como engenheiro de Open Finance
-  Quero ir do chamado à chamada e à regra quebrada
+  Quero ir do caso escalado à chamada e à regra quebrada
   Para corrigir antes do regulador
 
   Contexto:
@@ -24,9 +24,9 @@ Funcionalidade: Investigação pela Engenharia
     E deve ver "fapiInteractionId", "processTimespan", "timeToFirstByte" e "errorCodes"
 
   # RN28, RN30a
-  Cenário: Abrir o caso pelo chamado
-    Dado um chamado aberto por Bruna
-    Quando Igor abre o link do caso
+  Cenário: Abrir o caso pelo código
+    Dado um caso escalado por Bruna com o código "C-1024"
+    Quando Igor abre o caso pelo código "C-1024"
     Então ele deve ver o mesmo resultado que Bruna viu, sem precisar do CPF
 
   # RN42
@@ -72,7 +72,7 @@ Funcionalidade: Investigação pela Engenharia
   Cenário: Corpo bruto com justificativa
     Dado que o acesso ao corpo bruto está ligado
     E uma resposta de 2 dias atrás
-    Quando Igor registra o motivo "Banco Alfa diz que mandou o campo; conferir o valor exato" e o chamado "CH-1024"
+    Quando Igor registra o motivo "Banco Alfa diz que mandou o campo; conferir o valor exato" e o caso "C-1024"
     Então ele deve ver o corpo sem máscara com a faixa "Corpo bruto: dado pessoal. Acesso registrado"
     E a justificativa e a leitura devem ficar registradas no BFF e no Validador MQD
     E a resposta deve ter "Cache-Control: no-store"
@@ -85,7 +85,7 @@ Funcionalidade: Investigação pela Engenharia
     Exemplos:
       | falha                            | mensagem                                              |
       | o motivo "ver"                   | Escreva um motivo com pelo menos 30 caracteres         |
-      | sem número de chamado            | Informe o número do chamado ou do incidente           |
+      | sem código do caso nem incidente | Informe o código do caso ou o número do incidente     |
       | uma resposta de 8 dias atrás     | O corpo desta resposta não está mais disponível       |
 
   # RN44

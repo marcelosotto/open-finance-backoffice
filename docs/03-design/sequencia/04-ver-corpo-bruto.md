@@ -18,14 +18,14 @@ sequenceDiagram
   BFF->>MQD: GET /api/v1/respostas/{fapiInteractionId}/corpo
   MQD-->>BFF: corpo mascarado (ou 410 depois de 7 dias)
   BFF-->>P: corpo mascarado, disponivelAte
-  I->>P: "Ver sem máscara": motivo + número do chamado
-  P->>BFF: POST /v1/engenharia/chamadas/{fapiInteractionId}/acessos-ao-corpo-bruto<br/>{ motivo, chamado }
-  BFF->>BFF: acesso ligado? perfil engenharia? motivo ≥ 30 caracteres?<br/>chamado informado? chamada com menos de 7 dias? (RN44)
+  I->>P: "Ver sem máscara": motivo + código do caso ou incidente
+  P->>BFF: POST /v1/engenharia/chamadas/{fapiInteractionId}/acessos-ao-corpo-bruto<br/>{ motivo, referencia }
+  BFF->>BFF: acesso ligado? perfil engenharia? motivo ≥ 30 caracteres?<br/>referência informada? chamada com menos de 7 dias? (RN44)
   BFF->>DB: grava a justificativa e o acesso (vale 15 min, só Igor, só este fapiInteractionId)
   BFF-->>P: 201 { acessoId, expiraEm }
   P->>BFF: GET /v1/engenharia/acessos-ao-corpo-bruto/{acessoId}/corpo
   BFF->>DB: acesso válido, do mesmo usuário e não vencido?
-  BFF->>MQD: POST /api/v1/respostas/{fapiInteractionId}/corpo-bruto<br/>X-Perfil: engenharia, X-Usuario: igor, X-Motivo<br/>{ acessoId, justificativa, chamado }
+  BFF->>MQD: POST /api/v1/respostas/{fapiInteractionId}/corpo-bruto<br/>X-Perfil: engenharia, X-Usuario: igor, X-Motivo<br/>{ acessoId, justificativa, chamado: referencia }
   MQD->>MQD: lê do log pela posição gravada (M-02) e registra o acesso no histórico
   MQD-->>BFF: corpo bruto (Cache-Control: no-store)
   BFF->>DB: registra a leitura (quem, quando, acessoId), sem o corpo
@@ -38,6 +38,6 @@ sequenceDiagram
 |---|---|---|
 | Acesso desligado | 403 | "Ver sem máscara está desligado até a aprovação do jurídico." |
 | Motivo curto | 422 | "Escreva um motivo com pelo menos 30 caracteres." |
-| Sem chamado ou incidente | 422 | "Informe o número do chamado ou do incidente." |
+| Sem código do caso nem incidente | 422 | "Informe o código do caso ou o número do incidente." |
 | Chamada com 7 dias ou mais | 410 | "O corpo desta resposta não está mais disponível." |
 | Acesso vencido ou de outro usuário | 410 ou 403 | "Seu acesso venceu. Registre um novo motivo." |

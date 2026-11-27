@@ -128,11 +128,11 @@ paths:
     post:
       tags: [Atendimento]
       operationId: escalarParaEngenharia
-      summary: Abre o chamado preenchido na ferramenta de chamados (RN28 a RN30a)
+      summary: Guarda o caso e devolve o código e o texto para copiar (RN28 a RN30a). Sem chamado
+      description: O atendente copia o texto e cola no canal que a equipe já usa. Escalar de novo a mesma busca devolve o mesmo caso (RN30).
       x-perfis: [atendimento, engenharia]
       parameters:
         - $ref: '#/components/parameters/BuscaId'
-        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/CorrelationId'
       requestBody:
         required: false
@@ -141,61 +141,32 @@ paths:
             schema: { $ref: '#/components/schemas/NovaEscalacao' }
       responses:
         '200':
-          description: Caso já escalado; devolve o chamado existente
+          description: Caso já escalado; devolve o mesmo código e o mesmo texto
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Chamado' }
+              schema: { $ref: '#/components/schemas/Escalacao' }
         '201':
-          description: Chamado aberto na hora, quando a ferramenta responde dentro do pedido
+          description: Caso guardado
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Chamado' }
-        '202':
-          description: Chamado registrado, pendente de envio à ferramenta
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Chamado' }
+              schema: { $ref: '#/components/schemas/Escalacao' }
         '403': { $ref: '#/components/responses/SemPermissao' }
         '404': { $ref: '#/components/responses/BuscaVencida' }
         '422': { $ref: '#/components/responses/Invalido' }
 
-  /v1/atendimento/chamados:
-    get:
-      tags: [Atendimento]
-      operationId: listarChamados
-      summary: Chamados abertos (os próprios para o Atendimento; todos para a Engenharia)
-      x-perfis: [atendimento, engenharia]
-      parameters:
-        - name: situacao
-          in: query
-          schema: { $ref: '#/components/schemas/SituacaoDoChamado' }
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Limite'
-        - $ref: '#/components/parameters/CorrelationId'
-      responses:
-        '200':
-          description: Lista de chamados
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  itens: { type: array, items: { $ref: '#/components/schemas/Chamado' }, x-classe: cliente }
-                  proximoCursor: { type: [string, 'null'], x-classe: cliente }
-        '403': { $ref: '#/components/responses/SemPermissao' }
-
-  /v1/engenharia/casos/{casoId}:
+  /v1/engenharia/casos/{codigo}:
     get:
       tags: [Engenharia]
       operationId: obterCaso
-      summary: Caso escalado, aberto pelo link do chamado (RN30a)
+      summary: Caso escalado, aberto pelo código que veio no texto copiado (RN30a)
       x-perfis: [engenharia]
       x-rota-no-modulo: ['coletor POST /api/v1/consentimentos/consultas', 'pcm POST /api/v1/chamadas/consultas', 'mqd POST /api/v1/validacoes/consultas']
       parameters:
-        - name: casoId
+        - name: codigo
           in: path
           required: true
-          schema: { type: string }
+          description: Código do caso, como no texto copiado
+          schema: { type: string, examples: [C-1024] }
         - $ref: '#/components/parameters/CorrelationId'
       responses:
         '200':
@@ -1787,11 +1758,6 @@ components:
       required: false
       description: Gerado pelo BFF se ausente e repassado aos módulos.
       schema: { type: string, maxLength: 100 }
-    IdempotencyKey:
-      name: Idempotency-Key
-      in: header
-      required: true
-      schema: { type: string, format: uuid }
     XMotivo:
       name: X-Motivo
       in: header
@@ -2092,28 +2058,21 @@ components:
           maxLength: 1000
           description: Recusada com 422 se parecer ter CPF, CNPJ ou conta (RN29).
 
-    SituacaoDoChamado:
-      type: string
-      enum: [PENDENTE_DE_ENVIO, ABERTO, FALHOU, FECHADO]
-
-    Chamado:
+    Escalacao:
       type: object
       properties:
-        chamadoId: { type: string, x-classe: cliente }
-        casoId: { type: string, x-classe: cliente }
-        situacao: { $ref: '#/components/schemas/SituacaoDoChamado', x-classe: cliente }
-        numeroExterno: { type: [string, 'null'], examples: [CH-1024, LOCAL-0001], x-classe: cliente }
-        link: { type: [string, 'null'], format: uri, x-classe: cliente }
-        resumo: { type: string, examples: ['Cartão de crédito · Banco Alfa'], x-classe: cliente }
+        codigoDoCaso: { type: string, examples: [C-1024], x-classe: cliente }
+        textoParaCopiar: { type: string, description: Sem documento, conta, pseudônimo nem identificador técnico (RN28), x-classe: cliente }
         escaladoPor: { type: string, x-classe: cliente }
-        criadoEm: { type: string, format: date-time, x-classe: cliente }
+        escaladoEm: { type: string, format: date-time, x-classe: cliente }
         jaEscalado: { type: boolean, x-classe: cliente }
 
     Caso:
       type: object
       properties:
-        casoId: { type: string, x-classe: cliente }
-        chamado: { $ref: '#/components/schemas/Chamado', x-classe: cliente }
+        codigoDoCaso: { type: string, examples: [C-1024], x-classe: cliente }
+        escaladoPor: { type: string, x-classe: cliente }
+        escaladoEm: { type: string, format: date-time, x-classe: cliente }
         observacao: { type: string, x-classe: cliente }
         resultado: { $ref: '#/components/schemas/ResultadoDoCliente', x-classe: cliente }
 
@@ -2223,10 +2182,10 @@ components:
 
     NovaJustificativa:
       type: object
-      required: [motivo, chamado]
+      required: [motivo, referencia]
       properties:
         motivo: { type: string, minLength: 30, maxLength: 1000 }
-        chamado: { type: string, minLength: 1, description: Número do chamado ou do incidente }
+        referencia: { type: string, minLength: 1, description: Código do caso ou número do incidente }
 
     AcessoAoCorpo:
       type: object

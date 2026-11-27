@@ -4,11 +4,11 @@
 **Data:** 2026-11-23
 
 ## Contexto
-Os módulos usam .NET 10, MongoDB para estado e ClickHouse BYOC para volume, com Kafka compartilhado e tópicos por módulo. A plataforma inteira precisa rodar 100% local com `docker compose`, com o Simulador no papel dos outros bancos. O BFF não tem volume analítico: guarda buscas curtas, casos, chamados, propostas, auditoria e acessos.
+Os módulos usam .NET 10, MongoDB para estado e ClickHouse BYOC para volume, com Kafka compartilhado e tópicos por módulo. A plataforma inteira precisa rodar 100% local com `docker compose`, com o Simulador no papel dos outros bancos. O BFF não tem volume analítico: guarda buscas curtas, casos, auditoria e acessos.
 
 ## Decisão
 - BFF em **.NET 10**, como os módulos.
-- Estado no **MongoDB**, que a plataforma já opera: auditoria só de inserção, transação para chamado e caixa de saída, justificativa e acesso; TTL para buscas e contadores ([modelo de dados](../04-dados/modelo-de-dados.md)).
+- Estado no **MongoDB**, que a plataforma já opera: auditoria só de inserção, transação para justificativa e acesso; TTL para buscas e contadores ([modelo de dados](../04-dados/modelo-de-dados.md)).
 - **Sem ClickHouse e sem Kafka** no BFF: ele não lê banco nem log de módulo; tudo passa pelas APIs.
 - **Sem Redis** na primeira versão; o limite de buscas usa contador com TTL no MongoDB.
 - **100% local** com `docker compose`: BFF, MongoDB, Simulador e os módulos (ou dublês gerados do OpenAPI deles), com o perfil fixo de teste por cabeçalho ([execução local](../02-arquitetura/execucao-local.md)). Testes de integração com Testcontainers.

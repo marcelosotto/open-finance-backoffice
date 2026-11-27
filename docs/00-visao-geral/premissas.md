@@ -7,8 +7,8 @@ Premissas valem para **toda** a documentação e para todo o desenvolvimento do 
 ## <a id="pr01"></a>PR01 — Regra oficial por padrão
 Nomes de campos, códigos, status e prazos vêm da documentação pública do Open Finance Brasil e do Banco Central, com fonte e versão em [referências](referencias.md). O BFF usa os mesmos nomes dos módulos: `role`, `fapiInteractionId`, `processTimespan`, `statusCode`, `endpoint`, `httpMethod`, `clientOrgId`, `serverOrgId`, `additionalInfo` e `errorCodes`. O que não tem nome oficial fica em inglês no contrato técnico. Para se afastar de uma regra oficial, só com ADR.
 
-## <a id="pr02"></a>PR02 — As telas ficam no portal interno da instituição
-O portal interno da instituição já tem login, perfis, permissões e menu. Não há front-end nem login a desenvolver neste projeto. As telas são construídas pelo time do portal, com o design system corporativo (React) e a biblioteca de componentes corporativa, a partir de [telas](../08-telas/README.md) ([ADR-002](../05-adr/ADR-002-telas-no-portal-interno.md)).
+## <a id="pr02"></a>PR02 — As telas seguem o portal interno da instituição
+O destino das telas é o portal interno da instituição, que já tem login, perfis, permissões e menu ([ADR-002](../05-adr/ADR-002-telas-no-portal-interno.md)). Para ver a plataforma funcionando desde já, construímos as telas em React no repositório `open-finance-portal`, no mesmo formato do portal e falando só com o BFF ([ADR-010](../05-adr/ADR-010-telas-proprias-em-react.md)). Não há login a desenvolver: no local, o perfil vem de um seletor. As telas seguem [telas](../08-telas/README.md).
 
 ## <a id="pr03"></a>PR03 — O portal só fala com o BFF
 Nenhuma tela chama a API de um módulo direto. O BFF recebe a identidade e o perfil que o portal envia, aplica a [matriz](../01-requisitos/matriz-de-permissoes.md) e traduz os dados para a tela ([ADR-001](../05-adr/ADR-001-bff-unico.md)).
@@ -18,7 +18,7 @@ O BFF não recalcula IQD, SLA, pareamento nem semáforo de módulo. Ele lê o re
 
 ## <a id="pr05"></a>PR05 — Documento e conta só em HMAC
 CPF, CNPJ e conta digitados na busca viram HMAC na hora, dentro do BFF, com a mesma função e a mesma chave da biblioteca de captura do Coletor ([ADR-005](../05-adr/ADR-005-pseudonimo-na-busca.md)). O valor em claro:
-- nunca vai para log, trace, métrica, URL, banco ou chamado;
+- nunca vai para log, trace, métrica, URL, banco ou texto para copiar;
 - nunca sai do processo do BFF;
 - é descartado assim que o HMAC é calculado.
 

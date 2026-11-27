@@ -9,8 +9,8 @@ flowchart TB
   subgraph bo["Back-office"]
     bff["<b>BFF</b><br/><small>.NET 10 · N instâncias sem estado<br/>OpenAPI 3.1 · /v1</small>"]
     sw["<b>Swagger UI</b><br/><small>lê openapi/bff.yaml<br/>Try it out só no local</small>"]
-    mg[("<b>MongoDB do BFF</b><br/><small>buscas (24 h), casos, chamados,<br/>auditoria, acessos,<br/>justificativas, caixa de saída</small>")]
-    wk["<b>Worker do BFF</b><br/><small>mesmo processo na v1<br/>reenvio de chamados, vencimento<br/>de acessos ao corpo bruto</small>"]
+    mg[("<b>MongoDB do BFF</b><br/><small>buscas (24 h), casos,<br/>auditoria, acessos,<br/>justificativas</small>")]
+    wk["<b>Worker do BFF</b><br/><small>mesmo processo na v1<br/>vencimento de acessos<br/>ao corpo bruto</small>"]
   end
 
   subgraph mods["Módulos (cada um no seu repositório)"]
@@ -21,7 +21,6 @@ flowchart TB
   end
 
   cofre[("<b>Cofre de segredos</b>")]
-  cham["<b>Ferramenta de chamados</b>"]
 
   portal -->|"HTTPS · token do portal"| bff
   sw -.->|"local: X-Perfil-Teste"| bff
@@ -29,15 +28,14 @@ flowchart TB
   wk --> mg
   bff -->|"HTTP · token de serviço ou mTLS<br/>X-Usuario, X-Correlation-Id"| mqdapi & pcmapi & colapi & simapi
   bff -->|"componente de pseudônimo"| cofre
-  wk -->|"abre chamado"| cham
 ```
 
 | Contêiner | Por quê |
 |---|---|
 | BFF | Uma porta só para o portal, com a matriz aplicada em rota e campo ([ADR-001](../../05-adr/ADR-001-bff-unico.md), [ADR-004](../../05-adr/ADR-004-perfis-e-matriz.md)). Sem sessão em memória, para escalar ([RNF06](../../01-requisitos/requisitos.md#rnf06)) |
 | Swagger UI | Leitura do contrato e teste local com o perfil fixo ([ADR-003](../../05-adr/ADR-003-openapi-e-swagger-ui.md)) |
-| MongoDB do BFF | Estado com transação: auditoria imutável, buscas com TTL, caixa de saída dos chamados. A plataforma já usa MongoDB ([ADR-006](../../05-adr/ADR-006-stack-e-execucao-local.md)) |
-| Worker do BFF | Reenvio de chamados (caixa de saída) e vencimento de acessos ao corpo bruto (15 min). Na primeira versão, é um serviço em segundo plano no mesmo processo, com trava por documento para rodar uma vez só |
+| MongoDB do BFF | Estado com transação: auditoria imutável, buscas e casos com TTL. A plataforma já usa MongoDB ([ADR-006](../../05-adr/ADR-006-stack-e-execucao-local.md)) |
+| Worker do BFF | Vencimento de acessos ao corpo bruto (15 min). Na primeira versão, é um serviço em segundo plano no mesmo processo, com trava por documento para rodar uma vez só |
 | APIs dos módulos | Cada módulo é dono dos dados e das regras dele. O BFF só lê e encaminha ([APIs necessárias](../../01-requisitos/apis-necessarias-dos-modulos.md)) |
 
 **Notas:**

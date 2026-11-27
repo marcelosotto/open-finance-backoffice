@@ -1,6 +1,6 @@
 # Back-office da plataforma de Open Finance
 
-Back-office comum da plataforma de consumo de Open Finance Brasil da instituição, nos papéis `CLIENT` (receptora) e `SERVER` (transmissora). As telas ficam **dentro do portal interno da instituição**, que já tem login, perfis, permissões e menu; aqui não há front-end nem login a desenvolver. Este repositório documenta **o que cada perfil vê** e o **BFF do back-office**, a porta única do portal para as APIs de consulta e configuração dos módulos.
+Back-office comum da plataforma de consumo de Open Finance Brasil da instituição, nos papéis `CLIENT` (receptora) e `SERVER` (transmissora). O destino das telas é o **portal interno da instituição**, que já tem login, perfis, permissões e menu. Para ver a plataforma funcionando, as telas também são construídas em React no repositório `open-finance-portal`, no formato do portal e falando só com o BFF ([ADR-010](docs/05-adr/ADR-010-telas-proprias-em-react.md)). Este repositório documenta **o que cada perfil vê** e o **BFF do back-office**, a porta única do portal para as APIs de consulta e configuração dos módulos.
 
 | Perfil | Código | O que faz |
 |---|---|---|
@@ -9,7 +9,7 @@ Back-office comum da plataforma de consumo de Open Finance Brasil da instituiç�
 | Engenharia | `engenharia` | Vê tudo do Atendimento e o detalhe técnico: a chamada, as regras do MQD e do PCM, o cruzamento das duas pontas, os painéis das outras instituições e o corpo da resposta (mascarado; bruto só com justificativa). Vê a configuração, sem alterar; faz as ações de operação |
 
 ## Situação
-**Só documentação.** Nenhum código foi escrito. Tudo está em **rascunho**, à espera de revisão. As [perguntas](docs/07-gerenciamento/perguntas.md) em aberto dependem do time de infra (ferramenta de chamados, identidade de serviço, produção), do time do portal (formato da identidade), do jurídico (corpo bruto e retenção) e dos módulos ([APIs necessárias](docs/01-requisitos/apis-necessarias-dos-modulos.md)).
+**Só documentação.** Nenhum código foi escrito. Tudo está em **rascunho**, à espera de revisão. As [perguntas](docs/07-gerenciamento/perguntas.md) em aberto dependem do time de infra (identidade de serviço, produção), do time do portal (formato da identidade), do jurídico (corpo bruto e retenção) e dos módulos ([APIs necessárias](docs/01-requisitos/apis-necessarias-dos-modulos.md)).
 
 ## Módulos da plataforma
 | Módulo | Papel | O que o BFF usa |
@@ -35,7 +35,7 @@ Decidido para a plataforma: um ingestor por módulo, com Kafka compartilhado e t
 | Discutir os casos de uso | [Casos de uso](docs/01-requisitos/casos-de-uso/README.md) · Gherkin: [atendimento](docs/01-requisitos/gherkin/atendimento.feature), [configuração](docs/01-requisitos/gherkin/configuracao.feature), [engenharia](docs/01-requisitos/gherkin/engenharia.feature), [perfis e matriz](docs/01-requisitos/gherkin/perfis-e-matriz.feature), [privacidade](docs/01-requisitos/gherkin/privacidade.feature) |
 | Entender a arquitetura | [C1](docs/02-arquitetura/c4/C1-contexto.md) · [C2](docs/02-arquitetura/c4/C2-conteineres.md) · [C3](docs/02-arquitetura/c4/C3-componentes.md) · [C4](docs/02-arquitetura/c4/C4-codigo.md) · [Execução local](docs/02-arquitetura/execucao-local.md) |
 | Ver os fluxos | [Sequências](docs/03-design/sequencia/README.md): [busca do Atendimento](docs/03-design/sequencia/01-busca-do-atendimento.md), [escalar](docs/03-design/sequencia/02-escalar-para-engenharia.md), [mudança auditada](docs/03-design/sequencia/03-mudanca-auditada.md), [ver corpo bruto](docs/03-design/sequencia/04-ver-corpo-bruto.md) · [Domínio](docs/03-design/classes/modelo-de-dominio.md) |
-| Ver os dados | [Modelo de dados (MER)](docs/04-dados/modelo-de-dados.md): auditoria, chamados, justificativas de acesso ao corpo |
+| Ver os dados | [Modelo de dados (MER)](docs/04-dados/modelo-de-dados.md): auditoria, casos, justificativas de acesso ao corpo |
 | Ver as decisões | [ADRs](docs/05-adr/README.md) |
 | Testar | [Estratégia de testes](docs/06-testes/estrategia-de-testes.md) |
 | Ver riscos, specs e o que falta decidir | [Riscos](docs/07-gerenciamento/riscos.md) · [Sequência de specs](docs/07-gerenciamento/sequencia-de-specs.md) · [Insumo da constituição](docs/07-gerenciamento/insumo-da-constituicao.md) · [Perguntas](docs/07-gerenciamento/perguntas.md) |

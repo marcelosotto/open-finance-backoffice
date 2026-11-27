@@ -120,26 +120,21 @@ Funcionalidade: Atendimento ao cliente
   Cenário: Escalar para Engenharia
     Dado um resultado de busca aberto
     Quando Bruna clica em "Escalar para Engenharia" com a observação "Cliente ligou duas vezes"
-    Então um chamado deve ser aberto com o semáforo, as frases e o link do caso
-    E o chamado não deve conter CPF, CNPJ, conta, pseudônimo nem identificador técnico
-    E Bruna deve ver "Chamado aberto" com o número do chamado
+    Então o caso deve ser guardado com um código
+    E Bruna deve ver o código e o texto para copiar, com o semáforo, as frases e a hora
+    E o texto não deve conter CPF, CNPJ, conta, pseudônimo nem identificador técnico
 
   # RN29
   Cenário: Observação com documento
     Quando Bruna escala com a observação "CPF 123.456.789-09 ligou"
     Então ela deve ver "Não escreva documento nem conta na observação"
-    E nenhum chamado deve ser aberto
+    E nenhum caso deve ser guardado
 
   # RN30
   Cenário: Escalar duas vezes
     Dado que Bruna já escalou este caso hoje às 09:40
     Quando ela clica em "Escalar para Engenharia" de novo
     Então ela deve ver "Este caso já foi escalado em 23/11 às 09:40"
-    E nenhum chamado novo deve ser aberto
+    E ela deve ver o mesmo código e o mesmo texto
+    E nenhum caso novo deve ser guardado
 
-  # RN30
-  Cenário: Ferramenta de chamados fora do ar
-    Dado que a ferramenta de chamados não responde
-    Quando Bruna escala o caso
-    Então ela deve ver "Registramos o pedido. O chamado será aberto assim que possível."
-    E o BFF deve tentar abrir o chamado de novo por até 24 horas
