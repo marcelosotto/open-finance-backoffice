@@ -64,3 +64,50 @@ Escolhido pela pior situação do caso ([RN25](../01-requisitos/regras-de-negoci
 | OD-08 | Dados com erro (FR-23) ou falha nossa (FR-24, FR-41, FR-44) | Encontramos um problema na forma como esses dados chegam, e a nossa equipe técnica já está olhando. Os dados devem voltar ao normal sem o cliente precisar fazer nada. |
 | OD-09 | Sem informação (cinza) | Não encontramos registro recente com o {banco}. Confirme com o cliente se o compartilhamento foi feito e, se foi, escale para a Engenharia. |
 | OD-10 | Nada encontrado | Não encontramos compartilhamento de dados para este cliente nos últimos 30 dias. Confirme o número ou busque por outro dado. |
+
+## <a id="situacao-da-plataforma"></a>Situação da plataforma (T00)
+Entrou com a spec 003 (`situacao-e-coleta`). A cor de cada bloco e de cada banco é a do módulo, sem recalcular ([PR04](../00-visao-geral/premissas.md#pr04)); a frase é escolhida por ela. Marcadores: `{banco}` e `{atraso}` ("40 minutos", "1 hora", "2 horas").
+
+### Blocos
+| Código | Situação | Frase |
+|---|---|---|
+| ST-01 | Coleta verde | A coleta dos dados de outros bancos está funcionando. |
+| ST-02 | Coleta: pior banco amarelo com atraso de 15 minutos ou mais | O {banco} está demorando para responder. Os dados dele chegam com até {atraso} de atraso. |
+| ST-03 | Coleta: pior banco amarelo sem atraso | O {banco} está com instabilidade. Os dados dele podem demorar para chegar. |
+| ST-04 | Coleta: pior banco vermelho | Paramos de buscar alguns dados do {banco}. A nossa equipe técnica vai olhar. |
+| ST-05 | Coleta amarela ou vermelha sem banco apontado | A coleta está com problema. A nossa equipe técnica vai olhar. |
+| ST-06 | Simulador responde | Os bancos simulados estão respondendo. |
+| ST-07 | Simulador não responde | Os bancos simulados não estão respondendo. |
+| ST-08 | Módulo que ainda não informa a saúde (MQD, PCM) | Ainda sem informação. |
+| ST-09 | Módulo fora do ar ou lento | Não conseguimos saber agora como está esta parte. Tente de novo em alguns minutos. |
+
+### Bancos
+| Código | Situação | Frase |
+|---|---|---|
+| ST-10 | Verde | Tudo certo. |
+| ST-11 | Amarelo com atraso de 15 minutos ou mais | Os dados chegam com atraso. |
+| ST-12 | Amarelo sem atraso | O banco está com instabilidade. |
+| ST-13 | Vermelho | Paramos de buscar alguns dados deste banco. |
+
+### Situação geral
+| Código | Situação | Frase |
+|---|---|---|
+| ST-20 | Verde, sem nada faltando | Tudo está funcionando. |
+| ST-21 | Verde, com informação faltando | Tudo o que conseguimos ver está funcionando, mas falta informação de uma parte. |
+| ST-22 | Amarelo | Parte dos dados de outros bancos está chegando com atraso. |
+| ST-23 | Vermelho | Uma parte da plataforma não está funcionando. A nossa equipe técnica vai olhar. |
+| ST-24 | Tudo cinza | Não conseguimos saber agora como está a plataforma. |
+
+### O que dizer ao cliente (T00)
+Com mais de um banco com problema, acrescenta "Vimos também algo em mais {n} banco(s)." como nos `OD-nn`.
+
+| Código | Situação | Texto |
+|---|---|---|
+| SD-01 | Nenhum banco com problema | A plataforma está funcionando. Se os dados do cliente não aparecem, busque o cliente para ver o caso dele. |
+| SD-02 | Pior banco com atraso (ST-11) | Os dados do {banco} podem demorar algumas horas para aparecer. Não é preciso fazer nada. |
+| SD-03 | Pior banco com instabilidade (ST-12) | O {banco} está com instabilidade. Os dados devem aparecer assim que ele voltar ao normal. Não é preciso fazer nada. |
+| SD-04 | Pior banco parado (ST-13) | Estamos com problema para buscar os dados do {banco}, e a nossa equipe técnica já está olhando. Não é preciso fazer nada por enquanto. |
+| SD-05 | Coleta sem informação | Não conseguimos ver agora a situação da plataforma. Busque o cliente para ver o caso dele ou tente de novo em alguns minutos. |
+
+### Resumo para copiar
+"Copiar resumo para a engenharia" leva, em linhas: "Situação da plataforma em {data} às {hora} (horário de Brasília)", a palavra da cor geral ("Tudo certo", "Atenção", "Problema" ou "Sem informação", [estados comuns](estados-comuns.md#semáforo)) com a frase geral, uma linha por bloco e uma por banco. Sem identificador, status HTTP nem nome de campo.

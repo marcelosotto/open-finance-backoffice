@@ -31,6 +31,20 @@ public sealed class ModulosFalsos
 
     public ConcurrentQueue<PedidoAoModulo> Pedidos { get; } = new();
 
+    // Coletor: saúde (C-05), alertas (C-10) e fluxos (C-06).
+    public JsonObject? SaudeDoColetor { get; set; }
+
+    public TimeSpan? AtrasoDoColetor { get; set; }
+
+    public List<JsonObject> Alertas { get; } = [];
+
+    public List<JsonObject> Fluxos { get; } = [];
+
+    // Simulador: administração (S-01).
+    public bool SimuladorFora { get; set; }
+
+    public List<JsonObject> BancosDoSimulador { get; } = [];
+
     public HttpMessageHandler Manipulador(string modulo) => new Falso(this, modulo);
 
     private sealed class Falso(ModulosFalsos modulos, string modulo) : HttpMessageHandler
@@ -47,6 +61,13 @@ public sealed class ModulosFalsos
                 await Task.Delay(atraso, cancellationToken);
             }
 
+            if (modulo == "coletor" && modulos.AtrasoDoColetor is { } atrasoDoColetor)
+            {
+                await Task.Delay(atrasoDoColetor, cancellationToken);
+            }
+
+            var estado = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["estado"];
+
             return (modulo, caminho) switch
             {
                 ("coletor", "/api/v1/consentimentos/consultas") => Pagina(modulos.Consentimentos),
@@ -55,12 +76,24 @@ public sealed class ModulosFalsos
                 ("mqd", "/api/v1/validacoes/consultas") when modulos.MqdSemPseudonimo => Resposta(HttpStatusCode.UnprocessableEntity,
                     new JsonObject { ["type"] = "urn:validador-mqd:criterio-indisponivel", ["title"] = "Critério indisponível", ["status"] = 422 }),
                 ("mqd", "/api/v1/validacoes/consultas") => Pagina(modulos.Validacoes),
+                ("coletor", "/api/v1/saude") when modulos.SaudeDoColetor is { } saude => Resposta(HttpStatusCode.OK, (JsonObject)saude.DeepClone()),
+                ("coletor", "/api/v1/saude") => Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }),
+                ("coletor", "/api/v1/alertas") => Pagina(modulos.Alertas),
+                ("coletor", "/api/v1/fluxos") => Pagina([.. modulos.Fluxos.Where(f => f["estado"]!.GetValue<string>() == estado)]),
+                ("simulador", _) when modulos.SimuladorFora => Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }),
+                ("simulador", "/admin/instituicoes") => Lista(modulos.BancosDoSimulador),
+                ("simulador", "/admin/perfis-de-comportamento" or "/admin/massa/perfis" or "/admin/cenarios/regras" or "/admin/cenarios/pacotes") => Lista([]),
                 _ => Resposta(HttpStatusCode.NotFound, new JsonObject { ["status"] = 404 }),
             };
         }
 
         private static HttpResponseMessage Pagina(List<JsonObject> itens) =>
             Resposta(HttpStatusCode.OK, new JsonObject { ["itens"] = new JsonArray([.. itens.Select(i => (JsonNode)i.DeepClone())]), ["proximoCursor"] = null });
+
+        private static HttpResponseMessage Lista(List<JsonObject> itens) => new(HttpStatusCode.OK)
+        {
+            Content = new StringContent(new JsonArray([.. itens.Select(i => (JsonNode)i.DeepClone())]).ToJsonString(), Encoding.UTF8, "application/json"),
+        };
 
         private static HttpResponseMessage Resposta(HttpStatusCode status, JsonObject corpo) => new(status)
         {

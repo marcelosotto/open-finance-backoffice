@@ -21,6 +21,7 @@ public static class BancosDeTeste
         ("Banco Alfa", "a1a1a1a1-0000-4000-8000-000000000001", "101"),
         ("Banco Beta", "b2b2b2b2-0000-4000-8000-000000000002", "102"),
         ("Banco Gama", "c3c3c3c3-0000-4000-8000-000000000003", "103"),
+        ("Banco Lento", "e5e5e5e5-0000-4000-8000-000000000005", "105"),
     ];
 
     public const string Instituicao = "d4d4d4d4-0000-4000-8000-000000000004";
@@ -55,6 +56,11 @@ public sealed partial class ContextoDaBusca : IDisposable
     public string Usuario { get; set; } = "bruna.teste";
 
     public string Perfil { get; set; } = "atendimento";
+
+    /// <summary>Ambiente sem Simulador (RN40): o endereço dele não é configurado.</summary>
+    public bool SemSimulador { get; set; }
+
+    public TimeSpan UltimaDuracao { get; private set; }
 
     public List<(string Versao, string Estado, string Chave)> Versoes { get; } = [("local-1", "ativa", ChaveLocal)];
 
@@ -106,7 +112,7 @@ public sealed partial class ContextoDaBusca : IDisposable
             ["Bff:ModoLocal"] = "true",
             ["Bff:Mongo:Conexao"] = _mongo!.Conexao,
             ["Bff:Mongo:Banco"] = _banco,
-            ["Bff:Modulos:Simulador:Url"] = "http://simulador:8081",
+            ["Bff:Modulos:Simulador:Url"] = SemSimulador ? string.Empty : "http://simulador.teste",
             ["Bff:Modulos:coletor:Url"] = "http://coletor.teste",
             ["Bff:Modulos:pcm:Url"] = "http://pcm.teste",
             ["Bff:Modulos:mqd:Url"] = "http://mqd.teste",
@@ -123,7 +129,7 @@ public sealed partial class ContextoDaBusca : IDisposable
         return new FabricaDoBff(configuracao, servicos =>
         {
             servicos.AddSingleton<TimeProvider>(Relogio);
-            foreach (var modulo in new[] { ModulosHttp.Coletor, ModulosHttp.Pcm, ModulosHttp.Mqd })
+            foreach (var modulo in new[] { ModulosHttp.Coletor, ModulosHttp.Pcm, ModulosHttp.Mqd, ClienteDosModulos.Simulador })
             {
                 servicos.AddHttpClient(modulo).ConfigurePrimaryHttpMessageHandler(() => Modulos.Manipulador(modulo));
             }
@@ -208,6 +214,14 @@ public sealed partial class ContextoDaBusca : IDisposable
         using var pedido = new HttpRequestMessage(HttpMethod.Post, "/v1/atendimento/buscas") { Content = JsonContent.Create(corpo) };
         await Enviar(pedido);
         BuscaId = Corpo?["buscaId"]?.GetValue<string>() ?? BuscaId;
+    }
+
+    public async Task Obter(string caminho)
+    {
+        using var pedido = new HttpRequestMessage(HttpMethod.Get, caminho);
+        var relogio = System.Diagnostics.Stopwatch.StartNew();
+        await Enviar(pedido);
+        UltimaDuracao = relogio.Elapsed;
     }
 
     public async Task Reabrir(string? buscaId = null)
