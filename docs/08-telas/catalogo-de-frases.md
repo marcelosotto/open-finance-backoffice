@@ -2,7 +2,7 @@
 
 **Versão do catálogo:** `2026.11-rascunho`. Regras: [RN21](../01-requisitos/regras-de-negocio.md#rn21) a [RN27](../01-requisitos/regras-de-negocio.md#rn27). Decisão: [ADR-008](../05-adr/ADR-008-frases-do-atendimento-no-bff.md).
 
-As frases saem do BFF. Marcadores: `{quando}` ("Ontem às 10:15", "20/11 às 14:02", "Hoje"), `{banco}` (nome do cadastro de participantes), `{produto}` ([produtos](../01-requisitos/regras-de-negocio.md#produtos)), `{quantidade}` e `{quem}` ([RN21](../01-requisitos/regras-de-negocio.md#rn21)). A frase começa com `{quando}` e termina com ponto. Os fatos de origem usam os nomes e os valores oficiais ([F01](../00-visao-geral/referencias.md#f01), [F02](../00-visao-geral/referencias.md#f02), [F06](../00-visao-geral/referencias.md#f06), [F07](../00-visao-geral/referencias.md#f07)); a frase não.
+As frases saem do BFF. Marcadores: `{quando}` ("Ontem às 10:15", "20/11 às 14:02", "Hoje"), `{banco}` (nome do cadastro de participantes), `{produto}` ([produtos](../01-requisitos/regras-de-negocio.md#produtos)), `{quantidade}` (com 1, a frase diz "1 vez") e `{quem}` ([RN21](../01-requisitos/regras-de-negocio.md#rn21)). A frase começa com `{quando}` e termina com ponto. Os fatos de origem usam os nomes e os valores oficiais ([F01](../00-visao-geral/referencias.md#f01), [F02](../00-visao-geral/referencias.md#f02), [F06](../00-visao-geral/referencias.md#f06), [F07](../00-visao-geral/referencias.md#f07)); a frase não.
 
 ## Linha do tempo — dados que o cliente trouxe de outros bancos (`role` `CLIENT`)
 | Código | Fato de origem | Cor | Frase |

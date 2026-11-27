@@ -16,6 +16,12 @@ services:
       Bff__Modulos__Coletor__Url: http://coletor:8080
       Bff__Modulos__Simulador__Url: http://simulador:8081
       Bff__CorpoBruto__Habilitado: "false" # até o jurídico aprovar (Q03)
+      # Token de teste fixo dos módulos e a chave FALSA do HMAC do local, a mesma do Coletor (ADR-005).
+      # Nunca usar fora do local.
+      Bff__Modulos__TokenDeServico: token-de-servico-local
+      Bff__Pseudonimo__Versoes__0__Versao: local-1
+      Bff__Pseudonimo__Versoes__0__Estado: ativa
+      Bff__Pseudonimo__Versoes__0__Chave: Y29sZXRvci1jaGF2ZS1mYWxzYS1kby1hbWJpZW50ZS1sb2NhbA==
     depends_on:
       mongo-bff:
         condition: service_healthy
@@ -82,6 +88,7 @@ services:
     image: dubles-dos-modulos:local
     environment:
       Dubles__Contrato: /contratos/coletor-operacao.yaml
+      Dubles__Respostas: /respostas/coletor.json
 
   mqd:
     profiles: ["dubles"]
@@ -89,6 +96,7 @@ services:
     depends_on: [coletor]
     environment:
       Dubles__Contrato: /contratos/validador-mqd.yaml
+      Dubles__Respostas: /respostas/mqd.json
 
   pcm:
     profiles: ["dubles"]
@@ -96,6 +104,7 @@ services:
     depends_on: [coletor]
     environment:
       Dubles__Contrato: /contratos/validador-pcm.yaml
+      Dubles__Respostas: /respostas/pcm.json
 
 volumes:
   dados-mongo-bff:

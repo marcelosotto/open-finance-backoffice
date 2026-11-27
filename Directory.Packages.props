@@ -5,6 +5,9 @@
     <!-- Leitura do contrato com as extensões ao lado do $ref (research R1 da spec 001). -->
     <PackageVersion Include="YamlDotNet" Version="16.3.0" />
     <PackageVersion Include="MongoDB.Driver" Version="3.13.0" />
+    <!-- Pseudônimo pelo componente do Coletor (ADR-005, C-02), do feed local pacotes/. -->
+    <PackageVersion Include="OpenFinance.Coletor.Pseudonimo" Version="1.0.0-coletor.05aadb1" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.0" />
     <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerUI" Version="9.0.6" />
     <PackageVersion Include="xunit.v3" Version="3.2.2" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />

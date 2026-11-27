@@ -3,13 +3,17 @@ using Backoffice.Bff.Api.Identidade;
 using Backoffice.Bff.Api.Observabilidade;
 using Backoffice.Bff.Api.Opcoes;
 using Backoffice.Bff.Api.Rotas;
+using Backoffice.Bff.Aplicacao.Busca;
 using Backoffice.Bff.Aplicacao.Contrato;
 using Backoffice.Bff.Aplicacao.Menus;
 using Backoffice.Bff.Infra.Contrato;
+using Backoffice.Bff.Infra.Modulos;
 using Backoffice.Bff.Infra.Mongo;
+using Backoffice.Bff.Infra.Pseudonimo;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
+using MongoDB.Driver;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,6 +33,34 @@ builder.Services.AddSingleton(s => new MontadorDeMenus(
 builder.Services.AddSingleton<ServicoDeIdentidade>();
 builder.Services.AddSingleton(s => SaudeDoMongo.CriarCliente(s.GetRequiredService<IOptions<OpcoesDoBff>>().Value.Mongo.Conexao));
 builder.Services.AddSingleton<SaudeDoMongo>();
+
+// Busca do Atendimento (spec 002).
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(s => s.GetRequiredService<IMongoClient>()
+    .GetDatabase(s.GetRequiredService<IOptions<OpcoesDoBff>>().Value.Mongo.Banco));
+builder.Services.AddSingleton<IRepositorioDaBusca, RepositorioDaBusca>();
+builder.Services.AddSingleton(builder.Configuration.GetSection("Bff:Busca").Get<OpcoesDaBusca>() ?? new OpcoesDaBusca());
+builder.Services.AddSingleton(builder.Configuration.GetSection("Bff:Modulos").Get<OpcoesDosModulosHttp>() ?? new OpcoesDosModulosHttp());
+builder.Services.AddSingleton<IPseudonimizador>(s =>
+{
+    // Fora do local, a chave depende do time de segurança (Q19); sem ela, a busca por documento e conta não sobe.
+    var versoes = s.GetRequiredService<IConfiguration>().GetSection("Bff:Pseudonimo:Versoes").Get<List<VersaoConfigurada>>() ?? [];
+    return versoes.Count == 0 ? new PseudonimizadorIndisponivel() : new PseudonimizadorDoColetor(versoes);
+});
+foreach (var modulo in new[] { ModulosHttp.Coletor, ModulosHttp.Pcm, ModulosHttp.Mqd })
+{
+    builder.Services.AddHttpClient(modulo, (s, cliente) =>
+    {
+        var url = s.GetRequiredService<IConfiguration>()[$"Bff:Modulos:{modulo}:Url"];
+        if (!string.IsNullOrWhiteSpace(url))
+        {
+            cliente.BaseAddress = new Uri(url);
+        }
+    });
+}
+
+builder.Services.AddSingleton<IModulosDaBusca, ModulosHttp>();
+builder.Services.AddSingleton<BuscaDoCliente>();
 
 var app = builder.Build();
 

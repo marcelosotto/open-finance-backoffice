@@ -2,13 +2,17 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Backoffice.Bff.Testes.Infra;
 
 /// <summary>O BFF em memória, com a configuração de cada cenário.</summary>
-public sealed class FabricaDoBff(IReadOnlyDictionary<string, string?> configuracao, Action<IServiceCollection>? servicos = null)
+public sealed class FabricaDoBff(
+    IReadOnlyDictionary<string, string?> configuracao,
+    Action<IServiceCollection>? servicos = null,
+    ILoggerProvider? log = null)
     : WebApplicationFactory<Program>
 {
     /// <summary>Endereço onde nada responde: o MongoDB fica fora.</summary>
@@ -45,6 +49,16 @@ public sealed class FabricaDoBff(IReadOnlyDictionary<string, string?> configurac
         if (servicos is not null)
         {
             builder.ConfigureTestServices(servicos);
+        }
+
+        if (log is not null)
+        {
+            // Tudo, de Trace para cima, para a varredura de privacidade (RNF02).
+            builder.ConfigureLogging(l =>
+            {
+                l.AddProvider(log);
+                l.Services.Configure<LoggerFilterOptions>(o => o.Rules.Add(new LoggerFilterRule(log.GetType().FullName, null, LogLevel.Trace, null)));
+            });
         }
     }
 }

@@ -6,6 +6,11 @@
   <ItemGroup>
     <PackageReference Include="YamlDotNet" />
     <PackageReference Include="MongoDB.Driver" />
+    <PackageReference Include="OpenFinance.Coletor.Pseudonimo" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- IHttpClientFactory dos adaptadores dos módulos, sem pacote novo. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
     <!-- O contrato vai embutido: o BFF não depende do caminho do repositório (research R1). -->

@@ -1,0 +1,372 @@
+using Backoffice.Bff.Dominio.Busca;
+
+namespace Backoffice.Bff.Dominio.Testes.Busca;
+
+// RN18 a RN25, RN14: semáforo, linha do tempo e o que dizer.
+public sealed class ResultadoTestes
+{
+    private static readonly DateTimeOffset Agora = new(2026, 11, 23, 12, 0, 0, TimeSpan.Zero); // 09:00 em Brasília
+    private const string Alfa = "org-alfa";
+    private const string Beta = "org-beta";
+    private const string Gama = "org-gama";
+
+    private static readonly Dictionary<string, string> Nomes = new() { [Alfa] = "Banco Alfa", [Beta] = "Banco Beta", [Gama] = "Banco Gama" };
+
+    private static ChamadaMedida Chamada(string familia, int? status, string banco = Alfa, string role = "CLIENT",
+        string outcome = "response", double horasAtras = 1, string origem = "counterparty") =>
+        new(role, Agora.AddHours(-horasAtras), familia, status, outcome, origem,
+            role == "CLIENT" ? "org-inst" : banco, role == "CLIENT" ? banco : "org-inst");
+
+    private static ConsentimentoDoColetor Consentimento(string status, string? banco = Alfa, string? motivo = null, string? por = null,
+        RecursoDoColetor[]? recursos = null, FluxoDoColetor[]? fluxos = null, string? nome = null, double horasAtras = 30) =>
+        new(banco, nome, status, por, motivo, Agora.AddHours(-horasAtras), recursos ?? [], fluxos ?? []);
+
+    private static RecursoDoColetor Recurso(string tipo, string status = "AVAILABLE") => new(tipo, status);
+
+    private static ResultadoDaBusca Montar(
+        IEnumerable<ConsentimentoDoColetor>? consentimentos = null,
+        IEnumerable<ChamadaMedida>? chamadas = null,
+        IEnumerable<ValidacaoDoMqd>? validacoes = null,
+        IEnumerable<string>? semInformacao = null,
+        bool soConta = false,
+        IReadOnlyDictionary<string, string>? nomes = null) =>
+        MontadorDoResultado.Montar(
+            new DadosDosModulos([.. consentimentos ?? []], [.. chamadas ?? []], [.. validacoes ?? []], nomes ?? Nomes, [.. semInformacao ?? []]),
+            soConta, Agora, LimitesDoSemaforo.Padrao);
+
+    private static ProdutoDoResultado Produto(ResultadoDaBusca r, string banco, string produto, Direcao direcao = Direcao.Trouxe) =>
+        r.Secoes.Single(s => s.Direcao == direcao).Bancos.Single(b => b.Banco == banco).Produtos.Single(p => p.Produto == produto);
+
+    [Fact]
+    public void Nada_encontrado()
+    {
+        var r = Montar();
+        Assert.Empty(r.Secoes);
+        Assert.Equal(Cor.Cinza, r.CorGeral);
+        Assert.False(r.InformacaoFaltando);
+        Assert.Equal("OD-10", r.OQueDizer.Codigo);
+    }
+
+    [Fact]
+    public void Banco_pediu_para_esperar()
+    {
+        var r = Montar(chamadas: [Chamada("credit-cards-accounts", 429, horasAtras: 22.75)]);
+        var cartao = Produto(r, "Banco Alfa", "Cartão de crédito");
+        Assert.Equal(Cor.Amarelo, cartao.Cor);
+        Assert.Equal("credit-cards-accounts", cartao.Familia);
+        Assert.Equal("O Banco Alfa pediu para esperarmos um pouco, porque recebeu pedidos demais ao mesmo tempo.", cartao.Motivo!.Texto);
+        Assert.Equal(
+            "Ontem às 10:15, o Banco Alfa pediu para esperarmos um pouco, porque recebeu pedidos demais ao mesmo tempo.",
+            r.LinhaDoTempo.Single().Texto);
+        Assert.Equal("OD-02", r.OQueDizer.Codigo);
+        Assert.Contains("Banco Alfa", r.OQueDizer.Texto, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Autorizacao_cancelada_deixa_todos_os_produtos_do_banco_vermelhos()
+    {
+        var r = Montar(consentimentos:
+        [
+            Consentimento("REJECTED", Beta, "CUSTOMER_MANUALLY_REVOKED", "USER",
+                [Recurso("ACCOUNT"), Recurso("CREDIT_CARD_ACCOUNT"), Recurso("OUTRO_TIPO")]),
+        ]);
+        var beta = r.Secoes.Single().Bancos.Single();
+        Assert.Equal(Cor.Vermelho, beta.Cor);
+        Assert.All(beta.Produtos, p => Assert.Equal(Cor.Vermelho, p.Cor));
+        Assert.Equal(2, beta.Produtos.Count);
+        // A mesma frase para os dois produtos vira uma só na linha do tempo.
+        Assert.Contains(r.LinhaDoTempo, f => f.Texto.Contains("o cliente cancelou a autorização de compartilhamento", StringComparison.Ordinal));
+        Assert.Single(r.LinhaDoTempo);
+        Assert.Equal("OD-05", r.OQueDizer.Codigo);
+    }
+
+    [Theory]
+    [InlineData("CUSTOMER_MANUALLY_REJECTED", "USER", "FR-04", "o cliente")]
+    [InlineData("CONSENT_EXPIRED", null, "FR-05", null)]
+    [InlineData("CONSENT_MAX_DATE_REACHED", null, "FR-06", null)]
+    [InlineData("CONSENT_TECHNICAL_ISSUE", "ASPSP", "FR-07", "o banco onde estão os dados")]
+    [InlineData("INTERNAL_SECURITY_REASON", "TPP", "FR-07", "o banco que recebe os dados")]
+    public void Motivos_da_recusa(string motivo, string? por, string codigo, string? quem)
+    {
+        var r = Montar(consentimentos: [Consentimento("REJECTED", Beta, motivo, por)]);
+        var frase = r.LinhaDoTempo.Single();
+        Assert.Equal(codigo, frase.Codigo);
+        Assert.Equal(Produtos.Autorizacao, frase.Produto);
+        if (quem is not null)
+        {
+            Assert.Contains(quem, frase.Texto, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Recusa_com_outra_autorizacao_no_lugar_nao_pesa()
+    {
+        var r = Montar(consentimentos:
+        [
+            Consentimento("REJECTED", Alfa, "CUSTOMER_MANUALLY_REVOKED", "USER", [Recurso("ACCOUNT")], horasAtras: 50),
+            Consentimento("AUTHORISED", Alfa, recursos: [Recurso("ACCOUNT")], horasAtras: 40),
+        ]);
+        var conta = Produto(r, "Banco Alfa", "Conta");
+        Assert.Equal(Cor.Verde, conta.Cor);
+        Assert.Equal("FR-02", conta.Motivo!.Codigo);
+        Assert.Equal(2, r.LinhaDoTempo.Count);
+        Assert.Equal("OD-01", r.OQueDizer.Codigo);
+    }
+
+    [Fact]
+    public void Estados_do_consentimento_e_dos_recursos()
+    {
+        var r = Montar(consentimentos:
+        [
+            Consentimento("AWAITING_AUTHORISATION", Alfa, recursos: [Recurso("LOAN", "PENDING_AUTHORISATION")]),
+            Consentimento("AUTHORISED", Beta, recursos: [Recurso("ACCOUNT", "UNAVAILABLE"), Recurso("FUND", "TEMPORARILY_UNAVAILABLE"), Recurso("OUTRO", "UNAVAILABLE")]),
+            Consentimento("DESCONHECIDO", Gama),
+            Consentimento("AUTHORISED", banco: null),
+        ]);
+        Assert.Equal(Cor.Amarelo, Produto(r, "Banco Alfa", "Empréstimo").Cor);
+        Assert.Equal(Cor.Vermelho, Produto(r, "Banco Beta", "Conta").Cor);
+        Assert.Equal(Cor.Amarelo, Produto(r, "Banco Beta", "Investimentos").Cor);
+        Assert.Equal(Cor.Cinza, Produto(r, "Banco Gama", Produtos.Autorizacao).Cor);
+        Assert.Null(Produto(r, "Banco Gama", Produtos.Autorizacao).Motivo);
+        Assert.Contains(r.LinhaDoTempo, f => f.Codigo == "FR-10");
+        Assert.Contains(r.LinhaDoTempo, f => f.Codigo == "FR-99");
+        Assert.True(r.InformacaoFaltando);
+        Assert.Equal("OD-05", CatalogoDeFrases.SituacaoDe("FR-25"));
+        Assert.Equal("OD-07", r.OQueDizer.Codigo);
+        Assert.EndsWith("Vimos também algo em mais 1 banco.", r.OQueDizer.Texto, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Fluxos_da_coleta()
+    {
+        var r = Montar(consentimentos:
+        [
+            Consentimento("AUTHORISED", Alfa, fluxos:
+            [
+                new FluxoDoColetor("accounts", "em_quarentena", Agora.AddHours(-2), 0),
+                new FluxoDoColetor("loans", "bloqueado", null, 0),
+                new FluxoDoColetor("financings", "ativo", Agora.AddHours(-1), 40),
+                new FluxoDoColetor("credit-cards-accounts", "ativo", Agora.AddHours(-1), 5),
+                new FluxoDoColetor("token", "bloqueado", null, 0),
+            ]),
+        ]);
+        Assert.Equal(Cor.Vermelho, Produto(r, "Banco Alfa", "Conta").Cor);
+        Assert.Equal(Cor.Vermelho, Produto(r, "Banco Alfa", "Empréstimo").Cor);
+        Assert.Equal(Cor.Amarelo, Produto(r, "Banco Alfa", "Financiamento").Cor);
+        Assert.Equal(Cor.Verde, Produto(r, "Banco Alfa", "Cartão de crédito").Cor);
+        Assert.Contains(r.LinhaDoTempo, f => f.Codigo == "FR-27");
+        Assert.Equal("OD-08", r.OQueDizer.Codigo);
+    }
+
+    [Fact]
+    public void Tudo_certo_vira_uma_frase_com_a_contagem()
+    {
+        var chamadas = Enumerable.Range(1, 5).Select(h => Chamada("accounts", 200, horasAtras: h)).ToList();
+        var r = Montar(consentimentos: [Consentimento("AUTHORISED", Alfa, recursos: [Recurso("ACCOUNT")])], chamadas: chamadas);
+        var conta = Produto(r, "Banco Alfa", "Conta");
+        Assert.Equal(Cor.Verde, conta.Cor);
+        Assert.Equal("Buscamos os dados de Conta no Banco Alfa 5 vezes e deu tudo certo.", conta.Motivo!.Texto);
+        var contagem = Assert.Single(r.LinhaDoTempo, f => f.Codigo == "FR-11");
+        Assert.Equal("Hoje, buscamos os dados de Conta no Banco Alfa 5 vezes e deu tudo certo.", contagem.Texto);
+        Assert.Equal(Cor.Verde, r.CorGeral);
+        Assert.False(r.InformacaoFaltando);
+        Assert.Equal("OD-01", r.OQueDizer.Codigo);
+    }
+
+    [Fact]
+    public void Dados_que_o_cliente_levou()
+    {
+        var r = Montar(chamadas:
+        [
+            Chamada("accounts", 200, Gama, "SERVER"),
+            Chamada("accounts", 200, Gama, "SERVER", horasAtras: 30),
+            Chamada("loans", 500, Gama, "SERVER"),
+            Chamada("loans", null, Gama, "SERVER", "timeout"),
+            Chamada("loans", 503, Gama, "SERVER", horasAtras: 2),
+            Chamada("financings", 429, Gama, "SERVER"),
+            Chamada("financings", 529, Gama, "SERVER"),
+            Chamada("invoice-financings", 423, Gama, "SERVER"),
+            Chamada("customers", 404, Gama, "SERVER"),
+            Chamada("customers", null, Gama, "SERVER", "connection-failure"),
+        ]);
+        var secao = Assert.Single(r.Secoes);
+        Assert.Equal(Direcao.Levou, secao.Direcao);
+        Assert.Equal("Banco Gama", secao.Bancos.Single().Banco);
+        Assert.Equal(Cor.Verde, Produto(r, "Banco Gama", "Conta", Direcao.Levou).Cor);
+        Assert.Equal(Cor.Vermelho, Produto(r, "Banco Gama", "Empréstimo", Direcao.Levou).Cor);
+        Assert.Equal(Cor.Amarelo, Produto(r, "Banco Gama", "Financiamento", Direcao.Levou).Cor);
+        Assert.Equal(Cor.Amarelo, Produto(r, "Banco Gama", "Antecipação de recebíveis", Direcao.Levou).Cor);
+        Assert.Equal(Cor.Amarelo, Produto(r, "Banco Gama", "Dados cadastrais", Direcao.Levou).Cor);
+        foreach (var codigo in new[] { "FR-40", "FR-41", "FR-42", "FR-43", "FR-99" })
+        {
+            Assert.Contains(r.LinhaDoTempo, f => f.Codigo == codigo);
+        }
+    }
+
+    [Theory]
+    [InlineData(529, "response", "counterparty", "FR-13")]
+    [InlineData(423, "response", "counterparty", "FR-14")]
+    [InlineData(null, "timeout", "counterparty", "FR-15")]
+    [InlineData(503, "response", "counterparty", "FR-16")]
+    [InlineData(502, "response", "intermediary", "FR-17")]
+    [InlineData(null, "connection-failure", "counterparty", "FR-18")]
+    [InlineData(401, "response", "counterparty", "FR-19")]
+    [InlineData(403, "response", "counterparty", "FR-19")]
+    [InlineData(404, "response", "counterparty", "FR-20")]
+    [InlineData(400, "response", "counterparty", "FR-21")]
+    [InlineData(422, "response", "counterparty", "FR-21")]
+    [InlineData(null, "cancelled-before-send", "counterparty", "FR-22")]
+    [InlineData(302, "response", "counterparty", "FR-99")]
+    [InlineData(null, "response", "counterparty", "FR-99")]
+    public void Codigo_de_cada_chamada_trazida(int? status, string outcome, string origem, string codigo)
+    {
+        var r = Montar(chamadas: [Chamada("accounts", status, outcome: outcome, origem: origem)]);
+        Assert.Equal(codigo, r.LinhaDoTempo.Single().Codigo);
+    }
+
+    [Fact]
+    public void Cancelada_nao_muda_a_cor_e_sem_frase_de_cor()
+    {
+        var r = Montar(chamadas: [Chamada("accounts", null, outcome: "cancelled-before-send")]);
+        Assert.Equal(Cor.Cinza, Produto(r, "Banco Alfa", "Conta").Cor);
+        Assert.Null(r.LinhaDoTempo.Single().Cor);
+        Assert.Equal("OD-09", r.OQueDizer.Codigo);
+    }
+
+    [Fact]
+    public void Tres_tentativas_sem_sucesso_e_vermelho()
+    {
+        var r = Montar(
+            consentimentos: [Consentimento("AUTHORISED", Alfa, recursos: [Recurso("ACCOUNT")])],
+            chamadas: [.. Enumerable.Range(1, 3).Select(h => Chamada("accounts", null, outcome: "timeout", horasAtras: h))]);
+        var conta = Produto(r, "Banco Alfa", "Conta");
+        Assert.Equal(Cor.Vermelho, conta.Cor);
+        Assert.Equal("FR-15", conta.Motivo!.Codigo);
+        Assert.Equal("OD-04", r.OQueDizer.Codigo);
+    }
+
+    [Fact]
+    public void Sucesso_abaixo_de_95_por_cento_e_amarelo()
+    {
+        var chamadas = Enumerable.Range(1, 9).Select(h => Chamada("accounts", 200, horasAtras: h)).Append(Chamada("accounts", 503, horasAtras: 0.5));
+        var conta = Produto(Montar(chamadas: chamadas), "Banco Alfa", "Conta");
+        Assert.Equal(Cor.Amarelo, conta.Cor);
+        Assert.Equal("FR-16", conta.Motivo!.Codigo);
+    }
+
+    [Fact]
+    public void Um_401_isolado_e_amarelo_pela_taxa()
+    {
+        var conta = Produto(Montar(chamadas: [Chamada("accounts", 401)]), "Banco Alfa", "Conta");
+        Assert.Equal(Cor.Amarelo, conta.Cor);
+        Assert.Equal("FR-19", conta.Motivo!.Codigo);
+    }
+
+    [Fact]
+    public void Chamada_fora_da_janela_so_vai_para_a_linha_do_tempo()
+    {
+        var r = Montar(chamadas: [Chamada("accounts", 429, horasAtras: 30)]);
+        Assert.Equal(Cor.Cinza, Produto(r, "Banco Alfa", "Conta").Cor);
+        Assert.Single(r.LinhaDoTempo);
+    }
+
+    [Fact]
+    public void Chamadas_sem_banco_ou_sem_produto_ficam_fora()
+    {
+        var r = Montar(chamadas:
+        [
+            new ChamadaMedida("CLIENT", Agora, "accounts", 200, "response", null, "org-inst", null),
+            new ChamadaMedida("SERVER", Agora, "accounts", 200, "response", null, null, "org-inst"),
+            Chamada("dcr", 200),
+        ]);
+        Assert.Empty(r.Secoes);
+    }
+
+    [Fact]
+    public void Validacao_invalida_do_mqd_e_amarelo()
+    {
+        var r = Montar(
+            chamadas: [Chamada("accounts", 200), Chamada("accounts", 200, Gama, "SERVER")],
+            validacoes:
+            [
+                new ValidacaoDoMqd("CLIENT", Agora.AddDays(-3), "accounts", "org-inst", Alfa, "invalid"),
+                new ValidacaoDoMqd("SERVER", Agora.AddDays(-1), "accounts", Gama, "org-inst", "invalid"),
+                new ValidacaoDoMqd("CLIENT", Agora, "accounts", "org-inst", Alfa, "valid"),
+                new ValidacaoDoMqd("CLIENT", Agora, "accounts", "org-inst", null, "invalid"),
+                new ValidacaoDoMqd("CLIENT", Agora, "token", "org-inst", Alfa, "invalid"),
+                new ValidacaoDoMqd("CLIENT", Agora.AddDays(-10), "loans", "org-inst", Alfa, "invalid"),
+            ]);
+        Assert.Equal(Cor.Amarelo, Produto(r, "Banco Alfa", "Conta").Cor);
+        Assert.Equal("FR-23", Produto(r, "Banco Alfa", "Conta").Motivo!.Codigo);
+        Assert.Equal(Cor.Amarelo, Produto(r, "Banco Gama", "Conta", Direcao.Levou).Cor);
+        Assert.Equal(Cor.Cinza, Produto(r, "Banco Alfa", "Empréstimo").Cor);
+        Assert.Contains(r.LinhaDoTempo, f => f.Codigo == "FR-44");
+    }
+
+    [Fact]
+    public void Modulo_sem_informacao_nunca_deixa_verde()
+    {
+        var r = Montar(chamadas: [Chamada("accounts", 200), Chamada("loans", 429)], semInformacao: ["mqd"]);
+        Assert.Equal(Cor.Cinza, Produto(r, "Banco Alfa", "Conta").Cor);
+        Assert.Equal(Cor.Amarelo, Produto(r, "Banco Alfa", "Empréstimo").Cor);
+        Assert.True(r.InformacaoFaltando);
+    }
+
+    [Fact]
+    public void Busca_por_conta_mostra_so_o_produto_conta()
+    {
+        var r = Montar(chamadas: [Chamada("accounts", 200), Chamada("credit-cards-accounts", 200)], soConta: true);
+        Assert.Equal(["Conta"], r.Secoes.Single().Bancos.Single().Produtos.Select(p => p.Produto));
+    }
+
+    [Fact]
+    public void Nome_do_banco_vem_do_cadastro_da_transmissora_ou_fica_generico()
+    {
+        var r = Montar(
+            consentimentos:
+            [
+                Consentimento("AUTHORISED", "org-delta", nome: "Banco Delta"),
+                Consentimento("AUTHORISED", "org-delta", nome: " "),
+                Consentimento("AUTHORISED", "org-sem-nome"),
+            ],
+            nomes: new Dictionary<string, string>());
+        var bancos = r.Secoes.Single().Bancos.Select(b => b.Banco).ToList();
+        Assert.Contains("Banco Delta", bancos);
+        Assert.Contains("Banco não identificado", bancos);
+    }
+
+    [Fact]
+    public void Pior_banco_primeiro_e_mais_bancos_no_texto()
+    {
+        var r = Montar(chamadas:
+        [
+            Chamada("accounts", 200, Alfa),
+            Chamada("accounts", 429, Beta),
+            Chamada("accounts", 423, Gama, horasAtras: 2),
+            Chamada("loans", 503, Gama),
+        ]);
+        var bancos = r.Secoes.Single().Bancos.Select(b => b.Banco).ToList();
+        Assert.Equal("Banco Alfa", bancos[^1]);
+        Assert.Equal(Cor.Amarelo, r.CorGeral);
+        Assert.EndsWith("Vimos também algo em mais 1 banco.", r.OQueDizer.Texto, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Linha_do_tempo_tem_no_maximo_50_frases()
+    {
+        var chamadas = Enumerable.Range(1, 60).Select(d => Chamada("accounts", 200, horasAtras: (d * 24) + 1));
+        var r = Montar(chamadas: chamadas);
+        Assert.Equal(50, r.LinhaDoTempo.Count);
+        Assert.True(r.TemMais);
+        Assert.True(r.LinhaDoTempo[0].Quando > r.LinhaDoTempo[1].Quando);
+        Assert.Equal(Cor.Cinza, Produto(r, "Banco Alfa", "Conta").Cor);
+    }
+
+    [Fact]
+    public void Recusa_nulos()
+    {
+        Assert.Throws<ArgumentNullException>(() => MontadorDoResultado.Montar(null!, false, Agora, LimitesDoSemaforo.Padrao));
+        Assert.Throws<ArgumentNullException>(() =>
+            MontadorDoResultado.Montar(new DadosDosModulos([], [], [], Nomes, []), false, Agora, null!));
+    }
+}

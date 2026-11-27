@@ -24,6 +24,8 @@ internal static class RotasDoContrato
     private static readonly Dictionary<string, Func<HttpContext, Task<object>>> Implementadas = new(StringComparer.Ordinal)
     {
         ["obterEu"] = ObterEu,
+        ["buscarCliente"] = RotasDaBusca.Buscar,
+        ["obterBusca"] = RotasDaBusca.Reabrir,
         ["saudeVivo"] = _ => Task.FromResult<object>(Results.Ok()),
         ["saudePronto"] = SaudePronto,
     };

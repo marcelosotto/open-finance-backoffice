@@ -117,6 +117,7 @@ Funcionalidade: Atendimento ao cliente
     Então ela deve ver "Muitas buscas seguidas. Aguarde alguns minutos."
 
   # RN28
+  @ignore @spec-003
   Cenário: Escalar para Engenharia
     Dado um resultado de busca aberto
     Quando Bruna clica em "Escalar para Engenharia" com a observação "Cliente ligou duas vezes"
@@ -125,12 +126,14 @@ Funcionalidade: Atendimento ao cliente
     E o texto não deve conter CPF, CNPJ, conta, pseudônimo nem identificador técnico
 
   # RN29
+  @ignore @spec-003
   Cenário: Observação com documento
     Quando Bruna escala com a observação "CPF 123.456.789-09 ligou"
     Então ela deve ver "Não escreva documento nem conta na observação"
     E nenhum caso deve ser guardado
 
   # RN30
+  @ignore @spec-003
   Cenário: Escalar duas vezes
     Dado que Bruna já escalou este caso hoje às 09:40
     Quando ela clica em "Escalar para Engenharia" de novo

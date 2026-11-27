@@ -1,0 +1,23 @@
+{
+  "GET /api/v1/participantes": {
+    "status": 200,
+    "corpo": {
+      "itens": [
+        { "organisationId": "a1a1a1a1-0000-4000-8000-000000000001", "nome": "Banco Alfa", "papeis": ["DADOS"] },
+        { "organisationId": "b2b2b2b2-0000-4000-8000-000000000002", "nome": "Banco Beta", "papeis": ["DADOS"] },
+        { "organisationId": "c3c3c3c3-0000-4000-8000-000000000003", "nome": "Banco Gama", "papeis": ["DADOS"] }
+      ]
+    }
+  },
+  "POST /api/v1/chamadas/consultas": {
+    "status": 200,
+    "corpo": {
+      "itens": [
+        { "eventId": "e1", "fapiInteractionId": "8f2b6d1e-4c3a-4b8e-9f5d-2a1c7e9b0d34", "role": "CLIENT", "source": "coleta", "timestamp": "{{agora-20h}}", "processTimespan": 310, "httpMethod": "GET", "endpoint": "/credit-cards-accounts/v2/accounts", "family": "credit-cards-accounts", "statusCode": 429, "outcome": "response", "statusOrigin": "counterparty", "attempt": 1, "clientOrgId": "d4d4d4d4-0000-4000-8000-000000000004", "serverOrgId": "a1a1a1a1-0000-4000-8000-000000000001", "additionalInfo": { "consentId": "urn:bancoalfa:C1DD33123", "errorCodes": ["TOO_MANY_REQUESTS"] } },
+        { "eventId": "e2", "fapiInteractionId": "1c0f5e7a-2b3d-4c5e-8f9a-0b1c2d3e4f50", "role": "CLIENT", "source": "coleta", "timestamp": "{{agora-3h}}", "processTimespan": 180, "httpMethod": "GET", "endpoint": "/accounts/v2/accounts", "family": "accounts", "statusCode": 200, "outcome": "response", "statusOrigin": "counterparty", "attempt": 1, "clientOrgId": "d4d4d4d4-0000-4000-8000-000000000004", "serverOrgId": "a1a1a1a1-0000-4000-8000-000000000001", "additionalInfo": { "consentId": "urn:bancoalfa:C1DD33123" } },
+        { "eventId": "e3", "fapiInteractionId": "2d1a6f8b-3c4e-4d6f-9a0b-1c2d3e4f5061", "role": "CLIENT", "source": "coleta", "timestamp": "{{agora-2h}}", "processTimespan": 175, "httpMethod": "GET", "endpoint": "/accounts/v2/accounts", "family": "accounts", "statusCode": 200, "outcome": "response", "statusOrigin": "counterparty", "attempt": 1, "clientOrgId": "d4d4d4d4-0000-4000-8000-000000000004", "serverOrgId": "a1a1a1a1-0000-4000-8000-000000000001", "additionalInfo": { "consentId": "urn:bancoalfa:C1DD33123" } },
+        { "eventId": "e4", "fapiInteractionId": "3e2b7a9c-4d5f-4e7a-8b1c-2d3e4f506172", "role": "SERVER", "source": "trafego", "timestamp": "{{agora-5h}}", "processTimespan": 140, "httpMethod": "GET", "endpoint": "/accounts/v2/accounts", "family": "accounts", "statusCode": 200, "outcome": "response", "statusOrigin": "counterparty", "attempt": 1, "clientOrgId": "c3c3c3c3-0000-4000-8000-000000000003", "serverOrgId": "d4d4d4d4-0000-4000-8000-000000000004", "additionalInfo": {} }
+      ]
+    }
+  }
+}
