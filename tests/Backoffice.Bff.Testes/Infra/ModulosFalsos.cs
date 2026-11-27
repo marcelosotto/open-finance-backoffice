@@ -45,6 +45,17 @@ public sealed class ModulosFalsos
 
     public List<JsonObject> BancosDoSimulador { get; } = [];
 
+    /// <summary>O catálogo de perfis de comportamento do Simulador: nome e comportamento.</summary>
+    public List<JsonObject> PerfisDeComportamento { get; } =
+    [
+        new() { ["nome"] = "estavel", ["comportamento"] = new JsonObject { ["taxaDeErroPct"] = 0.2 } },
+        new() { ["nome"] = "lento", ["comportamento"] = new JsonObject { ["taxaDeErroPct"] = 0.5, ["pesosPorStatus"] = new JsonObject { ["504"] = 1 }, ["janela"] = null } },
+        new() { ["nome"] = "instavel", ["comportamento"] = new JsonObject { ["taxaDeErroPct"] = 8, ["pesosPorStatus"] = new JsonObject { ["500"] = 1, ["504"] = 1 } } },
+    ];
+
+    /// <summary>O Simulador recusa toda mudança de banco (por exemplo, banco inativo).</summary>
+    public bool SimuladorRecusa { get; set; }
+
     public HttpMessageHandler Manipulador(string modulo) => new Falso(this, modulo);
 
     private sealed class Falso(ModulosFalsos modulos, string modulo) : HttpMessageHandler
@@ -68,6 +79,11 @@ public sealed class ModulosFalsos
 
             var estado = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["estado"];
 
+            if (modulo == "simulador" && !modulos.SimuladorFora && BancoSimulado(request.Method.Method, caminho, corpo) is { } doBanco)
+            {
+                return doBanco;
+            }
+
             return (modulo, caminho) switch
             {
                 ("coletor", "/api/v1/consentimentos/consultas") => Pagina(modulos.Consentimentos),
@@ -82,13 +98,94 @@ public sealed class ModulosFalsos
                 ("coletor", "/api/v1/fluxos") => Pagina([.. modulos.Fluxos.Where(f => f["estado"]!.GetValue<string>() == estado)]),
                 ("simulador", _) when modulos.SimuladorFora => Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }),
                 ("simulador", "/admin/instituicoes") => Lista(modulos.BancosDoSimulador),
-                ("simulador", "/admin/perfis-de-comportamento" or "/admin/massa/perfis" or "/admin/cenarios/regras" or "/admin/cenarios/pacotes") => Lista([]),
+                ("simulador", "/admin/perfis-de-comportamento") => Lista(modulos.PerfisDeComportamento),
+                ("simulador", "/admin/massa/perfis" or "/admin/cenarios/regras" or "/admin/cenarios/pacotes" or "/admin/cenarios/anomalias") => Lista([]),
                 _ => Resposta(HttpStatusCode.NotFound, new JsonObject { ["status"] = 404 }),
             };
         }
 
         private static HttpResponseMessage Pagina(List<JsonObject> itens) =>
             Resposta(HttpStatusCode.OK, new JsonObject { ["itens"] = new JsonArray([.. itens.Select(i => (JsonNode)i.DeepClone())]), ["proximoCursor"] = null });
+
+        // Como no Simulador de verdade: o perfil não se edita; o comportamento, sim.
+        private static readonly HashSet<string> CamposEditaveis = ["nome", "marca", "publico", "produtos", "comportamento", "limites"];
+
+        /// <summary>Um banco do Simulador com estado: ler, mudar o perfil e ligar ou desligar anomalia (S-01).</summary>
+        private HttpResponseMessage? BancoSimulado(string metodo, string caminho, string corpo)
+        {
+            var partes = caminho.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            JsonObject? Banco(string endereco) => modulos.BancosDoSimulador.FirstOrDefault(b => b["endereco"]!.GetValue<string>() == endereco);
+
+            if (partes is ["admin", "instituicoes", var endereco])
+            {
+                if (Banco(endereco) is not { } banco)
+                {
+                    return Resposta(HttpStatusCode.NotFound, new JsonObject { ["erros"] = new JsonArray("instituição não encontrada") });
+                }
+
+                if (metodo == "PATCH")
+                {
+                    var alteracao = JsonNode.Parse(corpo)!.AsObject();
+                    var naoEditaveis = alteracao.Select(c => c.Key).Where(c => !CamposEditaveis.Contains(c)).ToList();
+                    if (naoEditaveis.Count > 0 || modulos.SimuladorRecusa)
+                    {
+                        var erro = modulos.SimuladorRecusa ? "instituição inativa" : $"campos não editáveis: {string.Join(", ", naoEditaveis)}";
+                        return Resposta(HttpStatusCode.UnprocessableEntity, new JsonObject { ["erros"] = new JsonArray(erro) });
+                    }
+
+                    // Como o real, grava com as chaves em outra ordem: o BFF não pode depender da ordem.
+                    var comportamento = banco["comportamento"] as JsonObject ?? [];
+                    Mesclar(comportamento, alteracao["comportamento"] as JsonObject ?? []);
+                    banco["comportamento"] = Invertido(comportamento);
+                }
+
+                return Resposta(HttpStatusCode.OK, (JsonObject)banco.DeepClone());
+            }
+
+            if (partes is ["admin", "cenarios", "anomalias", var doBanco, var nome, var acao] && metodo == "POST" && Banco(doBanco) is { } alvo)
+            {
+                var ligadas = alvo["anomaliasLigadas"]!.AsArray();
+                var existe = ligadas.Any(a => a!.GetValue<string>() == nome);
+                if (acao == "ligar" && !existe)
+                {
+                    ligadas.Add(nome);
+                }
+                else if (acao == "desligar" && existe)
+                {
+                    ligadas.Remove(ligadas.First(a => a!.GetValue<string>() == nome));
+                }
+
+                return Resposta(HttpStatusCode.OK, new JsonObject { ["banco"] = doBanco, ["nome"] = nome, ["ligada"] = acao == "ligar" });
+            }
+
+            return null;
+        }
+
+        /// <summary>JSON Merge Patch (RFC 7386), como o Simulador: null apaga a chave.</summary>
+        private static void Mesclar(JsonObject alvo, JsonObject patch)
+        {
+            foreach (var (chave, valor) in patch.ToList())
+            {
+                if (valor is null)
+                {
+                    alvo.Remove(chave);
+                }
+                else if (valor is JsonObject filho && alvo[chave] is JsonObject atual)
+                {
+                    Mesclar(atual, filho);
+                }
+                else
+                {
+                    alvo[chave] = valor.DeepClone();
+                }
+            }
+        }
+
+        private static JsonNode? Invertido(JsonNode? no) => no switch
+        {
+            JsonObject objeto => new JsonObject(objeto.Reverse().Select(p => KeyValuePair.Create(p.Key, Invertido(p.Value)))),
+            _ => no?.DeepClone(),
+        };
 
         private static HttpResponseMessage Lista(List<JsonObject> itens) => new(HttpStatusCode.OK)
         {

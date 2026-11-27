@@ -32,6 +32,9 @@ internal static class RotasDoContrato
         ["listarBancosSimulados"] = RotasDaColeta.BancosSimulados,
         ["listarPerfisDoSimulador"] = RotasDaColeta.PerfisDoSimulador,
         ["listarCenariosDoSimulador"] = RotasDaColeta.CenariosDoSimulador,
+        ["obterItemDeConfiguracao"] = RotasDaConfiguracao.Obter,
+        ["alterarItemDeConfiguracao"] = RotasDaConfiguracao.Alterar,
+        ["listarAuditoria"] = RotasDaConfiguracao.Auditoria,
         ["saudeVivo"] = _ => Task.FromResult<object>(Results.Ok()),
         ["saudePronto"] = SaudePronto,
     };

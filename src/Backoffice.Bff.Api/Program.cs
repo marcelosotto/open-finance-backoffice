@@ -68,6 +68,9 @@ builder.Services.AddSingleton<ClienteDosModulos>();
 builder.Services.AddSingleton<ISaudeDosModulos, SaudeHttp>();
 builder.Services.AddSingleton<SituacaoDaPlataformaServico>();
 
+// Mudança dos bancos do Simulador com auditoria (spec 004).
+builder.Services.AddSingleton<RepositorioDeAuditoria>();
+
 var app = builder.Build();
 
 // A configuração completa só existe depois do Build (inclusive a dos testes).

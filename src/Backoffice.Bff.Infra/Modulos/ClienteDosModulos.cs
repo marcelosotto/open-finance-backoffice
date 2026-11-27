@@ -19,7 +19,8 @@ public sealed class ClienteDosModulos(IHttpClientFactory clientes, OpcoesDosModu
     public bool Configurado(string modulo) => clientes.CreateClient(modulo).BaseAddress is not null;
 
     public async Task<(HttpStatusCode? Status, JsonNode? Json)> Enviar(
-        string modulo, HttpMethod metodo, string caminho, JsonNode? corpo, QuemPede quem, CancellationToken cancelamento)
+        string modulo, HttpMethod metodo, string caminho, JsonNode? corpo, QuemPede quem, CancellationToken cancelamento,
+        IReadOnlyDictionary<string, string>? extras = null)
     {
         ArgumentNullException.ThrowIfNull(quem);
         var cliente = clientes.CreateClient(modulo);
@@ -41,6 +42,11 @@ public sealed class ClienteDosModulos(IHttpClientFactory clientes, OpcoesDosModu
         if (quem.CorrelationId is not null)
         {
             pedido.Headers.Add("X-Correlation-Id", quem.CorrelationId);
+        }
+
+        foreach (var (nome, valor) in extras ?? new Dictionary<string, string>())
+        {
+            pedido.Headers.TryAddWithoutValidation(nome, valor);
         }
 
         if (corpo is not null)

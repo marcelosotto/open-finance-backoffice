@@ -76,12 +76,22 @@ internal static class Problemas
     public static IResult SimuladorAusente(HttpContext contexto) => Criar(contexto, 404,
         "urn:backoffice:simulador-ausente", "O Simulador não existe neste ambiente.");
 
+    public static IResult VersaoMudou(HttpContext contexto) => Criar(contexto, 412,
+        "urn:backoffice:versao-mudou", "Alguém mudou este item antes de você. Recarregue para ver o valor atual.");
+
+    public static IResult SemVersao(HttpContext contexto) => Criar(contexto, 428,
+        "urn:backoffice:sem-versao", "Recarregue o item para ver o valor atual antes de mudar.");
+
+    /// <summary>422 quando o módulo dono recusa; a mensagem dele vai em <c>detail</c> (RN35).</summary>
+    public static IResult RecusadaPeloModulo(HttpContext contexto, string titulo, string? detalhe) => Criar(contexto, 422,
+        "urn:backoffice:recusada-pelo-modulo", titulo, detalhe: detalhe);
+
     public static IResult BuscaVencida(HttpContext contexto) => Criar(contexto, 404,
         "urn:backoffice:busca-vencida", "Esta busca venceu. Faça a busca de novo.");
 
-    private static IResult Criar(HttpContext contexto, int status, string tipo, string titulo, IReadOnlyList<ErroDoProblema>? erros = null) =>
+    private static IResult Criar(HttpContext contexto, int status, string tipo, string titulo, IReadOnlyList<ErroDoProblema>? erros = null, string? detalhe = null) =>
         Results.Json(
-            new Problema(tipo, titulo, status, Correlacao.Ler(contexto), Errors: erros),
+            new Problema(tipo, titulo, status, Correlacao.Ler(contexto), detalhe, erros),
             Json,
             TipoDeConteudo,
             status);
