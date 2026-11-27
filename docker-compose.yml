@@ -26,6 +26,16 @@ services:
       mongo-bff:
         condition: service_healthy
 
+  # As telas em React (ADR-010), montadas do repositório do portal, ao lado deste (../open-finance-portal).
+  # O portal só fala com o BFF: o nginx dele repassa /v1 para bff:8090.
+  portal:
+    build: ../open-finance-portal
+    image: open-finance-portal:local
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      - bff
+
   mongo-bff:
     image: mongo:8.0
     environment:
