@@ -1,6 +1,6 @@
 # Execução local
 
-O back-office roda 100% local com `docker compose` ([PR10](../00-visao-geral/premissas.md#pr10), [RNF08](../01-requisitos/requisitos.md#rnf08), [ADR-006](../05-adr/ADR-006-stack-e-execucao-local.md)). Este documento descreve o ambiente; o arquivo `docker-compose.yml` nasce na primeira spec ([sequência de specs](../07-gerenciamento/sequencia-de-specs.md)).
+O back-office roda 100% local com `docker compose` ([PR10](../00-visao-geral/premissas.md#pr10), [RNF08](../01-requisitos/requisitos.md#rnf08), [ADR-006](../05-adr/ADR-006-stack-e-execucao-local.md)). Este documento descreve o ambiente; o [`docker-compose.yml`](../../docker-compose.yml) nasceu na spec 001 (`specs/001-fundacao-e-perfis`).
 
 ## O que sobe
 | Serviço | Papel | Porta no host |
@@ -35,7 +35,7 @@ O Swagger UI tem os dois cabeçalhos como parâmetros de segurança, para escolh
 No local, o componente de pseudônimo usa uma **chave falsa fixa**, a mesma da biblioteca de captura no local, com a versão `local-1` ([ADR-005](../05-adr/ADR-005-pseudonimo-na-busca.md)). Assim, o HMAC calculado na busca bate com o dos eventos gerados contra o Simulador.
 
 ## Esboço do compose
-Ilustrativo. Os nomes e as versões finais entram na spec 001.
+O arquivo real é o [`docker-compose.yml`](../../docker-compose.yml) da raiz. Diferenças do esboço abaixo: o Simulador tem o MongoDB e o Redis próprios (`mongo-simulador`, `redis-simulador`) e sobe com a receptora padrão "Instituição A"; os dublês são uma imagem só (`tools/Backoffice.Dubles`), cada um com o contrato do módulo copiado em `dubles/contratos/`. O BFF recusa subir com `Bff__ModoLocal=true` fora de `Bff__Ambiente=local`, e fora do local exige `Bff__Identidade__ChaveDeAssinatura`.
 
 ```yaml
 services:

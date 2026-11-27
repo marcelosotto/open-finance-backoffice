@@ -12,6 +12,9 @@ info:
       Fora da lista, 403 (RN03).
     - `x-classe` em cada propriedade de resposta: `agregado`, `cliente`, `tecnico`, `corpo`, `corpo-bruto`
       ou `configuracao`. O BFF corta da resposta a classe que o perfil não vê (RN03, ADR-004).
+      O corte vale para as respostas 2xx; as de erro (`Problema`) são escritas pelo próprio BFF.
+    - `x-sem-corte: true` na operação: a resposta descreve o próprio usuário e a matriz, sem dado de
+      módulo, e não passa pelo corte por campo (só `GET /v1/eu`; spec 001).
     - `x-rota-no-modulo`: as rotas finais dos módulos que a operação usa, dos contratos publicados por eles
       (Validador MQD `openapi/validador-mqd.yaml`, commit 6e03070; Validador PCM `openapi/validador-pcm.yaml`,
       commit 30ca249; Coletor `openapi/coletor-operacao.yaml`, commit 34658d4; Simulador, administração na
@@ -57,6 +60,7 @@ paths:
       tags: [Comum]
       operationId: obterEu
       summary: Usuário, perfis, menus e ações liberados (RN04)
+      x-sem-corte: true
       x-perfis: [atendimento, configuracao, engenharia]
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -1952,7 +1956,7 @@ components:
                   properties:
                     codigo: { type: string, examples: [T01, T25], x-classe: agregado }
                     nome: { type: string, x-classe: agregado }
-                    acoes: { type: array, items: { type: string, enum: [ver, fazer, propor, aprovar] }, x-classe: agregado }
+                    acoes: { type: array, items: { type: string, enum: [ver, fazer, alterar] }, x-classe: agregado }
 
     NovaBusca:
       type: object

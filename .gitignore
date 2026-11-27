@@ -12,3 +12,8 @@ Thumbs.db
 # Estado local do Claude Code
 .claude/settings.local.json
 .claude/worktrees/
+
+# Build do .NET
+bin/
+obj/
+TestResults/
