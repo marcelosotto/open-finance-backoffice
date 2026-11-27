@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\Backoffice.Bff.Aplicacao\Backoffice.Bff.Aplicacao.csproj" />
+    <ProjectReference Include="..\Backoffice.Bff.Dominio\Backoffice.Bff.Dominio.csproj" />
+    <ProjectReference Include="..\Backoffice.Bff.Infra\Backoffice.Bff.Infra.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Backoffice.Bff.Testes" />
+  </ItemGroup>
+</Project>

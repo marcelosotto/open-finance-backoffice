@@ -1,0 +1,102 @@
+# Ambiente local do back-office (RNF08, docs/02-arquitetura/execucao-local.md, spec 001).
+#   docker compose --profile dubles up --build -d
+# O Simulador é montado do repositório dele, ao lado deste (../open-finance-simulator), sem mudança nele.
+services:
+  bff:
+    build: .
+    image: backoffice-bff:local
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      Bff__Ambiente: local
+      Bff__ModoLocal: "true"
+      Bff__Mongo__Conexao: mongodb://mongo-bff:27017
+      Bff__Modulos__Mqd__Url: http://mqd:8080
+      Bff__Modulos__Pcm__Url: http://pcm:8080
+      Bff__Modulos__Coletor__Url: http://coletor:8080
+      Bff__Modulos__Simulador__Url: http://simulador:8081
+      Bff__CorpoBruto__Habilitado: "false" # até o jurídico aprovar (Q03)
+    depends_on:
+      mongo-bff:
+        condition: service_healthy
+
+  mongo-bff:
+    image: mongo:8.0
+    environment:
+      # O MongoDB 8.0 recusa iniciar em kernel novo com cache por CPU (SERVER-121912).
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
+    volumes:
+      - dados-mongo-bff:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  simulador:
+    build: ../open-finance-simulator
+    image: open-finance-simulator:local
+    ports:
+      # APIs Open Finance dos bancos simulados. Com a 8080 da máquina ocupada:
+      #   SIMULADOR_PORTA=18080 docker compose --profile dubles up -d
+      - "${SIMULADOR_PORTA:-8080}:8080"
+      - "127.0.0.1:8081:8081" # Administração, que o BFF chama
+    environment:
+      Simulador__Mongo__Conexao: mongodb://mongo-simulador:27017
+      Simulador__Redis__Conexao: redis-simulador:6379
+      Simulador__MarcaDoAmbiente: hml
+      # Nome fictício da receptora padrão (PR11).
+      Simulador__ReceptoraPadrao__Nome: Instituição A
+    depends_on:
+      mongo-simulador:
+        condition: service_healthy
+      redis-simulador:
+        condition: service_healthy
+
+  mongo-simulador:
+    image: mongo:8.0
+    environment:
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
+    volumes:
+      - dados-mongo-simulador:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis-simulador:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Perfil "dubles": servidores falsos montados dos contratos publicados pelos módulos.
+  coletor:
+    profiles: ["dubles"]
+    build:
+      context: .
+      dockerfile: tools/Backoffice.Dubles/Dockerfile
+    image: dubles-dos-modulos:local
+    environment:
+      Dubles__Contrato: /contratos/coletor-operacao.yaml
+
+  mqd:
+    profiles: ["dubles"]
+    image: dubles-dos-modulos:local
+    depends_on: [coletor]
+    environment:
+      Dubles__Contrato: /contratos/validador-mqd.yaml
+
+  pcm:
+    profiles: ["dubles"]
+    image: dubles-dos-modulos:local
+    depends_on: [coletor]
+    environment:
+      Dubles__Contrato: /contratos/validador-pcm.yaml
+
+volumes:
+  dados-mongo-bff:
+  dados-mongo-simulador:

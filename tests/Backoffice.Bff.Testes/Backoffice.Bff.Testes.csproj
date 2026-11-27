@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- O Reqnroll usa a cultura pt do .feature. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Backoffice.Bff.Api\Backoffice.Bff.Api.csproj" />
+    <ProjectReference Include="..\..\tools\Backoffice.Dubles\Backoffice.Dubles.csproj" Aliases="dubles" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Reqnroll.xunit.v3" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Testcontainers.MongoDb" />
+  </ItemGroup>
+  <ItemGroup>
+    <ReqnrollFeatureFiles Include="..\..\docs\01-requisitos\gherkin\perfis-e-matriz.feature" Link="Features\perfis-e-matriz.feature" />
+    <None Include="reqnroll.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\dubles\contratos\*.yaml" Link="contratos\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Backoffice.Bff.Dominio/Backoffice.Bff.Dominio.csproj" />
+    <Project Path="src/Backoffice.Bff.Aplicacao/Backoffice.Bff.Aplicacao.csproj" />
+    <Project Path="src/Backoffice.Bff.Infra/Backoffice.Bff.Infra.csproj" />
+    <Project Path="src/Backoffice.Bff.Api/Backoffice.Bff.Api.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Backoffice.Dubles/Backoffice.Dubles.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Backoffice.Bff.Dominio.Testes/Backoffice.Bff.Dominio.Testes.csproj" />
+    <Project Path="tests/Backoffice.Bff.Testes/Backoffice.Bff.Testes.csproj" />
+  </Folder>
+</Solution>

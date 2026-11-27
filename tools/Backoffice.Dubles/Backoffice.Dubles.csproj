@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Backoffice.Bff.Aplicacao\Backoffice.Bff.Aplicacao.csproj" />
+    <ProjectReference Include="..\..\src\Backoffice.Bff.Infra\Backoffice.Bff.Infra.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Backoffice.Bff.Testes" />
+  </ItemGroup>
+</Project>
