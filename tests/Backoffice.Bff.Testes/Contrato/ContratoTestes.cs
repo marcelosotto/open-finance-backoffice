@@ -176,10 +176,32 @@ public sealed class CortePorPerfilTestes
 // contracts/dubles.md: o dublê responde pelo contrato do módulo.
 public sealed class DubleTestes
 {
-    private sealed class FabricaDoDuble(string contrato) : WebApplicationFactory<dubles::Program>
+    private sealed class FabricaDoDuble(string contrato, string? respostas = null) : WebApplicationFactory<dubles::Program>
     {
-        protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
             builder.UseSetting("Dubles:Contrato", Path.Combine(AppContext.BaseDirectory, "contratos", contrato));
+            if (respostas is not null)
+            {
+                builder.UseSetting("Dubles:Respostas", Path.Combine(AppContext.BaseDirectory, "respostas", respostas));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Responde_pelo_arquivo_com_datas_relativas()
+    {
+        await using var fabrica = new FabricaDoDuble("validador-pcm.yaml", "pcm.json");
+        var cliente = fabrica.CreateClient();
+        using var corpo = new StringContent("{}", System.Text.Encoding.UTF8, "application/json");
+        using var resposta = await cliente.PostAsync(new Uri("/api/v1/chamadas/consultas", UriKind.Relative), corpo, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+        var texto = await resposta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("{{", texto, StringComparison.Ordinal);
+        var quando = DateTimeOffset.Parse(JsonNode.Parse(texto)!["itens"]![0]!["timestamp"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture);
+        Assert.InRange(DateTimeOffset.UtcNow - quando, TimeSpan.FromHours(19), TimeSpan.FromHours(21));
+        using var nomes = await cliente.GetAsync(new Uri("/api/v1/participantes", UriKind.Relative), TestContext.Current.CancellationToken);
+        Assert.Contains("Banco Alfa", await nomes.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Theory]

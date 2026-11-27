@@ -12,7 +12,12 @@ internal sealed record Problema(
     [property: JsonPropertyName("title")] string Title,
     [property: JsonPropertyName("status")] int Status,
     [property: JsonPropertyName("correlationId")] string? CorrelationId,
-    [property: JsonPropertyName("detail")] string? Detail = null);
+    [property: JsonPropertyName("detail")] string? Detail = null,
+    [property: JsonPropertyName("errors")] IReadOnlyList<ErroDoProblema>? Errors = null);
+
+internal sealed record ErroDoProblema(
+    [property: JsonPropertyName("campo")] string Campo,
+    [property: JsonPropertyName("mensagem")] string Mensagem);
 
 /// <summary>Os problemas do BFF, com as frases dos estados comuns (docs/08-telas/estados-comuns.md).</summary>
 internal static class Problemas
@@ -48,9 +53,23 @@ internal static class Problemas
     public static IResult NaoPronto(HttpContext contexto) => Criar(contexto, 503,
         "urn:backoffice:nao-pronto", "Não conseguimos carregar esta tela agora. Tente de novo em alguns minutos.");
 
-    private static IResult Criar(HttpContext contexto, int status, string tipo, string titulo) =>
+    /// <summary>422 da busca (RN10): a frase geral em <c>title</c> e a do campo em <c>errors</c> (T01).</summary>
+    public static IResult Invalido(HttpContext contexto, IEnumerable<ErroDoProblema> erros) => Criar(contexto, 422,
+        "urn:backoffice:invalido", "Confira o número digitado", [.. erros]);
+
+    public static IResult MuitasBuscas(HttpContext contexto, TimeSpan tenteEm)
+    {
+        ArgumentNullException.ThrowIfNull(contexto);
+        contexto.Response.Headers.RetryAfter = ((int)Math.Ceiling(tenteEm.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return Criar(contexto, 429, "urn:backoffice:muitas-buscas", "Muitas buscas seguidas. Aguarde alguns minutos.");
+    }
+
+    public static IResult BuscaVencida(HttpContext contexto) => Criar(contexto, 404,
+        "urn:backoffice:busca-vencida", "Esta busca venceu. Faça a busca de novo.");
+
+    private static IResult Criar(HttpContext contexto, int status, string tipo, string titulo, IReadOnlyList<ErroDoProblema>? erros = null) =>
         Results.Json(
-            new Problema(tipo, titulo, status, Correlacao.Ler(contexto)),
+            new Problema(tipo, titulo, status, Correlacao.Ler(contexto), Errors: erros),
             Json,
             TipoDeConteudo,
             status);

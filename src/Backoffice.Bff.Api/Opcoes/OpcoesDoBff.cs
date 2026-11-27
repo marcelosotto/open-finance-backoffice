@@ -52,6 +52,8 @@ internal sealed class OpcoesDeIdentidade
 internal sealed class OpcoesDoMongo
 {
     public string Conexao { get; set; } = "mongodb://localhost:27017";
+
+    public string Banco { get; set; } = "backoffice";
 }
 
 internal sealed class OpcoesDosModulos

@@ -1,0 +1,9 @@
+{
+  "POST /api/v1/validacoes/consultas": {
+    "status": 200,
+    "corpo": {
+      "itens": [],
+      "proximoCursor": null
+    }
+  }
+}

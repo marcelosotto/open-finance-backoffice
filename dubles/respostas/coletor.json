@@ -1,0 +1,33 @@
+{
+  "POST /api/v1/consentimentos/consultas": {
+    "status": 200,
+    "corpo": {
+      "itens": [
+        {
+          "consentId": "urn:bancoalfa:C1DD33123",
+          "transmissora": { "organisationId": "a1a1a1a1-0000-4000-8000-000000000001", "nome": "Banco Alfa" },
+          "status": "AUTHORISED",
+          "rejection": null,
+          "permissions": ["ACCOUNTS_READ", "CREDIT_CARDS_ACCOUNTS_READ"],
+          "atualizadoEm": "{{agora-6d}}",
+          "recursos": [
+            { "resourceId": "r-alfa-conta", "type": "ACCOUNT", "status": "AVAILABLE" },
+            { "resourceId": "r-alfa-cartao", "type": "CREDIT_CARD_ACCOUNT", "status": "AVAILABLE" }
+          ],
+          "fluxos": []
+        },
+        {
+          "consentId": "urn:bancobeta:B7731",
+          "transmissora": { "organisationId": "b2b2b2b2-0000-4000-8000-000000000002", "nome": "Banco Beta" },
+          "status": "REJECTED",
+          "rejection": { "rejectedBy": "USER", "reason": { "code": "CUSTOMER_MANUALLY_REVOKED" } },
+          "permissions": ["ACCOUNTS_READ"],
+          "atualizadoEm": "{{agora-2d}}",
+          "recursos": [{ "resourceId": "r-beta-conta", "type": "ACCOUNT", "status": "AVAILABLE" }],
+          "fluxos": []
+        }
+      ],
+      "proximoCursor": null
+    }
+  }
+}

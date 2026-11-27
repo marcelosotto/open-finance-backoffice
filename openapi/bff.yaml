@@ -97,7 +97,7 @@ paths:
               protocolo:
                 value: { tipo: protocolo, valor: 8f2b6d1e-4c3a-4b8e-9f5d-2a1c7e9b0d34 }
               conta:
-                value: { tipo: conta, conta: { organisationId: 4f1c2a9e-0b7d-4e55-9a1f-3c2b1d0e9f87, agencia: '1234', numero: '56789', digito: '0' } }
+                value: { tipo: conta, conta: { organisationId: 4f1c2a9e-0b7d-4e55-9a1f-3c2b1d0e9f87, compeCode: '101', agencia: '1234', numero: '56789', digito: '0' } }
       responses:
         '200':
           description: Resultado do cliente (pode ser parcial, com avisos)
@@ -1971,9 +1971,10 @@ components:
           type: object
           writeOnly: true
           description: Só para tipo conta. Vira accountHash (RN12, C-01).
-          required: [organisationId, agencia, numero, digito]
+          required: [organisationId, compeCode, agencia, numero, digito]
           properties:
             organisationId: { type: string, format: uuid, description: Banco escolhido na lista do cadastro de participantes }
+            compeCode: { type: string, pattern: '^\d{3}$', description: 'Código COMPE do banco, para o texto do HMAC da conta (C-01). O cadastro de participantes ainda não o traz (pedido no P-08).' }
             agencia: { type: string, pattern: '^\d{4}$' }
             numero: { type: string, pattern: '^\d{1,20}$' }
             digito: { type: string, pattern: '^[0-9A-Za-z]$' }
