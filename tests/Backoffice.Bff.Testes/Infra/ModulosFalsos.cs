@@ -56,6 +56,9 @@ public sealed class ModulosFalsos
 
     public List<JsonObject> BancosDoSimulador { get; } = [];
 
+    /// <summary>Respostas fixas da administração do Simulador, por "MÉTODO /caminho" (sem a consulta).</summary>
+    public Dictionary<string, (HttpStatusCode Status, JsonNode? Corpo)> RespostasDoSimulador { get; } = [];
+
     /// <summary>O catálogo de perfis de comportamento do Simulador: nome e comportamento.</summary>
     public List<JsonObject> PerfisDeComportamento { get; } =
     [
@@ -98,6 +101,14 @@ public sealed class ModulosFalsos
             if (modulo == "coletor" && caminho == "/api/v1/fluxos/reativacoes")
             {
                 return modulos.ReativacaoFora ? Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }) : Reativar(corpo);
+            }
+
+            if (modulo == "simulador" && !modulos.SimuladorFora && modulos.RespostasDoSimulador.TryGetValue($"{request.Method.Method} {caminho}", out var fixa))
+            {
+                return new HttpResponseMessage(fixa.Status)
+                {
+                    Content = new StringContent(fixa.Corpo?.ToJsonString() ?? string.Empty, Encoding.UTF8, "application/json"),
+                };
             }
 
             if (modulo == "simulador" && !modulos.SimuladorFora && BancoSimulado(request.Method.Method, caminho, corpo) is { } doBanco)

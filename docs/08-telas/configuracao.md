@@ -183,7 +183,7 @@ Resumo no alto (clientes, bancos, mundo virtual) e uma aba por assunto. Cada aba
 ## <a id="t44"></a>T44 — Consentimentos do Simulador
 **Topo:** "Crie e mude consentimentos de teste nos bancos simulados, como se o cliente tivesse autorizado."
 
-Segue o [padrão de cadastro](#padrao-de-cadastro). **Lista:** `consentId`, cliente fictício, banco, receptora, permissões, estado (com a alçada). As **ações mudam conforme o estado**:
+Segue o [padrão de cadastro](#padrao-de-cadastro). A tela pede o documento de um cliente fictício e lista os consentimentos dele: a administração do Simulador não tem rota que liste todos (clarificação da spec 007). **Lista:** `consentId`, banco, permissões, estado (com a alçada). As **ações mudam conforme o estado**:
 
 | Estado | Ações na linha |
 |---|---|
