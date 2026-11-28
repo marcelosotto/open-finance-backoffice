@@ -151,6 +151,8 @@ internal static class RotasDaColeta
                 if (detalhes[i] is JsonObject detalhe)
                 {
                     itens[i]["perfil"] = RotasDaConfiguracao.PerfilEfetivo(detalhe, catalogo.Result);
+                    itens[i]["publico"] = detalhe["publico"]?.DeepClone();
+                    itens[i]["produtos"] = detalhe["produtos"]?.DeepClone();
                 }
             }
 
@@ -164,8 +166,13 @@ internal static class RotasDaColeta
             var comportamento = ler("/admin/perfis-de-comportamento");
             var massa = ler("/admin/massa/perfis");
             await Task.WhenAll(comportamento, massa).ConfigureAwait(false);
+            // A origem (pronto ou criado) diz as ações da T41: Ver e Copiar nos prontos; Editar, Copiar e Apagar nos criados.
             return comportamento.Result is JsonArray c && massa.Result is JsonArray m
-                ? new JsonObject { ["comportamento"] = c, ["massa"] = m }
+                ? new JsonObject
+                {
+                    ["comportamento"] = c,
+                    ["massa"] = new JsonArray([.. m.OfType<JsonObject>().Select(p => (JsonNode)RotasDosCadastrosDoSimulador.ComOrigem(p))]),
+                }
                 : null;
         });
 
@@ -177,7 +184,9 @@ internal static class RotasDaColeta
             var pacotes = ler("/admin/cenarios/pacotes");
             var bancos = ler("/admin/instituicoes");
             var catalogo = ler("/admin/cenarios/anomalias");
-            await Task.WhenAll(regras, pacotes, bancos, catalogo).ConfigureAwait(false);
+            var defeitos = ler("/admin/cenarios/defeitos");
+            var operacoes = ler("/admin/catalogo");
+            await Task.WhenAll(regras, pacotes, bancos, catalogo, defeitos, operacoes).ConfigureAwait(false);
             if (regras.Result is not JsonArray r || pacotes.Result is not JsonArray p || bancos.Result is not JsonArray b)
             {
                 return null;
@@ -195,6 +204,16 @@ internal static class RotasDaColeta
                 ["pacotes"] = p,
                 ["anomalias"] = new JsonArray([.. anomalias]),
                 ["catalogoDeAnomalias"] = catalogo.Result as JsonArray ?? [],
+                ["catalogoDeDefeitos"] = defeitos.Result as JsonArray ?? [],
+                ["endpoints"] = new JsonArray([.. (operacoes.Result?["operacoes"] as JsonArray ?? []).OfType<JsonObject>()
+                    .Where(o => o["implementada"] is not JsonValue v || !v.TryGetValue<bool>(out var sim) || sim)
+                    .Select(o => (JsonNode)new JsonObject
+                    {
+                        ["operationId"] = o["operationId"]?.DeepClone(),
+                        ["metodo"] = o["metodo"]?.DeepClone(),
+                        ["caminho"] = o["caminhoPublicado"]?.DeepClone() ?? o["caminho"]?.DeepClone(),
+                        ["api"] = o["api"]?.DeepClone(),
+                    })]),
             };
         });
 

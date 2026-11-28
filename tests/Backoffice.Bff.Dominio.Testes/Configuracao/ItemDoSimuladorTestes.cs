@@ -15,16 +15,6 @@ public sealed class ItemDoSimuladorTestes
     [InlineData(null, null)]
     public void Endereco_da_chave(string? chave, string? endereco) => Assert.Equal(endereco, ItemDoSimulador.Endereco(chave));
 
-    [Fact]
-    public void Versao_muda_com_o_valor_e_nao_com_a_ordem_das_anomalias()
-    {
-        var versao = ItemDoSimulador.Versao(Lento);
-        Assert.Matches("^\"[0-9a-f]{16}\"$", versao);
-        Assert.Equal(versao, ItemDoSimulador.Versao(Lento with { AnomaliasLigadas = ["a", "b"] }));
-        Assert.NotEqual(versao, ItemDoSimulador.Versao(Lento with { Perfil = "instavel" }));
-        Assert.Throws<ArgumentNullException>(() => ItemDoSimulador.Versao(null!));
-    }
-
     [Theory]
     [InlineData(null, false)]
     [InlineData("curto", false)]

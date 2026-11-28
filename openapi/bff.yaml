@@ -965,6 +965,7 @@ paths:
       summary: Perfis de comportamento (leitura) e perfis de massa (S-01)
       x-perfis: [configuracao, engenharia]
       x-rota-no-modulo: ['simulador GET /admin/perfis-de-comportamento', 'simulador GET /admin/massa/perfis']
+      description: Cada perfil de massa vem com a origem, "pronto" (não muda nem sai) ou "criado".
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       responses:
@@ -987,7 +988,7 @@ paths:
       operationId: listarCenariosDoSimulador
       summary: Regras de cenário, pacotes e anomalias por banco (S-01)
       x-perfis: [configuracao, engenharia]
-      x-rota-no-modulo: ['simulador GET /admin/cenarios/regras', 'simulador GET /admin/cenarios/pacotes', 'simulador GET /admin/cenarios/anomalias/{banco}']
+      x-rota-no-modulo: ['simulador GET /admin/cenarios/regras', 'simulador GET /admin/cenarios/pacotes', 'simulador GET /admin/cenarios/anomalias/{banco}', 'simulador GET /admin/cenarios/anomalias', 'simulador GET /admin/cenarios/defeitos', 'simulador GET /admin/catalogo']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       responses:
@@ -1002,6 +1003,8 @@ paths:
                   pacotes: { type: array, items: { type: object }, x-classe: configuracao }
                   anomalias: { type: array, items: { type: object }, x-classe: configuracao }
                   catalogoDeAnomalias: { type: array, items: { type: object }, description: 'Anomalias que o Simulador conhece (nome e descrição), para ligar por banco', x-classe: configuracao }
+                  catalogoDeDefeitos: { type: array, items: { type: object }, description: 'Defeitos de dado que o Simulador conhece (nome e descrição), para o efeito "defeito" da regra (T42)', x-classe: configuracao }
+                  endpoints: { type: array, items: { type: object }, description: 'Operações do catálogo do Simulador (operationId, método, caminho e API), para o alcance da regra (T42)', x-classe: configuracao }
         '403': { $ref: '#/components/responses/SemPermissao' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '503': { $ref: '#/components/responses/ModuloIndisponivel' }
@@ -1614,7 +1617,7 @@ paths:
       operationId: obterItemDeConfiguracao
       summary: Valor atual, lido do módulo dono, com a versão (RN31)
       x-perfis: [configuracao, engenharia]
-      x-rota-no-modulo: ['mqd GET /api/v1/configuracao/{secao}', 'mqd GET /api/v1/reguas', 'pcm GET /api/v1/metas', 'pcm GET /api/v1/configuracao/antecedencias-de-alerta', 'pcm GET /api/v1/canais-alerta', 'pcm GET /api/v1/versoes-regras/{versao}', 'coletor GET /api/v1/configuracao/{secao}', 'coletor GET /api/v1/transmissoras/{organisationId}', 'simulador GET /admin/instituicoes/{endereco}']
+      x-rota-no-modulo: ['mqd GET /api/v1/configuracao/{secao}', 'mqd GET /api/v1/reguas', 'pcm GET /api/v1/metas', 'pcm GET /api/v1/configuracao/antecedencias-de-alerta', 'pcm GET /api/v1/canais-alerta', 'pcm GET /api/v1/versoes-regras/{versao}', 'coletor GET /api/v1/configuracao/{secao}', 'coletor GET /api/v1/transmissoras/{organisationId}', 'simulador GET /admin/instituicoes/{endereco}', 'simulador GET /admin/massa/perfis', 'simulador GET /admin/cenarios/regras/{id}']
       parameters:
         - $ref: '#/components/parameters/Chave'
         - $ref: '#/components/parameters/CorrelationId'
@@ -2520,6 +2523,8 @@ components:
         perfil: { type: string, x-classe: configuracao }
         situacao: { type: string, x-classe: configuracao }
         anomaliasLigadas: { type: array, items: { type: string }, x-classe: configuracao }
+        publico: { type: [string, 'null'], enum: [PF, PJ, ambos, null], description: 'Público atendido (T40)', x-classe: configuracao }
+        produtos: { type: [array, 'null'], items: { type: string }, description: 'Códigos dos produtos oferecidos (T40)', x-classe: configuracao }
 
     ItemDeConfiguracao:
       type: object

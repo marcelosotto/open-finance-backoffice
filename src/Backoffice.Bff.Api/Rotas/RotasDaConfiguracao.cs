@@ -14,8 +14,9 @@ using Backoffice.Bff.Infra.Mongo;
 namespace Backoffice.Bff.Api.Rotas;
 
 /// <summary>
-/// Itens de configuração do Simulador, <c>simulador.instituicoes.{endereco}</c> (spec 004): ler, mudar na hora com
-/// <c>If-Match</c> e <c>X-Motivo</c>, e a auditoria (RN31, RN35, RN36). Os demais itens seguem com 501.
+/// Itens de configuração do Simulador, <c>simulador.instituicoes.{endereco}</c> (specs 004 e 008): ler, mudar na hora
+/// com <c>If-Match</c> e <c>X-Motivo</c>, e a auditoria (RN31, RN35, RN36). Perfis de dados e regras de cenário ficam em
+/// <see cref="RotasDosCadastrosDoSimulador"/>; os itens do Coletor, em <see cref="RotasDaConfiguracaoDoColetor"/>.
 /// </summary>
 internal static class RotasDaConfiguracao
 {
@@ -27,6 +28,11 @@ internal static class RotasDaConfiguracao
         if (RotasDaConfiguracaoDoColetor.Atende(chave))
         {
             return await RotasDaConfiguracaoDoColetor.Obter(contexto, chave!).ConfigureAwait(false);
+        }
+
+        if (CadastroDoSimulador.Membro(chave) is { Colecao: not CadastroDoSimulador.Bancos } membro)
+        {
+            return await RotasDosCadastrosDoSimulador.Obter(contexto, chave!, membro).ConfigureAwait(false);
         }
 
         if (ItemDoSimulador.Endereco(chave) is not { } endereco)
@@ -42,13 +48,14 @@ internal static class RotasDaConfiguracao
 
         var quem = Quem(contexto);
         var catalogo = await Catalogo(envio, quem, contexto.RequestAborted).ConfigureAwait(false);
-        var (status, banco) = await Ler(envio, endereco, catalogo, quem, contexto.RequestAborted).ConfigureAwait(false);
+        var (status, banco, detalhe) = await Ler(envio, endereco, catalogo, quem, contexto.RequestAborted).ConfigureAwait(false);
         if (banco is null)
         {
             return status == HttpStatusCode.NotFound ? Problemas.NaoEncontrado(contexto) : Problemas.ModuloIndisponivel(contexto);
         }
 
-        var versao = ItemDoSimulador.Versao(banco);
+        var valor = Valor(banco, detalhe!);
+        var versao = CadastroDoSimulador.Versao(valor);
         contexto.Response.Headers.ETag = versao;
         return new RespostaDoBff(new JsonObject
         {
@@ -57,7 +64,7 @@ internal static class RotasDaConfiguracao
             ["nome"] = banco.Nome,
             ["somenteLeitura"] = false,
             ["versao"] = versao,
-            ["valor"] = Valor(banco),
+            ["valor"] = valor,
             ["ultimaMudanca"] = null,
         });
     }
@@ -68,6 +75,11 @@ internal static class RotasDaConfiguracao
         if (RotasDaConfiguracaoDoColetor.Atende(chave))
         {
             return await RotasDaConfiguracaoDoColetor.Alterar(contexto, chave!).ConfigureAwait(false);
+        }
+
+        if (CadastroDoSimulador.Membro(chave) is { Colecao: not CadastroDoSimulador.Bancos } membro)
+        {
+            return await RotasDosCadastrosDoSimulador.Alterar(contexto, chave!, membro).ConfigureAwait(false);
         }
 
         if (ItemDoSimulador.Endereco(chave) is not { } endereco)
@@ -88,9 +100,14 @@ internal static class RotasDaConfiguracao
             return Problemas.SemVersao(contexto);
         }
 
-        if (await LerMudanca(contexto).ConfigureAwait(false) is not { } mudanca)
+        if (await LerMudanca(contexto).ConfigureAwait(false) is not var (valorPedido, mudanca))
         {
             return Problemas.Invalido(contexto, "Confira o valor.", [new ErroDoProblema("valor", "Informe o perfil (texto) e as anomalias ligadas (lista de textos).")]);
+        }
+
+        if (CadastroDoSimulador.ConferirBanco(valorPedido, novo: false) is { Count: > 0 } erros)
+        {
+            return Problemas.Invalido(contexto, "Confira os campos.", [.. erros.Select(e => new ErroDoProblema("valor." + e.Campo, e.Mensagem))]);
         }
 
         var envio = contexto.RequestServices.GetRequiredService<ClienteDosModulos>();
@@ -101,13 +118,14 @@ internal static class RotasDaConfiguracao
 
         var quem = Quem(contexto);
         var catalogo = await Catalogo(envio, quem, contexto.RequestAborted).ConfigureAwait(false);
-        var (status, atual) = await Ler(envio, endereco, catalogo, quem, contexto.RequestAborted).ConfigureAwait(false);
+        var (status, atual, detalhe) = await Ler(envio, endereco, catalogo, quem, contexto.RequestAborted).ConfigureAwait(false);
         if (atual is null)
         {
             return status == HttpStatusCode.NotFound ? Problemas.NaoEncontrado(contexto) : Problemas.ModuloIndisponivel(contexto);
         }
 
-        var versaoAnterior = ItemDoSimulador.Versao(atual);
+        var antes = Valor(atual, detalhe!);
+        var versaoAnterior = CadastroDoSimulador.Versao(antes);
         if (!string.Equals(ifMatch.Trim(), versaoAnterior, StringComparison.Ordinal))
         {
             return Problemas.VersaoMudou(contexto);
@@ -120,14 +138,23 @@ internal static class RotasDaConfiguracao
                 [new ErroDoProblema("valor.perfil", $"O Simulador não tem o perfil {novo}.")]);
         }
 
+        // O Simulador não muda o perfil do banco; muda o comportamento, que vem do catálogo do perfil escolhido. Ele
+        // aplica JSON Merge Patch (RFC 7386): o patch leva o que muda e null no que sai.
+        var patch = CadastroDoSimulador.PatchDoBanco(detalhe!, valorPedido) ?? [];
+        if (plano.NovoPerfil is { } perfil)
+        {
+            patch["comportamento"] = MergePatch(detalhe!["comportamento"], catalogo[perfil]);
+        }
+
+        var reativar = valorPedido["situacao"] is not null && atual.Situacao != "ativa";
         var extras = new Dictionary<string, string>(StringComparer.Ordinal) { ["x-sim-autor"] = quem.Usuario, ["X-Motivo"] = Uri.EscapeDataString(motivo.Trim()) };
-        var recusa = await Aplicar(envio, endereco, plano, catalogo, quem, extras, contexto.RequestAborted).ConfigureAwait(false);
+        var recusa = await Aplicar(envio, endereco, reativar, patch.Count > 0 ? patch : null, plano, quem, extras, contexto.RequestAborted).ConfigureAwait(false);
         var auditoria = contexto.RequestServices.GetRequiredService<RepositorioDeAuditoria>();
         var agora = contexto.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow();
         if (recusa is { Recusado: true })
         {
-            await auditoria.Registrar(new RegistroDeMudanca(quem.Usuario, quem.Perfil, agora, "simulador", chave!, "alterar", Valor(atual),
-                Pedido(mudanca), motivo.Trim(), "recusada_pelo_modulo", versaoAnterior, null, quem.CorrelationId, recusa.Value.Detalhe),
+            await auditoria.Registrar(new RegistroDeMudanca(quem.Usuario, quem.Perfil, agora, "simulador", chave!, "alterar", antes,
+                valorPedido.DeepClone(), motivo.Trim(), "recusada_pelo_modulo", versaoAnterior, null, quem.CorrelationId, recusa.Value.Detalhe),
                 contexto.RequestAborted).ConfigureAwait(false);
             return Problemas.RecusadaPeloModulo(contexto, Recusa, recusa.Value.Detalhe);
         }
@@ -137,17 +164,17 @@ internal static class RotasDaConfiguracao
             return Problemas.ModuloIndisponivel(contexto);
         }
 
-        var (_, depois) = await Ler(envio, endereco, catalogo, quem, contexto.RequestAborted).ConfigureAwait(false);
-        var final = depois ?? atual;
-        var versaoNova = ItemDoSimulador.Versao(final);
-        var id = await auditoria.Registrar(new RegistroDeMudanca(quem.Usuario, quem.Perfil, agora, "simulador", chave!, "alterar", Valor(atual),
-            Valor(final), motivo.Trim(), "aplicada", versaoAnterior, versaoNova, quem.CorrelationId), contexto.RequestAborted).ConfigureAwait(false);
+        var (_, depois, detalheNovo) = await Ler(envio, endereco, catalogo, quem, contexto.RequestAborted).ConfigureAwait(false);
+        var final = depois is null ? antes : Valor(depois, detalheNovo!);
+        var versaoNova = CadastroDoSimulador.Versao(final);
+        var id = await auditoria.Registrar(new RegistroDeMudanca(quem.Usuario, quem.Perfil, agora, "simulador", chave!, "alterar", antes.DeepClone(),
+            final.DeepClone(), motivo.Trim(), "aplicada", versaoAnterior, versaoNova, quem.CorrelationId), contexto.RequestAborted).ConfigureAwait(false);
         contexto.Response.Headers.ETag = versaoNova;
         return new RespostaDoBff(new JsonObject
         {
             ["chave"] = chave,
             ["versao"] = versaoNova,
-            ["resultado"] = Valor(final),
+            ["resultado"] = final,
             ["auditoriaId"] = id,
         });
     }
@@ -161,17 +188,23 @@ internal static class RotasDaConfiguracao
             : Problemas.NaoImplementada(contexto);
     }
 
-    /// <summary>Cria um item numa coleção; nesta spec, uma transmissora do Coletor.</summary>
-    public static async Task<object> Criar(HttpContext contexto) =>
-        contexto.GetRouteValue("colecao")?.ToString() == ItemDoColetor.Colecao
-            ? await RotasDaConfiguracaoDoColetor.Criar(contexto).ConfigureAwait(false)
+    /// <summary>Cria um item numa coleção: uma transmissora do Coletor, ou um banco, perfil de dados ou regra do Simulador.</summary>
+    public static async Task<object> Criar(HttpContext contexto)
+    {
+        var colecao = contexto.GetRouteValue("colecao")?.ToString();
+        return colecao == ItemDoColetor.Colecao ? await RotasDaConfiguracaoDoColetor.Criar(contexto).ConfigureAwait(false)
+            : colecao is not null && CadastroDoSimulador.Colecoes.Contains(colecao) ? await RotasDosCadastrosDoSimulador.Criar(contexto, colecao).ConfigureAwait(false)
             : Problemas.NaoImplementada(contexto);
+    }
 
-    /// <summary>Remove um item; uma transmissora do Coletor não é removida (422).</summary>
-    public static Task<object> Remover(HttpContext contexto) =>
-        Task.FromResult(ItemDoColetor.Transmissora(Chave(contexto)) is not null
-            ? RotasDaConfiguracaoDoColetor.Remover(contexto)
-            : Problemas.NaoImplementada(contexto));
+    /// <summary>Remove um item; uma transmissora do Coletor não é removida (422); no Simulador, banco, perfil de dados ou regra.</summary>
+    public static async Task<object> Remover(HttpContext contexto)
+    {
+        var chave = Chave(contexto);
+        return ItemDoColetor.Transmissora(chave) is not null ? RotasDaConfiguracaoDoColetor.Remover(contexto)
+            : CadastroDoSimulador.Membro(chave) is { } membro ? await RotasDosCadastrosDoSimulador.Remover(contexto, chave!, membro).ConfigureAwait(false)
+            : Problemas.NaoImplementada(contexto);
+    }
 
     public static async Task<object> Auditoria(HttpContext contexto)
     {
@@ -184,18 +217,19 @@ internal static class RotasDaConfiguracao
 
     /// <summary>Manda ao Simulador só o que mudou. Nulo se tudo deu certo; senão, se foi recusa (4xx) e a mensagem.</summary>
     private static async Task<(bool Recusado, string? Detalhe)?> Aplicar(
-        ClienteDosModulos envio, string endereco, PlanoDaMudanca plano, Dictionary<string, JsonNode> catalogo, QuemPede quem,
+        ClienteDosModulos envio, string endereco, bool reativar, JsonObject? patch, PlanoDaMudanca plano, QuemPede quem,
         Dictionary<string, string> extras, CancellationToken cancelamento)
     {
+        // Reativar primeiro: banco inativo não aceita mudança.
         var pedidos = new List<(HttpMethod Metodo, string Caminho, JsonNode? Corpo)>();
-        if (plano.NovoPerfil is { } perfil)
+        if (reativar)
         {
-            // O Simulador não muda o perfil do banco; muda o comportamento, que vem do catálogo do perfil escolhido.
-            // O Simulador aplica JSON Merge Patch (RFC 7386): o patch leva o que muda e null no que sai.
-            var (_, atual) = await envio.Enviar(ClienteDosModulos.Simulador, HttpMethod.Get, $"/admin/instituicoes/{endereco}", null, quem, cancelamento)
-                .ConfigureAwait(false);
-            pedidos.Add((HttpMethod.Patch, $"/admin/instituicoes/{endereco}",
-                new JsonObject { ["comportamento"] = MergePatch(atual?["comportamento"], catalogo[perfil]) }));
+            pedidos.Add((HttpMethod.Post, $"/admin/instituicoes/{endereco}/reativar", null));
+        }
+
+        if (patch is not null)
+        {
+            pedidos.Add((HttpMethod.Patch, $"/admin/instituicoes/{endereco}", patch));
         }
 
         pedidos.AddRange(plano.Ligar.Select(a => (HttpMethod.Post, $"/admin/cenarios/anomalias/{endereco}/{Uri.EscapeDataString(a)}/ligar", (JsonNode?)null)));
@@ -234,14 +268,14 @@ internal static class RotasDaConfiguracao
     /// O banco como a tela vê. O perfil é fixo no Simulador e o que muda é o comportamento; o perfil efetivo é o do
     /// catálogo com o mesmo comportamento, ou "personalizado".
     /// </summary>
-    private static async Task<(HttpStatusCode? Status, BancoSimulado? Banco)> Ler(
+    private static async Task<(HttpStatusCode? Status, BancoSimulado? Banco, JsonObject? Detalhe)> Ler(
         ClienteDosModulos envio, string endereco, Dictionary<string, JsonNode> catalogo, QuemPede quem, CancellationToken cancelamento)
     {
         var (status, json) = await envio.Enviar(ClienteDosModulos.Simulador, HttpMethod.Get, $"/admin/instituicoes/{endereco}", null, quem, cancelamento)
             .ConfigureAwait(false);
         if (status != HttpStatusCode.OK || json is not JsonObject banco)
         {
-            return (status, null);
+            return (status, null, null);
         }
 
         var anomalias = (banco["anomaliasLigadas"] as JsonArray ?? [])
@@ -252,7 +286,7 @@ internal static class RotasDaConfiguracao
             banco["nome"]?.ToString() ?? endereco,
             PerfilEfetivo(banco, catalogo),
             banco["situacao"]?.ToString() ?? string.Empty,
-            anomalias));
+            anomalias), banco);
     }
 
     /// <summary>O perfil do catálogo com o mesmo comportamento do banco; sem catálogo, o gravado; sem par, "personalizado".</summary>
@@ -288,16 +322,9 @@ internal static class RotasDaConfiguracao
         return patch;
     }
 
-    /// <summary>O JSON com as chaves em ordem, para comparar valores sem depender da ordem dos campos.</summary>
-    private static string Canonico(JsonNode? no) => no switch
-    {
-        JsonObject objeto => "{" + string.Join(",", objeto.Where(p => p.Value is not null).OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => JsonValue.Create(p.Key).ToJsonString() + ":" + Canonico(p.Value))) + "}",
-        JsonArray lista => "[" + string.Join(",", lista.Select(Canonico)) + "]",
-        null => "null",
-        _ => no.ToJsonString(),
-    };
+    private static string Canonico(JsonNode? no) => CadastroDoSimulador.Canonico(no);
 
-    private static async Task<MudancaDoBanco?> LerMudanca(HttpContext contexto)
+    private static async Task<(JsonObject Valor, MudancaDoBanco Mudanca)?> LerMudanca(HttpContext contexto)
     {
         try
         {
@@ -319,9 +346,9 @@ internal static class RotasDaConfiguracao
                 JsonArray lista when lista.All(a => a is JsonValue v && v.TryGetValue<string>(out _)) => [.. lista.Select(a => a!.GetValue<string>())],
                 _ => throw new FormatException(),
             };
-            return new MudancaDoBanco(perfil, anomalias);
+            return (JsonNode.Parse(valor.ToJsonString())!.AsObject(), new MudancaDoBanco(perfil, anomalias));
         }
-        catch (Exception erro) when (erro is JsonException or FormatException)
+        catch (Exception erro) when (erro is JsonException or FormatException or InvalidOperationException)
         {
             return null;
         }
@@ -337,18 +364,22 @@ internal static class RotasDaConfiguracao
         return json?["title"]?.ToString() ?? json?["detail"]?.ToString();
     }
 
-    private static JsonObject Valor(BancoSimulado banco) => new()
+    /// <summary>O banco como a T40 vê e muda: o perfil efetivo, as anomalias, o público, os produtos e os limites da seção "avançado".</summary>
+    private static JsonObject Valor(BancoSimulado banco, JsonObject detalhe) => new()
     {
+        ["endereco"] = detalhe["endereco"]?.DeepClone(),
         ["nome"] = banco.Nome,
         ["perfil"] = banco.Perfil,
         ["situacao"] = banco.Situacao,
         ["anomaliasLigadas"] = new JsonArray([.. banco.AnomaliasLigadas.Select(a => (JsonNode)a)]),
-    };
-
-    private static JsonObject Pedido(MudancaDoBanco mudanca) => new()
-    {
-        ["perfil"] = mudanca.Perfil,
-        ["anomaliasLigadas"] = mudanca.AnomaliasLigadas is null ? null : new JsonArray([.. mudanca.AnomaliasLigadas.Select(a => (JsonNode)a)]),
+        ["publico"] = detalhe["publico"]?.DeepClone(),
+        ["produtos"] = detalhe["produtos"]?.DeepClone() ?? new JsonArray(),
+        ["limites"] = new JsonObject
+        {
+            ["qca"] = detalhe["limites"]?["qca"]?.DeepClone(),
+            ["capacidadeTps"] = detalhe["limites"]?["capacidadeTps"]?.DeepClone(),
+            ["limiteOperacionalLigado"] = detalhe["limites"]?["limiteOperacionalLigado"]?.DeepClone(),
+        },
     };
 
     private static string? Chave(HttpContext contexto) => contexto.GetRouteValue("chave")?.ToString();
