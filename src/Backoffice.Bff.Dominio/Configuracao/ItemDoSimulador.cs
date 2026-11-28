@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Backoffice.Bff.Dominio.Configuracao;
@@ -17,8 +15,8 @@ public sealed record PlanoDaMudanca(string? NovoPerfil, IReadOnlyList<string> Li
 }
 
 /// <summary>
-/// O item <c>simulador.instituicoes.{endereco}</c> (spec 004): a chave, a versão calculada pelo BFF, já que o
-/// Simulador não devolve ETag (T-04), e o plano do que mudar.
+/// O item <c>simulador.instituicoes.{endereco}</c> (spec 004): a chave e o plano do que mudar. A versão sai de
+/// <see cref="CadastroDoSimulador.Versao"/> (spec 008).
 /// </summary>
 public static partial class ItemDoSimulador
 {
@@ -31,14 +29,6 @@ public static partial class ItemDoSimulador
         chave is not null && chave.StartsWith(Prefixo, StringComparison.Ordinal) && Endereco().IsMatch(chave[Prefixo.Length..])
             ? chave[Prefixo.Length..]
             : null;
-
-    /// <summary>A versão do valor: o mesmo valor dá sempre a mesma versão; qualquer diferença a muda (RN31).</summary>
-    public static string Versao(BancoSimulado banco)
-    {
-        ArgumentNullException.ThrowIfNull(banco);
-        var canonico = string.Join('\n', banco.Nome, banco.Perfil, banco.Situacao, string.Join(',', banco.AnomaliasLigadas.Order(StringComparer.Ordinal)));
-        return "\"" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonico)))[..16] + "\"";
-    }
 
     /// <summary>A frase do motivo inválido, ou nula se o motivo serve (RN35, <c>X-Motivo</c> de 10 a 1000).</summary>
     public static string? ConferirMotivo(string? motivo) =>

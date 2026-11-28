@@ -123,7 +123,8 @@ Segue o [padrão de cadastro](#padrao-de-cadastro). O autor vai em `x-sim-autor`
 | Produtos oferecidos | Caixas de marcar com os 12 produtos oficiais, "marcar todos" e "limpar" | Ao menos um. Produto não oferecido sai das permissões de seleção individual do consentimento |
 | Limites (seção "avançado", fechada) | QCA, capacidade em requisições por segundo, limite operacional ligado | Capacidade mínima 300 |
 
-- Inativo, o banco responde 503. Banco com clientes não é apagado, só inativado; por isso a tela não tem "Apagar".
+- Inativo, o banco responde 503. Banco com clientes não é apagado, só inativado; por isso a tela não tem "Apagar". O Simulador apaga o banco que ainda não tem clientes: a confirmação de "Inativar" avisa "Banco sem clientes é apagado; com clientes, fica inativo." (spec 008).
+- O banco novo leva só nome, perfil, público e produtos; a seção "avançado" aparece em "Editar" (o cadastro do Simulador não aceita limites).
 - Relógio do banco e histórico ficam para uma versão seguinte da tela; as rotas já existem.
 - Fonte: [S-01](../01-requisitos/apis-necessarias-dos-modulos.md#s-01).
 
@@ -142,6 +143,7 @@ Duas partes.
 | Produtos que o cliente pode ter | Caixas de marcar com os 12 produtos oficiais | Ao menos um |
 
 - Os prontos (cliente comum, sem movimento, alto volume) não mudam: "Copiar" cria um parecido para ajustar.
+- Os tipos de lançamento vão pelo código oficial de `transactionType`: PIX, TED, BOLETO, CARTAO, DEPOSITO, SAQUE, FOLHA_PAGAMENTO, TARIFA_SERVICOS_AVULSOS, RENDIMENTO_APLIC_FINANCEIRA e OUTROS.
 - Fonte: [S-01](../01-requisitos/apis-necessarias-dos-modulos.md#s-01) (`/admin/massa/perfis`).
 
 ## <a id="t42"></a>T42 — Cenários e anomalias
@@ -158,6 +160,7 @@ Duas partes.
 
 **Anomalias de protocolo**: quadro com um banco por linha e uma anomalia por coluna (revogado com 403, chave de paginação recusada com 422, `x-fapi-interaction-id` diferente), cada célula com um interruptor. Mudar um interruptor pede o motivo. Todo banco nasce com todas desligadas.
 
+- O endpoint do alcance vem do catálogo do Simulador (`GET /admin/catalogo`), pelo `operationId`; o defeito de dado, de `GET /admin/cenarios/defeitos`.
 - "Qual regra vence" e os pacotes como lista própria ficam para uma versão seguinte da tela; as rotas já existem.
 - Fonte: [S-01](../01-requisitos/apis-necessarias-dos-modulos.md#s-01).
 

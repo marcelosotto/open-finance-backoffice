@@ -70,6 +70,15 @@ public sealed class ModulosFalsos
     /// <summary>O Simulador recusa toda mudança de banco (por exemplo, banco inativo).</summary>
     public bool SimuladorRecusa { get; set; }
 
+    /// <summary>Bancos que têm clientes fictícios: o DELETE só os inativa (spec 008).</summary>
+    public HashSet<string> BancosComClientes { get; } = [];
+
+    /// <summary>Os perfis de dados da massa (T41).</summary>
+    public List<JsonObject> PerfisDeDados { get; } = [];
+
+    /// <summary>As regras de cenário (T42).</summary>
+    public List<JsonObject> RegrasDeCenario { get; } = [];
+
     public HttpMessageHandler Manipulador(string modulo) => new Falso(this, modulo);
 
     private sealed class Falso(ModulosFalsos modulos, string modulo) : HttpMessageHandler
@@ -116,6 +125,11 @@ public sealed class ModulosFalsos
                 return doBanco;
             }
 
+            if (modulo == "simulador" && !modulos.SimuladorFora && CadastroDoSimulador(request.Method.Method, caminho, corpo) is { } doCadastro)
+            {
+                return doCadastro;
+            }
+
             return (modulo, caminho) switch
             {
                 ("coletor", "/api/v1/consentimentos/consultas") => Pagina(modulos.Consentimentos),
@@ -131,7 +145,14 @@ public sealed class ModulosFalsos
                 ("simulador", _) when modulos.SimuladorFora => Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }),
                 ("simulador", "/admin/instituicoes") => Lista(modulos.BancosDoSimulador),
                 ("simulador", "/admin/perfis-de-comportamento") => Lista(modulos.PerfisDeComportamento),
-                ("simulador", "/admin/massa/perfis" or "/admin/cenarios/regras" or "/admin/cenarios/pacotes" or "/admin/cenarios/anomalias") => Lista([]),
+                ("simulador", "/admin/cenarios/pacotes" or "/admin/cenarios/anomalias") => Lista([]),
+                ("simulador", "/admin/cenarios/defeitos") => Lista([new() { ["nome"] = "enum-invalido", ["descricao"] = "Troca um enum." }]),
+                ("simulador", "/admin/catalogo") => Resposta(HttpStatusCode.OK, new JsonObject
+                {
+                    ["operacoes"] = new JsonArray(
+                        new JsonObject { ["operationId"] = "accountsGetAccounts", ["metodo"] = "GET", ["caminho"] = "/accounts", ["caminhoPublicado"] = "/{banco}/open-banking/accounts/v2/accounts", ["api"] = "accounts", ["implementada"] = true },
+                        new JsonObject { ["operationId"] = "naoFeita", ["metodo"] = "GET", ["caminho"] = "/x", ["api"] = "x", ["implementada"] = false }),
+                }),
                 _ => Resposta(HttpStatusCode.NotFound, new JsonObject { ["status"] = 404 }),
             };
         }
@@ -258,6 +279,19 @@ public sealed class ModulosFalsos
                     return Resposta(HttpStatusCode.NotFound, new JsonObject { ["erros"] = new JsonArray("instituição não encontrada") });
                 }
 
+                if (metodo == "DELETE")
+                {
+                    // Como o real: sem clientes, apaga; com clientes, só inativa.
+                    if (modulos.BancosComClientes.Contains(endereco))
+                    {
+                        banco["situacao"] = "inativa";
+                        return Resposta(HttpStatusCode.OK, new JsonObject { ["resultado"] = "inativada" });
+                    }
+
+                    modulos.BancosDoSimulador.Remove(banco);
+                    return Resposta(HttpStatusCode.OK, new JsonObject { ["resultado"] = "apagada" });
+                }
+
                 if (metodo == "PATCH")
                 {
                     var alteracao = JsonNode.Parse(corpo)!.AsObject();
@@ -272,9 +306,43 @@ public sealed class ModulosFalsos
                     var comportamento = banco["comportamento"] as JsonObject ?? [];
                     Mesclar(comportamento, alteracao["comportamento"] as JsonObject ?? []);
                     banco["comportamento"] = Invertido(comportamento);
+                    alteracao.Remove("comportamento");
+                    Mesclar(banco, alteracao);
                 }
 
                 return Resposta(HttpStatusCode.OK, (JsonObject)banco.DeepClone());
+            }
+
+            if (partes is ["admin", "instituicoes"] && metodo == "POST")
+            {
+                var pedido = JsonNode.Parse(corpo)!.AsObject();
+                var nomeDoBanco = pedido["nome"]!.GetValue<string>();
+                var novoEndereco = string.Join('-', nomeDoBanco.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+                if (Banco(novoEndereco) is not null)
+                {
+                    return Resposta(HttpStatusCode.Conflict, new JsonObject { ["erros"] = new JsonArray("nome já usado por outra instituição") });
+                }
+
+                var novo = new JsonObject
+                {
+                    ["endereco"] = novoEndereco,
+                    ["nome"] = nomeDoBanco,
+                    ["perfil"] = pedido["perfil"]?.DeepClone() ?? "estavel",
+                    ["publico"] = pedido["publico"]?.DeepClone() ?? "ambos",
+                    ["produtos"] = pedido["produtos"]?.DeepClone() ?? new JsonArray("contas"),
+                    ["situacao"] = "ativa",
+                    ["comportamento"] = new JsonObject { ["taxaDeErroPct"] = 0.2 },
+                    ["limites"] = new JsonObject { ["qca"] = 0, ["capacidadeTps"] = 300, ["limiteOperacionalLigado"] = true },
+                    ["anomaliasLigadas"] = new JsonArray(),
+                };
+                modulos.BancosDoSimulador.Add(novo);
+                return Resposta(HttpStatusCode.Created, (JsonObject)novo.DeepClone());
+            }
+
+            if (partes is ["admin", "instituicoes", var aReativar, "reativar"] && metodo == "POST" && Banco(aReativar) is { } inativo)
+            {
+                inativo["situacao"] = "ativa";
+                return Resposta(HttpStatusCode.OK, (JsonObject)inativo.DeepClone());
             }
 
             if (partes is ["admin", "cenarios", "anomalias", var doBanco, var nome, var acao] && metodo == "POST" && Banco(doBanco) is { } alvo)
@@ -294,6 +362,74 @@ public sealed class ModulosFalsos
             }
 
             return null;
+        }
+
+        /// <summary>Os perfis de dados e as regras de cenário com estado, como a administração do Simulador (S-01, spec 008).</summary>
+        private HttpResponseMessage? CadastroDoSimulador(string metodo, string caminho, string corpo)
+        {
+            var partes = caminho.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            string[] prontos = ["cliente-comum", "sem-movimento", "alto-volume"];
+            JsonObject? Perfil(string nome) => modulos.PerfisDeDados.FirstOrDefault(p => p["nome"]!.GetValue<string>() == nome);
+            JsonObject? Regra(string id) => modulos.RegrasDeCenario.FirstOrDefault(r => r["id"]!.GetValue<string>() == id);
+            HttpResponseMessage Erro(HttpStatusCode status, string mensagem) => Resposta(status, new JsonObject { ["erros"] = new JsonArray(mensagem) });
+
+            switch (partes)
+            {
+                case ["admin", "massa", "perfis"] when metodo == "GET":
+                    return Lista(modulos.PerfisDeDados);
+                case ["admin", "massa", "perfis", var nome] when metodo == "PUT":
+                    if (prontos.Contains(nome))
+                    {
+                        return Erro(HttpStatusCode.UnprocessableEntity, "perfil pronto não pode ser alterado");
+                    }
+
+                    var perfil = JsonNode.Parse(corpo)!.AsObject();
+                    perfil["nome"] = nome;
+                    modulos.PerfisDeDados.RemoveAll(p => p["nome"]!.GetValue<string>() == nome);
+                    modulos.PerfisDeDados.Add(perfil);
+                    return Resposta(HttpStatusCode.OK, (JsonObject)perfil.DeepClone());
+                case ["admin", "massa", "perfis", var nome] when metodo == "DELETE":
+                    if (prontos.Contains(nome))
+                    {
+                        return Erro(HttpStatusCode.Conflict, "perfil pronto não pode ser apagado");
+                    }
+
+                    return modulos.PerfisDeDados.Remove(Perfil(nome)!) ? new HttpResponseMessage(HttpStatusCode.NoContent) : Erro(HttpStatusCode.NotFound, "perfil não encontrado");
+                case ["admin", "cenarios", "regras"] when metodo == "GET":
+                    return Lista(modulos.RegrasDeCenario);
+                case ["admin", "cenarios", "regras"] when metodo == "POST":
+                    var nova = JsonNode.Parse(corpo)!.AsObject();
+                    nova["id"] = $"r-{modulos.RegrasDeCenario.Count + 1:D12}";
+                    nova["ligada"] ??= true;
+                    modulos.RegrasDeCenario.Add(nova);
+                    return Resposta(HttpStatusCode.Created, (JsonObject)nova.DeepClone());
+                case ["admin", "cenarios", "regras", var id, var acao] when metodo == "POST" && Regra(id) is { } regra:
+                    regra["ligada"] = acao == "ligar";
+                    return Resposta(HttpStatusCode.OK, (JsonObject)regra.DeepClone());
+                case ["admin", "cenarios", "regras", var id]:
+                    if (Regra(id) is not { } atual)
+                    {
+                        return Erro(HttpStatusCode.NotFound, "regra não encontrada");
+                    }
+
+                    if (metodo == "DELETE")
+                    {
+                        modulos.RegrasDeCenario.Remove(atual);
+                        return new HttpResponseMessage(HttpStatusCode.NoContent);
+                    }
+
+                    if (metodo == "PUT")
+                    {
+                        var trocada = JsonNode.Parse(corpo)!.AsObject();
+                        trocada["id"] = id;
+                        modulos.RegrasDeCenario[modulos.RegrasDeCenario.IndexOf(atual)] = trocada;
+                        return Resposta(HttpStatusCode.OK, (JsonObject)trocada.DeepClone());
+                    }
+
+                    return Resposta(HttpStatusCode.OK, (JsonObject)atual.DeepClone());
+                default:
+                    return null;
+            }
         }
 
         /// <summary>JSON Merge Patch (RFC 7386), como o Simulador: null apaga a chave.</summary>
