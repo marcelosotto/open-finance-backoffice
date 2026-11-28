@@ -40,6 +40,9 @@ public sealed class ModulosFalsos
 
     public List<JsonObject> Fluxos { get; } = [];
 
+    /// <summary>O Coletor responde 503 à reativação de fluxos.</summary>
+    public bool ReativacaoFora { get; set; }
+
     // Coletor: configuração (C-07) e transmissoras (C-08), cada item com a versão que vira o ETag.
     public Dictionary<string, (JsonObject Valor, long Versao)> SecoesDoColetor { get; } = [];
 
@@ -90,6 +93,11 @@ public sealed class ModulosFalsos
             if (modulo == "coletor" && ConfiguracaoDoColetor(request, caminho, corpo) is { } daConfiguracao)
             {
                 return daConfiguracao;
+            }
+
+            if (modulo == "coletor" && caminho == "/api/v1/fluxos/reativacoes")
+            {
+                return modulos.ReativacaoFora ? Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }) : Reativar(corpo);
             }
 
             if (modulo == "simulador" && !modulos.SimuladorFora && BancoSimulado(request.Method.Method, caminho, corpo) is { } doBanco)
@@ -192,6 +200,25 @@ public sealed class ModulosFalsos
 
             itens[chave] = (valor, atual.Versao + 1);
             return ComVersao(HttpStatusCode.OK, valor, atual.Versao + 1);
+        }
+
+        /// <summary>Como o Coletor (C-06): só reativa o que está em quarentena ou bloqueado; o resultado vem por fluxo.</summary>
+        private HttpResponseMessage Reativar(string corpo)
+        {
+            var resultados = new JsonArray();
+            foreach (var id in JsonNode.Parse(corpo)!["fluxoIds"]!.AsArray().Select(f => f!.GetValue<string>()))
+            {
+                var fluxo = modulos.Fluxos.FirstOrDefault(f => f["fluxoId"]!.GetValue<string>() == id);
+                var resultado = fluxo is null ? "nao_encontrado" : fluxo["estado"]!.GetValue<string>() == "ativo" ? "nao_reativavel" : "reativado";
+                if (resultado == "reativado")
+                {
+                    fluxo!["estado"] = "ativo";
+                }
+
+                resultados.Add(new JsonObject { ["fluxoId"] = id, ["resultado"] = resultado });
+            }
+
+            return Resposta(HttpStatusCode.OK, new JsonObject { ["resultados"] = resultados });
         }
 
         private static HttpResponseMessage ComVersao(HttpStatusCode status, JsonObject corpo, long versao)

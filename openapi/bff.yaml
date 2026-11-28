@@ -922,8 +922,15 @@ paths:
                       type: object
                       properties:
                         fluxoId: { type: string, x-classe: tecnico }
-                        resultado: { type: string, enum: [reativado, nao_estava_parado, consentimento_sem_validade, nao_encontrado], x-classe: tecnico }
+                        resultado:
+                          type: string
+                          enum: [reativado, nao_estava_parado, consentimento_sem_validade, sem_resposta, nao_encontrado]
+                          description: sem_resposta quando a conferência na transmissora não respondeu; tentar de novo depois (C-06).
+                          x-classe: tecnico
+                  auditoriaId: { type: string, x-classe: tecnico }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/simulador/bancos:
     get:

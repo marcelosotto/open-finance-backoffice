@@ -4,7 +4,7 @@ using MongoDB.Driver;
 
 namespace Backoffice.Bff.Infra.Mongo;
 
-/// <summary>Um registro de auditoria de configuração (RN36, modelo de dados).</summary>
+/// <summary>Um registro de auditoria (RN36, modelo de dados): de configuração ou, com <c>Tipo</c> "operacao", de operação (RN47).</summary>
 public sealed record RegistroDeMudanca(
     string Usuario,
     string Perfil,
@@ -19,7 +19,8 @@ public sealed record RegistroDeMudanca(
     string? VersaoAnterior,
     string? VersaoNova,
     string? CorrelationId,
-    string? Detalhe = null);
+    string? Detalhe = null,
+    string Tipo = "configuracao");
 
 /// <summary>A auditoria do BFF, só de inserção (RN36, RNF04): nada aqui altera nem apaga um registro.</summary>
 public sealed class RepositorioDeAuditoria(IMongoDatabase banco)
@@ -36,7 +37,7 @@ public sealed class RepositorioDeAuditoria(IMongoDatabase banco)
         await banco.GetCollection<BsonDocument>(Colecao).InsertOneAsync(new BsonDocument
         {
             ["_id"] = id,
-            ["tipo"] = "configuracao",
+            ["tipo"] = registro.Tipo,
             ["usuario"] = registro.Usuario,
             ["perfil"] = registro.Perfil,
             ["em"] = registro.Em.UtcDateTime,
