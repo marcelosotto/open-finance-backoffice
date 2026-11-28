@@ -22,11 +22,20 @@ public sealed class ClienteDosModulos(IHttpClientFactory clientes, OpcoesDosModu
         string modulo, HttpMethod metodo, string caminho, JsonNode? corpo, QuemPede quem, CancellationToken cancelamento,
         IReadOnlyDictionary<string, string>? extras = null)
     {
+        var (status, json, _) = await EnviarComVersao(modulo, metodo, caminho, corpo, quem, cancelamento, extras).ConfigureAwait(false);
+        return (status, json);
+    }
+
+    /// <summary>Como <see cref="Enviar"/>, devolvendo também o <c>ETag</c> do módulo (RN31: a versão é a do módulo dono).</summary>
+    public async Task<(HttpStatusCode? Status, JsonNode? Json, string? Versao)> EnviarComVersao(
+        string modulo, HttpMethod metodo, string caminho, JsonNode? corpo, QuemPede quem, CancellationToken cancelamento,
+        IReadOnlyDictionary<string, string>? extras = null)
+    {
         ArgumentNullException.ThrowIfNull(quem);
         var cliente = clientes.CreateClient(modulo);
         if (cliente.BaseAddress is null)
         {
-            return (null, null);
+            return (null, null, null);
         }
 
         using var tempo = CancellationTokenSource.CreateLinkedTokenSource(cancelamento);
@@ -58,11 +67,11 @@ public sealed class ClienteDosModulos(IHttpClientFactory clientes, OpcoesDosModu
         {
             using var resposta = await cliente.SendAsync(pedido, tempo.Token).ConfigureAwait(false);
             var texto = await resposta.Content.ReadAsStringAsync(tempo.Token).ConfigureAwait(false);
-            return (resposta.StatusCode, string.IsNullOrWhiteSpace(texto) ? null : JsonNode.Parse(texto));
+            return (resposta.StatusCode, string.IsNullOrWhiteSpace(texto) ? null : JsonNode.Parse(texto), resposta.Headers.ETag?.ToString());
         }
         catch (Exception erro) when (erro is HttpRequestException or OperationCanceledException or JsonException)
         {
-            return (null, null);
+            return (null, null, null);
         }
     }
 }

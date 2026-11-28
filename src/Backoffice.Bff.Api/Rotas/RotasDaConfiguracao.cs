@@ -24,6 +24,11 @@ internal static class RotasDaConfiguracao
     public static async Task<object> Obter(HttpContext contexto)
     {
         var chave = Chave(contexto);
+        if (RotasDaConfiguracaoDoColetor.Atende(chave))
+        {
+            return await RotasDaConfiguracaoDoColetor.Obter(contexto, chave!).ConfigureAwait(false);
+        }
+
         if (ItemDoSimulador.Endereco(chave) is not { } endereco)
         {
             return Problemas.NaoImplementada(contexto);
@@ -60,6 +65,11 @@ internal static class RotasDaConfiguracao
     public static async Task<object> Alterar(HttpContext contexto)
     {
         var chave = Chave(contexto);
+        if (RotasDaConfiguracaoDoColetor.Atende(chave))
+        {
+            return await RotasDaConfiguracaoDoColetor.Alterar(contexto, chave!).ConfigureAwait(false);
+        }
+
         if (ItemDoSimulador.Endereco(chave) is not { } endereco)
         {
             return Problemas.NaoImplementada(contexto);
@@ -141,6 +151,27 @@ internal static class RotasDaConfiguracao
             ["auditoriaId"] = id,
         });
     }
+
+    /// <summary>O catálogo dos itens (RN32); nesta spec, os do Coletor.</summary>
+    public static async Task<object> Listar(HttpContext contexto)
+    {
+        var modulo = contexto.Request.Query["modulo"].ToString();
+        return modulo is "" or ModulosHttp.Coletor
+            ? await RotasDaConfiguracaoDoColetor.Listar(contexto).ConfigureAwait(false)
+            : Problemas.NaoImplementada(contexto);
+    }
+
+    /// <summary>Cria um item numa coleção; nesta spec, uma transmissora do Coletor.</summary>
+    public static async Task<object> Criar(HttpContext contexto) =>
+        contexto.GetRouteValue("colecao")?.ToString() == ItemDoColetor.Colecao
+            ? await RotasDaConfiguracaoDoColetor.Criar(contexto).ConfigureAwait(false)
+            : Problemas.NaoImplementada(contexto);
+
+    /// <summary>Remove um item; uma transmissora do Coletor não é removida (422).</summary>
+    public static Task<object> Remover(HttpContext contexto) =>
+        Task.FromResult(ItemDoColetor.Transmissora(Chave(contexto)) is not null
+            ? RotasDaConfiguracaoDoColetor.Remover(contexto)
+            : Problemas.NaoImplementada(contexto));
 
     public static async Task<object> Auditoria(HttpContext contexto)
     {
@@ -322,7 +353,7 @@ internal static class RotasDaConfiguracao
 
     private static string? Chave(HttpContext contexto) => contexto.GetRouteValue("chave")?.ToString();
 
-    private static QuemPede Quem(HttpContext contexto)
+    internal static QuemPede Quem(HttpContext contexto)
     {
         var usuario = ServicoDeIdentidade.Atual(contexto)!;
         var perfil = usuario.Perfis.Contains(Perfil.Configuracao) ? Perfil.Configuracao

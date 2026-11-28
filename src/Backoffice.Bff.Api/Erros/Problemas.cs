@@ -86,6 +86,14 @@ internal static class Problemas
     public static IResult RecusadaPeloModulo(HttpContext contexto, string titulo, string? detalhe) => Criar(contexto, 422,
         "urn:backoffice:recusada-pelo-modulo", titulo, detalhe: detalhe);
 
+    /// <summary>422 do módulo dono, com os campos que ele apontou (RN38): a mesma forma dos erros do BFF.</summary>
+    public static IResult RecusadaPeloModulo(HttpContext contexto, string titulo, string? detalhe, IReadOnlyList<ErroDoProblema>? erros) =>
+        Criar(contexto, 422, "urn:backoffice:recusada-pelo-modulo", titulo, erros, detalhe);
+
+    /// <summary>409 quando o estado do módulo não deixa (por exemplo, o item já existe); a mensagem dele vai em <c>detail</c>.</summary>
+    public static IResult Conflito(HttpContext contexto, string titulo, string? detalhe) => Criar(contexto, 409,
+        "urn:backoffice:conflito", titulo, detalhe: detalhe);
+
     public static IResult BuscaVencida(HttpContext contexto) => Criar(contexto, 404,
         "urn:backoffice:busca-vencida", "Esta busca venceu. Faça a busca de novo.");
 

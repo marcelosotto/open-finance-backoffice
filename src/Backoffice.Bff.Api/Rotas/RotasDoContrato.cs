@@ -35,6 +35,9 @@ internal static class RotasDoContrato
         ["obterItemDeConfiguracao"] = RotasDaConfiguracao.Obter,
         ["alterarItemDeConfiguracao"] = RotasDaConfiguracao.Alterar,
         ["listarAuditoria"] = RotasDaConfiguracao.Auditoria,
+        ["listarItensDeConfiguracao"] = RotasDaConfiguracao.Listar,
+        ["criarItemDeConfiguracao"] = RotasDaConfiguracao.Criar,
+        ["removerItemDeConfiguracao"] = RotasDaConfiguracao.Remover,
         ["saudeVivo"] = _ => Task.FromResult<object>(Results.Ok()),
         ["saudePronto"] = SaudePronto,
     };
