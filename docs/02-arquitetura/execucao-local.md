@@ -10,7 +10,27 @@ O back-office roda 100% local com `docker compose` ([PR10](../00-visao-geral/pre
 | Swagger UI | Servido pelo próprio BFF em `/swagger`, lendo `openapi/bff.yaml`, com "Try it out" ligado só no local | `127.0.0.1:8090/swagger` |
 | `mongo-bff` | MongoDB do BFF | — (só na rede do compose) |
 | `simulador` | Simulador, no papel dos outros bancos. As APIs Open Finance em 8080 e a administração em 8081, que o BFF chama pela rede do compose (`simulador:8081`) | `8080`, `127.0.0.1:8081` |
-| `mqd`, `pcm`, `coletor` | **Perfil `dubles`** (padrão enquanto os módulos não existem): servidores falsos gerados do OpenAPI de cada módulo, com respostas de exemplo. **Perfil `modulos`**: as imagens dos módulos, quando existirem, com o Simulador no papel dos bancos | — |
+| `mqd`, `pcm`, `coletor` | **Perfil `dubles`**: servidores falsos gerados do OpenAPI de cada módulo, com respostas de exemplo | — |
+| `coletor-real` e `coletor-*` | **Perfil `coletor`**: o Coletor de verdade, montado do repositório `open-finance-coletor` ao lado deste, com MongoDB (replica set), Redis, ClickHouse, Redpanda, os ingestores falsos dos Validadores e o proxy falso. Ele coleta do **mesmo** `simulador` que o BFF usa e atende por `coletor` na rede do compose, no lugar do dublê. O MQD e o PCM seguem dublês | `127.0.0.1:8180` (API de operação) |
+
+## Subir tudo com o Coletor real
+Um comando sobe o BFF, o portal, o Simulador e o Coletor real com as dependências dele (não misturar com o perfil `dubles`). Com a 8080 da máquina ocupada, a variável troca a porta das APIs dos bancos simulados:
+
+```bash
+SIMULADOR_PORTA=18080 docker compose --profile coletor up -d --build --wait
+```
+
+Depois, uma vez, a carga de dados ([`tools/carga-local.sh`](../../tools/carga-local.sh)), que usa só as APIs da administração do Simulador e da operação do Coletor:
+
+```bash
+bash tools/carga-local.sh
+```
+
+Ela cria quatro bancos simulados fictícios com perfis diferentes (Banco Alfa `estavel`, Banco Gama `lento`, Banco Beta `instavel`, Banco Delta `timeout`), um lote de 300 clientes com 2 consentimentos cada nesses bancos e o nome de cada banco no cadastro de transmissoras do Coletor (sem nome, a tela mostraria o `organisationId`). Pode rodar de novo: o que existe só é conferido; `CARGA_MAIS=1` cria outro lote e `CARGA_CLIENTES` muda o tamanho.
+
+O Coletor relê a lista de consentimentos a cada minuto enquanto a base dele está vazia e, depois, de hora em hora. Em poucos minutos o portal (`http://localhost:5173`, perfil `engenharia`) mostra a coleta no **T00** (situação) e no **T30** (saúde do Coletor), banco a banco. Para ver a coleta reagir, mude o perfil de um banco no **T41** (Simulador) ou ligue uma anomalia: o Coletor sente na rodada seguinte.
+
+Para derrubar: `docker compose --profile coletor down` (com `-v` apaga também os dados).
 
 ## Perfil fixo de teste
 No modo local, o BFF aceita a identidade por cabeçalho, sem token ([RN05](../01-requisitos/regras-de-negocio.md#rn05)). `X-Perfil-Teste` aceita mais de um perfil, separados por vírgula:

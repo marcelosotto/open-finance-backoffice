@@ -63,6 +63,8 @@ services:
       Simulador__MarcaDoAmbiente: hml
       # Nome fictício da receptora padrão (PR11).
       Simulador__ReceptoraPadrao__Nome: Instituição A
+      # Os consentimentos apontam os bancos pelo nome na rede do compose, para o Coletor coletar daqui.
+      Simulador__Proxy__EnderecoDosBancos: http://simulador:8080
     depends_on:
       mongo-simulador:
         condition: service_healthy
@@ -90,32 +92,194 @@ services:
       retries: 12
 
   # Perfil "dubles": servidores falsos montados dos contratos publicados pelos módulos.
-  coletor:
-    profiles: ["dubles"]
+  # O MQD e o PCM ficam dublês também no perfil "coletor"; o dublê do Coletor só existe no "dubles".
+  mqd:
+    profiles: ["dubles", "coletor"]
     build:
       context: .
       dockerfile: tools/Backoffice.Dubles/Dockerfile
     image: dubles-dos-modulos:local
     environment:
-      Dubles__Contrato: /contratos/coletor-operacao.yaml
-      Dubles__Respostas: /respostas/coletor.json
-
-  mqd:
-    profiles: ["dubles"]
-    image: dubles-dos-modulos:local
-    depends_on: [coletor]
-    environment:
       Dubles__Contrato: /contratos/validador-mqd.yaml
       Dubles__Respostas: /respostas/mqd.json
 
   pcm:
-    profiles: ["dubles"]
+    profiles: ["dubles", "coletor"]
     image: dubles-dos-modulos:local
-    depends_on: [coletor]
+    depends_on: [mqd]
     environment:
       Dubles__Contrato: /contratos/validador-pcm.yaml
       Dubles__Respostas: /respostas/pcm.json
 
+  coletor:
+    profiles: ["dubles"]
+    image: dubles-dos-modulos:local
+    depends_on: [mqd]
+    environment:
+      Dubles__Contrato: /contratos/coletor-operacao.yaml
+      Dubles__Respostas: /respostas/coletor.json
+
+  # Perfil "coletor": o Coletor de verdade, montado do repositório dele ao lado deste (../open-finance-coletor),
+  # com as dependências dele, coletando do MESMO Simulador que o BFF usa. Na rede do compose ele atende por
+  # "coletor", no lugar do dublê, então o BFF não muda nada. Não misturar com o perfil "dubles". Subir:
+  #   SIMULADOR_PORTA=18080 docker compose --profile coletor up -d --build
+  # Identificadores, token e chave são os fictícios do ambiente local do Coletor. Nunca usar fora do local.
+  coletor-real:
+    profiles: ["coletor"]
+    build: ../open-finance-coletor
+    image: open-finance-coletor:local
+    ports:
+      - "127.0.0.1:8180:8080" # API de operação, para conferir à mão (Bearer token-de-servico-local)
+    networks:
+      default:
+        aliases: [coletor]
+    environment:
+      Coletor__Mongo__Conexao: mongodb://coletor-mongodb:27017/?replicaSet=rs0
+      Coletor__Redis__Conexao: coletor-redis:6379
+      Coletor__Envio__Destinos__ValidadorMqd__Url: http://coletor-ingestor-mqd:8080
+      Coletor__Envio__Destinos__ValidadorPcm__Url: http://coletor-ingestor-pcm:8080
+      Coletor__Gateway__Proxy__Url: http://coletor-proxy-falso:8080/proxy
+      Coletor__Kafka__Servidores: coletor-redpanda:9092
+      # A lista de consentimentos e a coleta ativa vêm do Simulador do back-office.
+      Coletor__Consentimentos__Lista__Url: http://simulador:8081/admin/proxy/consentimentos
+      Coletor__Coleta__Proxy__Url: http://simulador:8080/proxy
+      Coletor__Coleta__Proxy__Token: token-do-proxy-local
+      Coletor__Coleta__ClientOrgId: aaaaaaaa-1111-4111-8111-111111111111
+      Coletor__Coleta__ClientSSId: cccccccc-3333-4333-8333-333333333333
+      Coletor__BaseDeTransacoes__Ligada: "true"
+      Coletor__BaseDeTransacoes__Url: http://coletor-clickhouse:8123/
+      Coletor__BaseDeTransacoes__Usuario: coletor
+      Coletor__BaseDeTransacoes__Senha: coletor-local
+      Coletor__Gateway__ClientOrgId: aaaaaaaa-1111-4111-8111-111111111111
+      Coletor__Gateway__ClientSSId: cccccccc-3333-4333-8333-333333333333
+      Coletor__Pseudonimo__Versoes__0__Versao: local-1
+      Coletor__Pseudonimo__Versoes__0__Estado: ativa
+      Coletor__Pseudonimo__Versoes__0__Chave: Y29sZXRvci1jaGF2ZS1mYWxzYS1kby1hbWJpZW50ZS1sb2NhbA==
+      Coletor__Operacao__Token: token-de-servico-local
+      Coletor__Operacao__CanaisDeAlerta__0: plataforma-de-alertas:plantao
+      Coletor__Operacao__CanaisDeAlerta__1: plataforma-de-alertas:time-de-open-finance
+    depends_on:
+      coletor-topico:
+        condition: service_completed_successfully
+      coletor-clickhouse:
+        condition: service_healthy
+      coletor-proxy-falso:
+        condition: service_healthy
+      coletor-mongodb:
+        condition: service_healthy
+      coletor-redis:
+        condition: service_healthy
+      simulador:
+        condition: service_started
+
+  coletor-mongodb:
+    profiles: ["coletor"]
+    image: mongo:8.0
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    environment:
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
+    volumes:
+      - dados-mongo-coletor:/data/db
+    healthcheck:
+      # Inicia o replica set de um nó na primeira vez e confere que ele está de pé.
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'coletor-mongodb:27017'}]}).ok }"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+
+  coletor-redis:
+    profiles: ["coletor"]
+    image: redis:7.4
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  coletor-clickhouse:
+    profiles: ["coletor"]
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_DB: coletor
+      CLICKHOUSE_USER: coletor
+      CLICKHOUSE_PASSWORD: coletor-local
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - dados-clickhouse-coletor:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--user", "coletor", "--password", "coletor-local", "--query", "SELECT 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  coletor-redpanda:
+    profiles: ["coletor"]
+    image: redpandadata/redpanda:v25.2.9
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --kafka-addr=internal://0.0.0.0:9092
+      - --advertise-kafka-addr=internal://coletor-redpanda:9092
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  coletor-topico:
+    # Cria o tópico dos eventos de consentimento do Coletor e termina; se já existe, só confere.
+    profiles: ["coletor"]
+    image: redpandadata/redpanda:v25.2.9
+    entrypoint: ["/bin/sh", "-c", "rpk topic create consentimentos -p 3 --brokers coletor-redpanda:9092 || rpk topic describe consentimentos --brokers coletor-redpanda:9092"]
+    depends_on:
+      coletor-redpanda:
+        condition: service_healthy
+    restart: "no"
+
+  coletor-ingestor-mqd:
+    # Ingestor falso do Validador MQD, do repositório do Coletor: recebe os eventos que o Coletor envia.
+    profiles: ["coletor"]
+    build:
+      context: ../open-finance-coletor
+      dockerfile: tools/OpenFinance.Coletor.IngestorFalso/Dockerfile
+    image: open-finance-coletor-ingestor-falso:local
+    command: ["--destino", "mqd", "--porta", "8080"]
+    healthcheck:
+      test: ["CMD", "dotnet", "OpenFinance.Coletor.IngestorFalso.dll", "--verificar", "http://localhost:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  coletor-ingestor-pcm:
+    profiles: ["coletor"]
+    image: open-finance-coletor-ingestor-falso:local
+    command: ["--destino", "pcm", "--porta", "8080"]
+    depends_on: [coletor-ingestor-mqd]
+    healthcheck:
+      test: ["CMD", "dotnet", "OpenFinance.Coletor.IngestorFalso.dll", "--verificar", "http://localhost:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  coletor-proxy-falso:
+    # Proxy falso do fornecedor, que o gateway do Coletor ainda usa (a coleta ativa vai pelo Simulador).
+    profiles: ["coletor"]
+    build:
+      context: ../open-finance-coletor
+      dockerfile: tools/OpenFinance.Coletor.ProxyFalso/Dockerfile
+    image: open-finance-coletor-proxy-falso:local
+    command: ["--prefixo", "/proxy", "--porta", "8080"]
+    healthcheck:
+      test: ["CMD", "dotnet", "OpenFinance.Coletor.ProxyFalso.dll", "--verificar", "http://localhost:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   dados-mongo-bff:
   dados-mongo-simulador:
+  dados-mongo-coletor:
+  dados-clickhouse-coletor:
