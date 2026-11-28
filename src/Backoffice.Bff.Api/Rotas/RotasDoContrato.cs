@@ -43,11 +43,15 @@ internal static class RotasDoContrato
         ["saudePronto"] = SaudePronto,
     };
 
+    /// <summary>A massa, os consentimentos e as receptoras do Simulador (spec 007).</summary>
+    private static readonly Dictionary<string, Func<HttpContext, Task<object>>> DoSimulador = new(RotasDoSimulador.Operacoes(), StringComparer.Ordinal);
+
     public static void MapearContrato(this WebApplication app, ContratoDoBff contrato)
     {
         foreach (var operacao in contrato.Operacoes)
         {
             var manipulador = Implementadas.GetValueOrDefault(operacao.OperationId)
+                ?? DoSimulador.GetValueOrDefault(operacao.OperationId)
                 ?? (contexto => Task.FromResult<object>(Problemas.NaoImplementada(contexto)));
             app.MapMethods(operacao.Rota, [operacao.Metodo], (Delegate)((HttpContext contexto) => manipulador(contexto)))
                 .WithMetadata(operacao)
