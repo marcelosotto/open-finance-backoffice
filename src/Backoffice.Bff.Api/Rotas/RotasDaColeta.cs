@@ -103,9 +103,31 @@ internal static class RotasDaColeta
             }
         }
 
-        var (status, json) = await contexto.RequestServices.GetRequiredService<ClienteDosModulos>()
-            .Enviar(ModulosHttp.Coletor, HttpMethod.Get, caminho, null, Quem(contexto), contexto.RequestAborted).ConfigureAwait(false);
-        return status == HttpStatusCode.OK && json is JsonObject corpo ? new RespostaDoBff(corpo) : Problemas.ModuloIndisponivel(contexto);
+        var envio = contexto.RequestServices.GetRequiredService<ClienteDosModulos>();
+        var fluxos = envio.Enviar(ModulosHttp.Coletor, HttpMethod.Get, caminho, null, Quem(contexto), contexto.RequestAborted);
+        var cadastro = envio.Enviar(ModulosHttp.Coletor, HttpMethod.Get, "/api/v1/transmissoras?limite=500", null, Quem(contexto), contexto.RequestAborted);
+        await Task.WhenAll(fluxos, cadastro).ConfigureAwait(false);
+        var (status, json) = fluxos.Result;
+        if (status != HttpStatusCode.OK || json is not JsonObject corpo)
+        {
+            return Problemas.ModuloIndisponivel(contexto);
+        }
+
+        // O Coletor manda o organisationId; a tela mostra o nome cadastrado (C-08). Sem cadastro, fica o que veio.
+        var nomes = (cadastro.Result.Json?["itens"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .Where(t => t["organisationId"] is not null && t["nome"] is not null)
+            .GroupBy(t => t["organisationId"]!.ToString(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First()["nome"]!.ToString(), StringComparer.OrdinalIgnoreCase);
+        foreach (var fluxo in (corpo["itens"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            if (fluxo["transmissora"]?.ToString() is { } id && nomes.TryGetValue(id, out var nome))
+            {
+                fluxo["transmissora"] = nome;
+            }
+        }
+
+        return new RespostaDoBff(corpo);
     }
 
     /// <summary>T40: bancos do Simulador (S-01).</summary>
