@@ -40,6 +40,14 @@ public sealed class ModulosFalsos
 
     public List<JsonObject> Fluxos { get; } = [];
 
+    // Coletor: configuração (C-07) e transmissoras (C-08), cada item com a versão que vira o ETag.
+    public Dictionary<string, (JsonObject Valor, long Versao)> SecoesDoColetor { get; } = [];
+
+    public Dictionary<string, (JsonObject Valor, long Versao)> TransmissorasDoColetor { get; } = [];
+
+    /// <summary>O Coletor recusa toda escrita de configuração com esta mensagem (422 com o campo).</summary>
+    public string? RecusaDoColetor { get; set; }
+
     // Simulador: administração (S-01).
     public bool SimuladorFora { get; set; }
 
@@ -79,6 +87,11 @@ public sealed class ModulosFalsos
 
             var estado = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["estado"];
 
+            if (modulo == "coletor" && ConfiguracaoDoColetor(request, caminho, corpo) is { } daConfiguracao)
+            {
+                return daConfiguracao;
+            }
+
             if (modulo == "simulador" && !modulos.SimuladorFora && BancoSimulado(request.Method.Method, caminho, corpo) is { } doBanco)
             {
                 return doBanco;
@@ -102,6 +115,90 @@ public sealed class ModulosFalsos
                 ("simulador", "/admin/massa/perfis" or "/admin/cenarios/regras" or "/admin/cenarios/pacotes" or "/admin/cenarios/anomalias") => Lista([]),
                 _ => Resposta(HttpStatusCode.NotFound, new JsonObject { ["status"] = 404 }),
             };
+        }
+
+        /// <summary>A configuração do Coletor com estado: ler com ETag, trocar com If-Match (412/428) e cadastrar (409).</summary>
+        private HttpResponseMessage? ConfiguracaoDoColetor(HttpRequestMessage pedido, string caminho, string corpo)
+        {
+            var partes = caminho.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            var metodo = pedido.Method.Method;
+            if (partes is ["api", "v1", "transmissoras"])
+            {
+                if (metodo == "GET")
+                {
+                    return Pagina([.. modulos.TransmissorasDoColetor.Values.Select(t => t.Valor)]);
+                }
+
+                var nova = JsonNode.Parse(corpo)!.AsObject();
+                var id = nova["organisationId"]!.GetValue<string>();
+                if (modulos.TransmissorasDoColetor.ContainsKey(id))
+                {
+                    return Resposta(HttpStatusCode.Conflict, new JsonObject { ["status"] = 409, ["detail"] = "a transmissora já está cadastrada." });
+                }
+
+                modulos.TransmissorasDoColetor[id] = (nova, 1);
+                return ComVersao(HttpStatusCode.Created, nova, 1);
+            }
+
+            var colecao = partes switch
+            {
+                ["api", "v1", "configuracao", var secao] when secao != "historico" => (modulos.SecoesDoColetor, secao),
+                ["api", "v1", "transmissoras", var id] => (modulos.TransmissorasDoColetor, id),
+                _ => default((Dictionary<string, (JsonObject Valor, long Versao)>, string)?),
+            };
+            if (colecao is not { } alvo)
+            {
+                return null;
+            }
+
+            var (itens, chave) = alvo;
+            if (!itens.TryGetValue(chave, out var atual))
+            {
+                return Resposta(HttpStatusCode.NotFound, new JsonObject { ["status"] = 404 });
+            }
+
+            if (metodo == "GET")
+            {
+                return ComVersao(HttpStatusCode.OK, atual.Valor, atual.Versao);
+            }
+
+            if (pedido.Headers.IfMatch.Count == 0)
+            {
+                return Resposta(HttpStatusCode.PreconditionRequired, new JsonObject { ["status"] = 428 });
+            }
+
+            if (pedido.Headers.IfMatch.First().Tag != $"\"{atual.Versao}\"")
+            {
+                return Resposta(HttpStatusCode.PreconditionFailed, new JsonObject { ["status"] = 412, ["detail"] = "a configuração mudou depois da leitura." });
+            }
+
+            if (modulos.RecusaDoColetor is { } recusa)
+            {
+                return Resposta(HttpStatusCode.UnprocessableEntity, new JsonObject
+                {
+                    ["status"] = 422,
+                    ["detail"] = "tetoDaColetaPct: " + recusa,
+                    ["errors"] = new JsonArray(new JsonObject { ["campo"] = "tetoDaColetaPct", ["mensagem"] = recusa }),
+                });
+            }
+
+            // PUT troca a seção inteira; PATCH (transmissora) é merge patch.
+            var novo = JsonNode.Parse(corpo)!.AsObject();
+            var valor = metodo == "PATCH" ? (JsonObject)atual.Valor.DeepClone() : novo;
+            if (metodo == "PATCH")
+            {
+                Mesclar(valor, novo);
+            }
+
+            itens[chave] = (valor, atual.Versao + 1);
+            return ComVersao(HttpStatusCode.OK, valor, atual.Versao + 1);
+        }
+
+        private static HttpResponseMessage ComVersao(HttpStatusCode status, JsonObject corpo, long versao)
+        {
+            var resposta = Resposta(status, (JsonObject)corpo.DeepClone());
+            resposta.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue($"\"{versao}\"");
+            return resposta;
         }
 
         private static HttpResponseMessage Pagina(List<JsonObject> itens) =>

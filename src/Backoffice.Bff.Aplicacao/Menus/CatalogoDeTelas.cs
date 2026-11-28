@@ -61,8 +61,8 @@ public static class CatalogoDeTelas
 
         T("T30", "Saúde", "coletor", ver: ["obterSaudeDoColetor"]),
         T("T31", "Fluxos com atenção", "coletor", ver: ["listarFluxosComAtencao"], fazer: ["reativarFluxos"]),
-        T("T32", "Configuração do Coletor", "coletor", ver: [ObterItem], alterar: [AlterarItem]),
-        T("T33", "Instituições e endpoints", "coletor", ver: [ObterItem], alterar: [AlterarItem]),
+        T("T32", "Configuração do Coletor", "coletor", ver: ["listarItensDeConfiguracao", ObterItem], alterar: [AlterarItem]),
+        T("T33", "Instituições e endpoints", "coletor", ver: ["listarItensDeConfiguracao", ObterItem], alterar: ["criarItemDeConfiguracao", AlterarItem]),
 
         T("T40", "Bancos simulados", MenuSimulador, ver: ["listarBancosSimulados"],
             alterar: ["criarItemDeConfiguracao", AlterarItem, "removerItemDeConfiguracao"]),

@@ -95,15 +95,16 @@ Fonte: [C-07](../01-requisitos/apis-necessarias-dos-modulos.md#c-07).
 ## <a id="t33"></a>T33 — Instituições e endpoints da coleta
 Segue o [padrão de cadastro](#padrao-de-cadastro).
 
-**Lista:** instituição, `organisationId` (abreviado), URL base, QCA, situação. Ações: **Editar**, **Inativar** ou **Reativar**.
+**Lista:** instituição, `organisationId` (abreviado), situação. Ações: **Editar**, **Inativar** ou **Reativar**.
 
 | Campo do painel | Tipo | Regra |
 |---|---|---|
-| Nome * | Texto | — |
+| Nome * | Texto | Até 120 caracteres |
 | `organisationId` * | Texto, 36 caracteres | Copiado do Diretório do Open Finance. Só na criação; depois, só leitura |
-| URL base da API * | Texto | Começa com `https://` |
-| QCA | Número | Define o TPM da alta frequência |
-| Referência do certificado * | Texto | Começa com `cofre://`. Recusa conteúdo de certificado ou chave: "Informe só a referência do cofre" ([RN37](../01-requisitos/regras-de-negocio.md#rn37)). Se a referência não existe no cofre, o Coletor recusa (422) e o painel mostra a mensagem dele |
+
+- O cadastro de transmissoras do Coletor guarda só o nome e a situação: o endereço, o certificado e o QCA não entram
+  (ADR-010 do Coletor; clarificação da spec 005). URL base, QCA e referência do certificado (`cofre://`, [RN37](../01-requisitos/regras-de-negocio.md#rn37))
+  voltam ao painel quando o Coletor os tiver.
 
 - Não há "Apagar": **Inativar** tira a transmissora da coleta (`ativa = false`) e mantém o histórico.
 - Fonte: [C-08](../01-requisitos/apis-necessarias-dos-modulos.md#c-08).
