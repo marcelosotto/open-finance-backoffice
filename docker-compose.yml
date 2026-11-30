@@ -200,6 +200,11 @@ services:
   coletor-clickhouse:
     profiles: ["coletor"]
     image: clickhouse/clickhouse-server:25.8
+    ports:
+      # Para abrir a base de transações num cliente da máquina (DBeaver, DataGrip): usuário coletor, senha coletor-local.
+      # Portas 18123 e 19000 porque a 8123 e a 9000 costumam estar ocupadas na máquina.
+      - "127.0.0.1:18123:8123" # HTTP
+      - "127.0.0.1:19000:9000" # protocolo nativo
     environment:
       CLICKHOUSE_DB: coletor
       CLICKHOUSE_USER: coletor
