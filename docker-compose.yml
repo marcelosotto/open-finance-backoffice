@@ -52,6 +52,9 @@ services:
   simulador:
     build: ../open-finance-simulator
     image: open-finance-simulator:local
+    # Volta sozinho se cair, por exemplo por falta de memória com uma massa grande: sem ele, o Coletor
+    # não relê a lista de consentimentos e nada novo é coletado.
+    restart: unless-stopped
     ports:
       # APIs Open Finance dos bancos simulados. Com a 8080 da máquina ocupada:
       #   SIMULADOR_PORTA=18080 docker compose --profile dubles up -d

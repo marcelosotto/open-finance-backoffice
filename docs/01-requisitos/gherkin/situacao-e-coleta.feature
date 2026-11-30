@@ -89,6 +89,18 @@ Funcionalidade: Situação da plataforma e detalhe da coleta
     E a resposta deve trazer o alerta aberto do "Banco Lento"
     E a resposta não deve ter "organisationId"
 
+  # T30, RN03 (RN81a do Coletor)
+  Esquema do Cenário: A última releitura da lista de consentimentos
+    Dado que a última releitura da lista falhou com "a página 1 da lista não respondeu (NameResolutionError)."
+    Quando "<usuario>" com o perfil "<perfil>" abre a saúde do Coletor
+    Então a releitura deve trazer a falha e a última que deu certo
+    E o motivo da falha <motivo>
+
+    Exemplos:
+      | usuario    | perfil       | motivo            |
+      | igor.teste | engenharia   | deve aparecer     |
+      | caio.teste | configuracao | não deve aparecer |
+
   # T30, RN03
   Cenário: Atendimento não vê o detalhe técnico
     Quando "bruna.teste" com o perfil "atendimento" abre a saúde do Coletor

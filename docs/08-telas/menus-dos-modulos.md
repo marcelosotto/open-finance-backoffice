@@ -82,6 +82,7 @@ Período, versão da regra e motivo; lista dos pedidos, progresso e resumo do qu
 ┌──────────────────────────────────────────────────────────────────────┐
 │ Coletor › Saúde          ! Banco Lento com 2 h de atraso (e mais 1)  │
 │                                              atualizado às 10:42:30  │
+│  ✓ Releitura da lista às 10:41:00: deu certo · 12 lidos, 10 gravados │
 │  Transmissora   vencidos  atraso  coletas/h  429  423  529  erro  quar. bloq. │
 │  Banco Alfa        12      4 min    1.230     3    0    0   0,4%   0     2    │
 │  Banco Lento      840      2 h        210     0    0   12   7,9%   5     0    │
@@ -90,6 +91,8 @@ Período, versão da regra e motivo; lista dos pedidos, progresso e resumo do qu
 │  Instâncias: 3 ativas · 0 paradas                                    │
 └──────────────────────────────────────────────────────────────────────┘
 ```
+**Releitura da lista:** uma linha logo abaixo do topo diz quando o Coletor releu a lista de consentimentos pela última vez, se deu certo e quantos consentimentos leu e gravou. Quando a última falhou, a linha fica vermelha com "✕ Releitura da lista falhou às 10:41:00", a hora da última que deu certo e, para a Engenharia, o motivo. A hora segue a do "atualizado às", no horário de Brasília. Sem nenhuma rodada ainda: "O Coletor ainda não releu a lista de consentimentos." Onde o Coletor não manda a releitura, a linha não aparece.
+
 Fonte: [C-05](../01-requisitos/apis-necessarias-dos-modulos.md#c-05), [C-10](../01-requisitos/apis-necessarias-dos-modulos.md#c-10). Os nomes de banco do exemplo são fictícios, como no Coletor.
 
 ### <a id="t31"></a>T31 — Fluxos com atenção (E)

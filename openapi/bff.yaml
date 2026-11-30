@@ -2450,6 +2450,25 @@ components:
           properties:
             ativas: { type: integer, x-classe: agregado }
             paradas: { type: integer, x-classe: agregado }
+        releitura:
+          type: [object, 'null']
+          x-classe: agregado
+          description: >-
+            A releitura da lista de consentimentos, como o Coletor devolve (RN81a dele): a última rodada que terminou e o
+            início da última que deu certo. O motivo da falha é técnico: só a Engenharia vê.
+          properties:
+            ultima:
+              type: [object, 'null']
+              x-classe: agregado
+              properties:
+                tipo: { type: string, enum: [mudancas, inteira], x-classe: agregado }
+                inicio: { type: string, format: date-time, x-classe: agregado }
+                fim: { type: [string, 'null'], format: date-time, x-classe: agregado }
+                resultado: { type: string, enum: [ok, falha], x-classe: agregado }
+                lidos: { type: integer, x-classe: agregado }
+                gravados: { type: integer, x-classe: agregado }
+                falha: { type: [string, 'null'], x-classe: tecnico, examples: ['a página 1 da lista não respondeu (NameResolutionError).'] }
+            ultimaComSucessoEm: { type: [string, 'null'], format: date-time, x-classe: agregado }
         alertasAbertos:
           type: array
           x-classe: agregado

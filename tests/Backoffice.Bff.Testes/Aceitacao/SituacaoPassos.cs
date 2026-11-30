@@ -40,6 +40,26 @@ public sealed partial class SituacaoPassos(ContextoDaBusca c)
         });
     }
 
+    [Given("que a última releitura da lista falhou com {string}")]
+    public void DadoReleituraQueFalhou(string falha)
+    {
+        Saude("verde");
+        c.Modulos.SaudeDoColetor!["releitura"] = new JsonObject
+        {
+            ["ultima"] = new JsonObject
+            {
+                ["tipo"] = "mudancas",
+                ["inicio"] = ContextoDaBusca.Data(Agora.AddMinutes(-2)),
+                ["fim"] = ContextoDaBusca.Data(Agora.AddMinutes(-2).AddSeconds(9)),
+                ["resultado"] = "falha",
+                ["lidos"] = 0,
+                ["gravados"] = 0,
+                ["falha"] = falha,
+            },
+            ["ultimaComSucessoEm"] = ContextoDaBusca.Data(Agora.AddMinutes(-5)),
+        };
+    }
+
     [Given("que o Coletor está vermelho e o Banco Beta está vermelho com fluxos em quarentena")]
     public void DadoColetaParada() => Saude("vermelho", ("Banco Beta", "vermelho", 0, 3));
 
@@ -252,6 +272,24 @@ public sealed partial class SituacaoPassos(ContextoDaBusca c)
     [Then("a resposta deve trazer o alerta aberto do {string}")]
     public void EntaoOAlerta(string banco) =>
         Assert.Contains(c.Corpo!["alertasAbertos"]!.AsArray(), a => a!["banco"]?.GetValue<string>() == banco);
+
+    [Then("a releitura deve trazer a falha e a última que deu certo")]
+    public void EntaoAReleitura()
+    {
+        Assert.Equal(HttpStatusCode.OK, c.Resposta!.StatusCode);
+        var releitura = c.Corpo!["releitura"]!;
+        Assert.Equal("falha", releitura["ultima"]!["resultado"]!.GetValue<string>());
+        Assert.Equal("mudancas", releitura["ultima"]!["tipo"]!.GetValue<string>());
+        Assert.Equal(0, releitura["ultima"]!["gravados"]!.GetValue<int>());
+        Assert.Equal(ContextoDaBusca.Data(Agora.AddMinutes(-5)), releitura["ultimaComSucessoEm"]!.GetValue<string>());
+    }
+
+    [Then("o motivo da falha deve aparecer")]
+    public void EntaoOMotivoAparece() =>
+        Assert.Contains("NameResolutionError", c.Corpo!["releitura"]!["ultima"]!["falha"]!.GetValue<string>(), StringComparison.Ordinal);
+
+    [Then("o motivo da falha não deve aparecer")]
+    public void EntaoOMotivoNaoAparece() => Assert.Null(c.Corpo!["releitura"]!["ultima"]!["falha"]);
 
     [Then("a resposta não deve ter {string}")]
     public void EntaoSemOCampo(string campo) => Assert.DoesNotContain(campo, c.Corpo!.ToJsonString(), StringComparison.Ordinal);
