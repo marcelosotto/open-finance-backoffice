@@ -66,8 +66,6 @@ public static class CatalogoDeTelas
 
         T("T40", "Bancos simulados", MenuSimulador, ver: ["listarBancosSimulados"],
             alterar: ["criarItemDeConfiguracao", AlterarItem, "removerItemDeConfiguracao"]),
-        T("T41", "Perfis", MenuSimulador, ver: ["listarPerfisDoSimulador"], alterar: [AlterarItem]),
-        T("T42", "Cenários e anomalias", MenuSimulador, ver: ["listarCenariosDoSimulador"], alterar: [AlterarItem]),
         T("T43", "Massa de dados", MenuSimulador,
             ver: ["obterMassaDoSimulador", "consultarClientesDoSimulador", "listarLotesDoSimulador", "obterHistoricoDaMassa"],
             alterar:
@@ -76,6 +74,8 @@ public static class CatalogoDeTelas
                 "cancelarLoteDoSimulador", "ajustarMassaDoSimulador", "limparMassaDoSimulador",
                 "definirMundoVirtualDoSimulador", "salvarDistribuicaoDoSimulador", "apagarDistribuicaoDoSimulador",
             ]),
+        T("T42", "Cenários e anomalias", MenuSimulador, ver: ["listarCenariosDoSimulador"], alterar: [AlterarItem]),
+        T("T41", "Perfis", MenuSimulador, ver: ["listarPerfisDoSimulador"], alterar: [AlterarItem]),
         T("T44", "Consentimentos do Simulador", MenuSimulador,
             ver: ["obterOpcoesDeConsentimento", "obterConsentimentoDoSimulador"],
             alterar:

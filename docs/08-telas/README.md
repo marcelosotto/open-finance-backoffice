@@ -21,10 +21,10 @@ Relacionados: [matriz de permissões](../01-requisitos/matriz-de-permissoes.md) 
  │                 │    │  · Configuração │    │                 │
  │                 │    │  · Instituições │    │                 │
  │                 │    │ Simulador       │    │                 │
- │                 │    │  · Bancos/perfis│    │                 │
- │                 │    │  · Cenários     │    │                 │
+ │                 │    │  · Bancos       │    │                 │
  │                 │    │  · Massa        │    │                 │
- │                 │    │  · Consentim.   │    │                 │
+ │                 │    │  · Cenários     │    │                 │
+ │                 │    │  · Perfis       │    │                 │
  │                 │    │  · Receptoras   │    │                 │
  │                 │    │ Configuração    │    │                 │
  │                 │    │  · Alertas      │    │                 │
