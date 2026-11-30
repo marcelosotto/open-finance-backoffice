@@ -28,6 +28,7 @@ public sealed class SimuladorMassaPassos(ContextoDaBusca c)
         Responder("POST /admin/massa/limpezas", HttpStatusCode.OK, """{"alvo":"lote","id":"lote-0","clientes":300,"consentimentos":600}""");
         Responder("GET /admin/massa/resumo", HttpStatusCode.OK, """{"clientes":300,"consentimentos":600,"recursos":900,"lotes":1}""");
         Responder("GET /admin/massa/distribuicoes", HttpStatusCode.OK, "[]");
+        Responder("GET /admin/massa/clientes", HttpStatusCode.OK, """{"clientes":[],"inicio":0,"quantidade":50,"temMais":false}""");
     }
 
     private int Escritas() => c.Modulos.Pedidos.Count(p => p.Modulo == "simulador" && p.Metodo != "GET");
@@ -78,6 +79,10 @@ public sealed class SimuladorMassaPassos(ContextoDaBusca c)
     [When("{string} com o perfil {string} consulta o cliente fictício {string}")]
     public Task QuandoConsulta(string usuario, string perfil, string documento) =>
         Pedir(usuario, perfil, HttpMethod.Post, "/v1/simulador/massa/clientes/consultas", new JsonObject { ["documento"] = documento }, null);
+
+    [When("{string} com o perfil {string} lista os clientes do lote {string} no banco {string}")]
+    public Task QuandoListaDoLote(string usuario, string perfil, string lote, string banco) =>
+        Pedir(usuario, perfil, HttpMethod.Post, "/v1/simulador/massa/clientes/consultas", new JsonObject { ["banco"] = banco, ["lote"] = lote }, null);
 
     [When("{string} cadastra a receptora {string} com o motivo {string}")]
     public Task QuandoCadastraReceptora(string usuario, string nome, string motivo) =>
@@ -145,6 +150,10 @@ public sealed class SimuladorMassaPassos(ContextoDaBusca c)
     [Then("o Simulador deve receber o pedido em {string}")]
     public void EntaoCaminho(string caminho) =>
         Assert.Single(c.Modulos.Pedidos, p => p.Modulo == "simulador" && new Uri(p.Url).AbsolutePath == caminho);
+
+    [Then("o Simulador deve receber a consulta {string}")]
+    public void EntaoConsulta(string caminhoEConsulta) =>
+        Assert.Single(c.Modulos.Pedidos, p => p.Modulo == "simulador" && new Uri(p.Url).PathAndQuery == caminhoEConsulta);
 
     [Then("a resposta deve trazer os consentimentos do cliente")]
     public void EntaoConsentimentos() => Assert.Equal("urn:hml:c1", c.Corpo!["consentimentos"]![0]!["consentId"]!.GetValue<string>());

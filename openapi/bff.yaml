@@ -1031,9 +1031,9 @@ paths:
     post:
       tags: [Simulador]
       operationId: consultarClientesDoSimulador
-      summary: Clientes fictícios por banco (paginado) ou por documento fictício, no corpo (T43, S-07)
+      summary: Clientes fictícios por banco e por lote (paginado) ou por documento fictício, no corpo (T43, S-07)
       x-perfis: [configuracao, engenharia]
-      x-rota-no-modulo: ['simulador GET /admin/massa/clientes?banco=', 'simulador GET /admin/massa/clientes/{documento}']
+      x-rota-no-modulo: ['simulador GET /admin/massa/clientes?banco=&lote=', 'simulador GET /admin/massa/clientes/{documento}']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       requestBody:
@@ -1044,6 +1044,7 @@ paths:
               type: object
               properties:
                 banco: { type: string }
+                lote: { type: string, description: Id do lote; junto com o banco, os clientes do lote naquele banco }
                 documento: { type: string, description: Documento fictício da massa }
                 inicio: { type: integer, minimum: 0 }
                 quantidade: { type: integer, minimum: 1, maximum: 1000 }
