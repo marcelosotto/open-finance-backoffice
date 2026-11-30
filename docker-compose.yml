@@ -55,6 +55,9 @@ services:
     # Volta sozinho se cair, por exemplo por falta de memória com uma massa grande: sem ele, o Coletor
     # não relê a lista de consentimentos e nada novo é coletado.
     restart: unless-stopped
+    # Sem limite, o .NET enxerga a memória toda da máquina virtual do Docker e chegou a 8 GB com uma massa
+    # pequena, travando a máquina. Com 2 GB ele fica estável perto de 1,6 GB.
+    mem_limit: 2g
     ports:
       # APIs Open Finance dos bancos simulados. Com a 8080 da máquina ocupada:
       #   SIMULADOR_PORTA=18080 docker compose --profile dubles up -d
