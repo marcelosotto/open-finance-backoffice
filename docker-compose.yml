@@ -148,6 +148,8 @@ services:
       Coletor__Kafka__Servidores: coletor-redpanda:9092
       # A lista de consentimentos e a coleta ativa vêm do Simulador do back-office.
       Coletor__Consentimentos__Lista__Url: http://simulador:8081/admin/proxy/consentimentos
+      # No ambiente local, o que mudou na lista é conferido a cada 2 minutos (o padrão é 1 hora), para a coleta de um consentimento novo aparecer logo.
+      Coletor__Consentimentos__Conferencia__Intervalo: "00:02:00"
       Coletor__Coleta__Proxy__Url: http://simulador:8080/proxy
       Coletor__Coleta__Proxy__Token: token-do-proxy-local
       Coletor__Coleta__ClientOrgId: aaaaaaaa-1111-4111-8111-111111111111
@@ -206,6 +208,11 @@ services:
   coletor-clickhouse:
     profiles: ["coletor"]
     image: clickhouse/clickhouse-server:25.8
+    ports:
+      # Para abrir a base de transações num cliente da máquina (DBeaver, DataGrip): usuário coletor, senha coletor-local.
+      # Portas 18123 e 19000 porque a 8123 e a 9000 costumam estar ocupadas na máquina.
+      - "127.0.0.1:18123:8123" # HTTP
+      - "127.0.0.1:19000:9000" # protocolo nativo
     environment:
       CLICKHOUSE_DB: coletor
       CLICKHOUSE_USER: coletor
