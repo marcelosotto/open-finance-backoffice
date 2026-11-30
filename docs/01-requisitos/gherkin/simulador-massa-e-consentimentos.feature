@@ -26,6 +26,11 @@ Funcionalidade: Massa, consentimentos e receptoras do Simulador
     Então o Simulador deve receber o pedido em "/admin/massa/clientes/95000000080"
     E a resposta deve trazer os consentimentos do cliente
 
+  # T43: a lista de clientes filtra por lote, sozinho ou junto com o banco
+  Cenário: Listar os clientes de um lote num banco
+    Quando "igor.teste" com o perfil "engenharia" lista os clientes do lote "lote-0" no banco "banco-alfa"
+    Então o Simulador deve receber a consulta "/admin/massa/clientes?banco=banco-alfa&lote=lote-0&inicio=0&quantidade=50"
+
   # S-08: as credenciais de teste só na resposta da criação
   Cenário: Cadastrar uma receptora
     Quando "caio.teste" cadastra a receptora "App de testes" com o motivo "app novo de homologação"
