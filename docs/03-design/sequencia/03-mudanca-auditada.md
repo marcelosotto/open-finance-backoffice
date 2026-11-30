@@ -38,6 +38,8 @@ sequenceDiagram
   end
 ```
 
+<!-- svg: 03-design--sequencia--03-mudanca-auditada--1.svg --><sub>🔍 [Abrir o diagrama em tela cheia (SVG, com zoom)](../../diagramas/03-design--sequencia--03-mudanca-auditada--1.svg)</sub>
+
 ## Particularidades dos módulos
 - **Validador PCM, regras versionadas:** não há `PUT`. A mudança cria uma versão nova com `POST /api/v1/versoes-regras` ([P-09](../../01-requisitos/apis-necessarias-dos-modulos.md#p-09)); no BFF, é `POST /v1/configuracao/colecoes/pcm.versoes-regras`.
 - **Validador MQD, retenção:** a seção `retencao` é só leitura (`PUT` responde 405). O BFF responde 422 "Este item é só leitura" sem chamar o módulo ([M-12](../../01-requisitos/apis-necessarias-dos-modulos.md#m-12)).

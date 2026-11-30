@@ -46,6 +46,8 @@ flowchart LR
   EN --> UC11
 ```
 
+<!-- svg: 01-requisitos--casos-de-uso--README--1.svg --><sub>🔍 [Abrir o diagrama em tela cheia (SVG, com zoom)](../../diagramas/01-requisitos--casos-de-uso--README--1.svg)</sub>
+
 ## Status dos casos de uso
 | Status | Significado |
 |---|---|

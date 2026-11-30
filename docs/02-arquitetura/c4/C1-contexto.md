@@ -27,6 +27,8 @@ flowchart TB
   bff -->|"lê a chave pelo componente<br/>de pseudônimo do Coletor"| cofre
 ```
 
+<!-- svg: 02-arquitetura--c4--C1-contexto--1.svg --><sub>🔍 [Abrir o diagrama em tela cheia (SVG, com zoom)](../../diagramas/02-arquitetura--c4--C1-contexto--1.svg)</sub>
+
 | Elemento | Papel |
 |---|---|
 | Portal interno da instituição | Já existe. Faz o login, guarda os perfis e desenha as telas descritas em [telas](../../08-telas/README.md). Só fala com o BFF ([ADR-002](../../05-adr/ADR-002-telas-no-portal-interno.md)) |

@@ -96,6 +96,8 @@ erDiagram
   }
 ```
 
+<!-- svg: 04-dados--modelo-de-dados--1.svg --><sub>🔍 [Abrir o diagrama em tela cheia (SVG, com zoom)](../diagramas/04-dados--modelo-de-dados--1.svg)</sub>
+
 ## Coleções
 | Coleção | Índices e observações | Retenção ([RN60](../01-requisitos/regras-de-negocio.md#rn60), pendente do jurídico) |
 |---|---|---|

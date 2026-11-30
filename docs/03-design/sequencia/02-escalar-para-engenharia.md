@@ -29,6 +29,8 @@ sequenceDiagram
   BFF-->>P: mesmo resultado do Atendimento + campos técnicos
 ```
 
+<!-- svg: 03-design--sequencia--02-escalar-para-engenharia--1.svg --><sub>🔍 [Abrir o diagrama em tela cheia (SVG, com zoom)](../../diagramas/03-design--sequencia--02-escalar-para-engenharia--1.svg)</sub>
+
 ## O que vai no texto para copiar
 | Campo | Exemplo | Origem |
 |---|---|---|

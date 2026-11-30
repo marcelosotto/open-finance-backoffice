@@ -50,6 +50,8 @@ flowchart TB
   busca & esc & cfg & aud --> mg
 ```
 
+<!-- svg: 02-arquitetura--c4--C3-componentes--1.svg --><sub>🔍 [Abrir o diagrama em tela cheia (SVG, com zoom)](../../diagramas/02-arquitetura--c4--C3-componentes--1.svg)</sub>
+
 | Componente | Responsabilidade | Regras |
 |---|---|---|
 | Identidade | Confere o token do portal (assinatura, emissor, público, validade) ou, no modo local, lê `X-Perfil-Teste` e `X-Usuario-Teste` | [RN01](../../01-requisitos/regras-de-negocio.md#rn01), [RN05](../../01-requisitos/regras-de-negocio.md#rn05) |
