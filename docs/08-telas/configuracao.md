@@ -1,6 +1,6 @@
 # Telas de configuração
 
-Perfis: `configuracao` altera; `engenharia` só vê, sem os botões de mudar ([RN46](../01-requisitos/regras-de-negocio.md#rn46)). Quem tem os dois perfis recebe a união das permissões ([RN02](../01-requisitos/regras-de-negocio.md#rn02)). Nenhuma destas telas mostra dado de cliente ([PR07](../00-visao-geral/premissas.md#pr07)); a massa do Simulador é fictícia ([RN40a](../01-requisitos/regras-de-negocio.md#rn40a)). Casos de uso: [UC07](../01-requisitos/casos-de-uso/README.md#uc07) e [UC09](../01-requisitos/casos-de-uso/README.md#uc09). Itens: [RN32](../01-requisitos/regras-de-negocio.md#rn32).
+Perfil: `engenharia` vê e altera ([RN46](../01-requisitos/regras-de-negocio.md#rn46)); o Atendimento não vê estas telas. Até 01/12/2026 só o perfil Configuração alterava; ele foi unificado na Engenharia ([ADR-011](../05-adr/ADR-011-configuracao-unificada-na-engenharia.md)). Nenhuma destas telas mostra dado de cliente ([PR07](../00-visao-geral/premissas.md#pr07)); a massa do Simulador é fictícia ([RN40a](../01-requisitos/regras-de-negocio.md#rn40a)). Casos de uso: [UC07](../01-requisitos/casos-de-uso/README.md#uc07) e [UC09](../01-requisitos/casos-de-uso/README.md#uc09). Itens: [RN32](../01-requisitos/regras-de-negocio.md#rn32).
 
 Não há segundo aprovador ([Q06](../07-gerenciamento/perguntas.md#q06)): toda mudança vale na hora e fica auditada.
 
@@ -138,11 +138,12 @@ Duas partes.
 | Campo do painel | Tipo | Regra |
 |---|---|---|
 | Nome * | Texto | Minúsculas, números e hífen; não muda depois de criado |
-| Transações por dia, valor mínimo e máximo, saldo inicial | Números | Mínimo não maior que o máximo |
+| Transações por dia, valor mínimo e máximo, saldo inicial | Números | Mínimo não maior que o máximo; no máximo 100 transações por dia |
 | Tipos de lançamento | Caixas de marcar (Pix, TED, boleto, cartão, depósito, saque, folha, tarifas, rendimento, outros) | — |
 | Produtos que o cliente pode ter | Caixas de marcar com os 12 produtos oficiais | Ao menos um |
 
-- Os prontos (cliente comum, sem movimento, alto volume) não mudam: "Copiar" cria um parecido para ajustar.
+- Os prontos (cliente comum, sem movimento, alto volume) não mudam: "Copiar" cria um parecido para ajustar. O alto volume tem 50 a 100 transações por dia.
+- O teto de 100 transações por dia vale para qualquer perfil, como no Simulador (spec 003, Q9): acima disso, poucas contas enchiam a base de transações do Coletor.
 - Os tipos de lançamento vão pelo código oficial de `transactionType`: PIX, TED, BOLETO, CARTAO, DEPOSITO, SAQUE, FOLHA_PAGAMENTO, TARIFA_SERVICOS_AVULSOS, RENDIMENTO_APLIC_FINANCEIRA e OUTROS.
 - Fonte: [S-01](../01-requisitos/apis-necessarias-dos-modulos.md#s-01) (`/admin/massa/perfis`).
 
@@ -171,7 +172,7 @@ Resumo no alto (clientes, bancos, mundo virtual) e uma aba por assunto. Cada aba
 
 | Aba | Lista e ações | Painel | Rota no Simulador |
 |---|---|---|---|
-| Clientes | Filtro por banco. Documento (gerado), tipo, bancos, perfil de dados, produtos, consentimentos, natureza (persistido ou virtual). Ação: **Adicionar produto** (desligada em cliente virtual) | **"+ Cliente avulso":** tipo (PF ou PJ), banco, perfil de dados, produtos (caixas de marcar; recusa produto que o banco não oferece). O documento é **sempre gerado** pelo Simulador e aparece na mensagem de sucesso | `GET /admin/massa/clientes`, `GET /admin/massa/clientes/{documento}`, `POST /admin/massa/clientes`, `POST /admin/clientes/{documento}/produtos` |
+| Clientes | Filtro por banco e por lote ("Todos os lotes" ou um lote; com os dois, os clientes do lote naquele banco). Documento (gerado), tipo, bancos, perfil de dados, produtos, consentimentos, natureza (persistido ou virtual). Ação: **Adicionar produto** (desligada em cliente virtual) | **"+ Cliente avulso":** tipo (PF ou PJ), banco, perfil de dados, produtos (caixas de marcar; recusa produto que o banco não oferece). O documento é **sempre gerado** pelo Simulador e aparece na mensagem de sucesso | `GET /admin/massa/clientes`, `GET /admin/massa/clientes/{documento}`, `POST /admin/massa/clientes`, `POST /admin/clientes/{documento}/produtos` |
 | Lotes | Lote, quantidade, tipo, distribuição, situação (com o progresso). Ação: **Cancelar** (em andamento) ou **Apagar lote** (concluído; remove tudo o que ele criou) | **"+ Novo lote":** quantidade *, tipo de cliente, distribuição, semente (opcional) | `POST`, `GET /admin/massa/lotes`, `GET .../{id}`, `GET .../{id}/clientes`, `POST .../{id}/cancelar` |
 | Distribuições | Nome, divisão por bancos e por perfis. Ação: **Editar** | Um número (%) por banco ativo e por perfil de dados, com o **total na hora**: cada grupo precisa fechar 100%. Um número por produto (0% a 100%, sem fechar) | `GET`, `PUT`, `DELETE /admin/massa/distribuicoes/{nome}` |
 | Mundo virtual | Itens, distribuição, semente e quando foi definido. Botão **"Redefinir mundo virtual"** | Quantidade, distribuição, um banco (opcional), semente e a caixa "Entendi que o mundo virtual atual será substituído". Botão vermelho "Redefinir" | `GET`, `PUT /admin/massa/mundo-virtual`, `GET .../itens` |
@@ -180,7 +181,7 @@ Resumo no alto (clientes, bancos, mundo virtual) e uma aba por assunto. Cada aba
 
 - Toda escrita pede motivo e fica na auditoria do BFF ([RN40a](../01-requisitos/regras-de-negocio.md#rn40a)).
 - O documento fictício vai do portal ao BFF no corpo do pedido, como em toda busca ([PR05](../00-visao-geral/premissas.md#pr05)); só o adaptador do Simulador o põe no caminho, porque é assim a administração dele ([S-07](../01-requisitos/apis-necessarias-dos-modulos.md#s-07)).
-- Vazio: "Ainda não há massa neste banco. Crie um lote ou um cliente avulso."
+- Vazio: "Ainda não há massa neste banco. Crie um lote ou um cliente avulso." Com lote: "Este lote ainda não tem clientes." ou, com banco, "Este lote não tem clientes neste banco."
 - Fonte: [S-01](../01-requisitos/apis-necessarias-dos-modulos.md#s-01).
 
 ## <a id="t44"></a>T44 — Consentimentos do Simulador

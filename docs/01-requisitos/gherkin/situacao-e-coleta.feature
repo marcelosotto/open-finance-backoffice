@@ -1,6 +1,6 @@
 # language: pt
-# Todos os perfis na T00; Engenharia e Configuração no detalhe da coleta e no Simulador
-# Telas: T00 (../../08-telas/situacao-da-plataforma.md), T30, T31 (../../08-telas/menus-dos-modulos.md), T40 a T42
+# Os dois perfis na T00; a Engenharia no detalhe da coleta e no Simulador
+# Telas: T00 (../../08-telas/situacao-da-plataforma.md), T30, T31, T34 (../../08-telas/menus-dos-modulos.md), T40 a T42
 # Regras: PR04, PR06, PR12, RN14, RN19, RN40 · Frases: ../../08-telas/catalogo-de-frases.md#situacao-da-plataforma
 # Spec 003 situacao-e-coleta. Rascunho, à espera de aprovação.
 Funcionalidade: Situação da plataforma e detalhe da coleta
@@ -69,17 +69,16 @@ Funcionalidade: Situação da plataforma e detalhe da coleta
     Então o resumo para copiar deve ter a hora, a cor e a frase de cada bloco e de cada banco
     E o resumo não deve ter identificador técnico, status HTTP nem nome de campo
 
-  # T00 para os três perfis
+  # T00 para os dois perfis
   Esquema do Cenário: Todos os perfis veem a situação
     Dado que o Coletor está verde e os três bancos estão verdes
     Quando "<usuario>" com o perfil "<perfil>" abre a situação da plataforma
     Então a resposta deve ter os blocos e os bancos
 
     Exemplos:
-      | usuario     | perfil       |
-      | bruna.teste | atendimento  |
-      | caio.teste  | configuracao |
-      | igor.teste  | engenharia   |
+      | usuario     | perfil      |
+      | bruna.teste | atendimento |
+      | igor.teste  | engenharia  |
 
   # T30, RN03
   Cenário: Detalhe técnico da coleta
@@ -87,7 +86,18 @@ Funcionalidade: Situação da plataforma e detalhe da coleta
     Quando "igor.teste" com o perfil "engenharia" abre a saúde do Coletor
     Então a resposta deve trazer o atraso de 120 minutos do "Banco Lento"
     E a resposta deve trazer o alerta aberto do "Banco Lento"
-    E a resposta não deve ter "organisationId"
+
+  # T30: o organisationId junta a saúde e o resumo dos fluxos
+  Cenário: A saúde traz o organisationId de cada transmissora
+    Quando "igor.teste" com o perfil "engenharia" abre a saúde do Coletor
+    Então cada transmissora da saúde deve trazer o organisationId dela
+
+  # T30, RN03 (RN81a do Coletor). O motivo é técnico: só quem vê a saúde, a Engenharia, e ela vê o motivo.
+  Cenário: A última releitura da lista de consentimentos
+    Dado que a última releitura da lista falhou com "a página 1 da lista não respondeu (NameResolutionError)."
+    Quando "igor.teste" com o perfil "engenharia" abre a saúde do Coletor
+    Então a releitura deve trazer a falha e a última que deu certo
+    E o motivo da falha deve aparecer
 
   # T30, RN03
   Cenário: Atendimento não vê o detalhe técnico
@@ -100,19 +110,82 @@ Funcionalidade: Situação da plataforma e detalhe da coleta
     Quando "igor.teste" com o perfil "engenharia" lista os fluxos "em_quarentena"
     Então a resposta deve ter 1 fluxo do "Banco Beta"
 
-  # T31
-  Cenário: Fluxos sem estado
+  # T31, T34
+  Cenário: Fluxos sem estado vêm em todos os estados
+    Dado que o Coletor tem um fluxo em cada estado
     Quando "igor.teste" com o perfil "engenharia" lista os fluxos ""
+    Então a resposta deve ter os fluxos "ativo, desligado, em_quarentena, bloqueado"
+
+  # T31, T34
+  Esquema do Cenário: Fluxos num estado só
+    Dado que o Coletor tem um fluxo em cada estado
+    Quando "igor.teste" com o perfil "engenharia" lista os fluxos "<estado>"
+    Então a resposta deve ter os fluxos "<estado>"
+
+    Exemplos:
+      | estado        |
+      | ativo         |
+      | desligado     |
+      | em_quarentena |
+      | bloqueado     |
+
+  # T31, T34
+  Esquema do Cenário: Filtro que não existe
+    Quando "igor.teste" com o perfil "engenharia" lista os fluxos pela consulta "<consulta>"
     Então a resposta da coleta deve ser 422
+    E o campo com erro deve ser "<campo>"
+
+    Exemplos:
+      | consulta       | campo     |
+      | estado=parado  | estado    |
+      | ordem=nome     | ordem     |
+      | atrasados=sim  | atrasados |
+
+  # T34
+  Cenário: A agenda repassa os filtros e a ordem ao Coletor
+    Quando "igor.teste" com o perfil "engenharia" lista os fluxos pela consulta "atrasados=true&consentId=urn:bancobeta:B7731&resourceId=r-beta-conta&ordem=proximaColeta&familia=contas&limite=50&cursor=c-2"
+    Então o Coletor deve receber "atrasados=true, consentId=urn:bancobeta:B7731, resourceId=r-beta-conta, ordem=proximaColeta, familia=contas, limite=50, cursor=c-2"
+    E o Coletor não deve receber "estado"
+
+  # T34
+  Cenário: Os campos da agenda em cada fluxo
+    Dado que o Coletor tem um fluxo em cada estado
+    E que o Banco Beta está cadastrado no Coletor
+    Quando "igor.teste" com o perfil "engenharia" lista os fluxos "ativo"
+    Então o fluxo ativo deve vir com o nome "Banco Beta", o organisationId e os campos da agenda
+
+  # T31, T34, RN03
+  Cenário: O Atendimento não vê a lista de fluxos
+    Dado que o Coletor tem um fluxo em cada estado
+    Quando "bruna.teste" com o perfil "atendimento" lista os fluxos ""
+    Então a resposta da coleta deve ser 403
+
+  # T30, T34
+  Cenário: O resumo dos fluxos com o nome cadastrado
+    Dado que o Coletor tem o resumo dos fluxos do Banco Beta
+    E que o Banco Beta está cadastrado no Coletor
+    Quando "igor.teste" com o perfil "engenharia" abre o resumo dos fluxos
+    Então o resumo deve trazer o "Banco Beta" com o organisationId, os números e as famílias
+
+  # T30, RN03
+  Cenário: Atendimento não vê o resumo dos fluxos
+    Dado que o Coletor tem o resumo dos fluxos do Banco Beta
+    Quando "bruna.teste" com o perfil "atendimento" abre o resumo dos fluxos
+    Então a resposta da coleta deve ser 403
+
+  # T30, PR12
+  Cenário: Coletor fora do ar no resumo dos fluxos
+    Quando "igor.teste" com o perfil "engenharia" abre o resumo dos fluxos
+    Então a resposta da coleta deve ser 503
 
   # T40, RN40
-  Cenário: Bancos do Simulador para a Configuração
+  Cenário: Bancos do Simulador para a Engenharia
     Dado que o Simulador tem o "Banco Estável" e o "Banco Lento"
-    Quando "caio.teste" com o perfil "configuracao" lista os bancos do Simulador
+    Quando "caio.teste" com o perfil "engenharia" lista os bancos do Simulador
     Então a resposta deve ter os bancos "Banco Estável" e "Banco Lento"
 
   # T40, PR12
   Cenário: Simulador fora do ar na lista de bancos
     Dado que o Simulador não responde
-    Quando "caio.teste" com o perfil "configuracao" lista os bancos do Simulador
+    Quando "caio.teste" com o perfil "engenharia" lista os bancos do Simulador
     Então a resposta da coleta deve ser 503

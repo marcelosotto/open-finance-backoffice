@@ -29,6 +29,7 @@ internal static class RotasDoContrato
         ["obterSituacaoDaPlataforma"] = RotasDaColeta.Situacao,
         ["obterSaudeDoColetor"] = RotasDaColeta.SaudeDoColetor,
         ["listarFluxosComAtencao"] = RotasDaColeta.Fluxos,
+        ["obterResumoDosFluxos"] = RotasDaColeta.ResumoDosFluxos,
         ["reativarFluxos"] = RotasDaReativacao.Reativar,
         ["listarBancosSimulados"] = RotasDaColeta.BancosSimulados,
         ["listarPerfisDoSimulador"] = RotasDaColeta.PerfisDoSimulador,

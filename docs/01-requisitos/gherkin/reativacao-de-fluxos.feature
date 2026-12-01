@@ -32,8 +32,8 @@ Funcionalidade: Reativar fluxos do Coletor
     E nada deve ir ao Coletor
 
   # Q07: a reativação é ação de operação, da Engenharia
-  Cenário: Configuração não reativa
-    Quando Caio, da Configuração, reativa o fluxo "f-alfa-1" com o motivo "banco confirmou a correção"
+  Cenário: Atendimento não reativa
+    Quando Bruna, do Atendimento, reativa o fluxo "f-alfa-1" com o motivo "banco confirmou a correção"
     Então a reativação deve ser recusada com 403 e "Seu perfil não tem acesso a esta tela."
     E nada deve ir ao Coletor
 

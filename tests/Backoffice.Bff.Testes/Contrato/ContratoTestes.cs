@@ -18,9 +18,9 @@ public sealed class ExtensoesDoContratoTestes
     private static readonly ContratoDoBff Contrato = LeitorDoContrato.LerEmbutido();
 
     [Fact]
-    public void Le_as_68_operacoes_do_contrato()
+    public void Le_as_69_operacoes_do_contrato()
     {
-        Assert.Equal(68, Contrato.Operacoes.Count);
+        Assert.Equal(69, Contrato.Operacoes.Count);
         var eu = Contrato.PorOperationId["obterEu"];
         Assert.True(eu.SemCorte);
         Assert.Equal(Perfis.Todos, eu.Perfis.Order());
@@ -206,6 +206,7 @@ public sealed class DubleTestes
 
     [Theory]
     [InlineData("coletor-operacao.yaml", "/api/v1/saude")]
+    [InlineData("coletor-operacao.yaml", "/api/v1/fluxos/resumo")]
     [InlineData("validador-mqd.yaml", "/api/v1/indicadores/previa-iqd")]
     [InlineData("validador-pcm.yaml", "/api/v1/indicadores")]
     public async Task Responde_a_rota_do_contrato_com_exemplo(string contrato, string rota)

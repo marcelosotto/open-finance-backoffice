@@ -19,6 +19,8 @@ flowchart LR
   tst -.-> api & app & dom & inf
 ```
 
+<!-- svg: 02-arquitetura--c4--C4-codigo--1.svg --><sub>🔍 [Abrir o diagrama em tela cheia (SVG, com zoom)](../../diagramas/02-arquitetura--c4--C4-codigo--1.svg)</sub>
+
 | Projeto | Pode depender de | Não pode depender de |
 |---|---|---|
 | `Dominio` | nada externo | HTTP, MongoDB, relógio do sistema |
@@ -38,7 +40,6 @@ classDiagram
   class Perfil {
     <<enum>>
     atendimento
-    configuracao
     engenharia
   }
   class Busca {
@@ -130,6 +131,8 @@ classDiagram
   AcessoAoCorpo --> Justificativa
 ```
 
+<!-- svg: 02-arquitetura--c4--C4-codigo--2.svg --><sub>🔍 [Abrir o diagrama em tela cheia (SVG, com zoom)](../../diagramas/02-arquitetura--c4--C4-codigo--2.svg)</sub>
+
 ## Portas (interfaces)
 | Interface | Implementação | Usada por |
 |---|---|---|
@@ -150,3 +153,5 @@ stateDiagram-v2
   ABERTO --> FECHADO: ferramenta informa o fechamento
   FALHOU --> PENDENTE_DE_ENVIO: Engenharia pede nova tentativa
 ```
+
+<!-- svg: 02-arquitetura--c4--C4-codigo--3.svg --><sub>🔍 [Abrir o diagrama em tela cheia (SVG, com zoom)](../../diagramas/02-arquitetura--c4--C4-codigo--3.svg)</sub>

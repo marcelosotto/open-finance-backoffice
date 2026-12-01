@@ -8,7 +8,7 @@ public sealed class PerfisTestes
 {
     [Theory]
     [InlineData("atendimento", Perfil.Atendimento)]
-    [InlineData(" Configuracao ", Perfil.Configuracao)]
+    [InlineData(" Engenharia ", Perfil.Engenharia)]
     [InlineData("ENGENHARIA", Perfil.Engenharia)]
     public void Le_sem_diferenca_de_maiuscula_e_sem_espaco(string codigo, Perfil esperado)
     {
@@ -18,6 +18,8 @@ public sealed class PerfisTestes
 
     [Theory]
     [InlineData("visitante")]
+    [InlineData("configuracao")]
+    [InlineData(" Configuracao ")]
     [InlineData("")]
     [InlineData(null)]
     public void Desconhecido_nao_e_lido(string? codigo) => Assert.False(Perfis.TentarLer(codigo, out _));
@@ -42,7 +44,16 @@ public sealed class PerfisTestes
     [Fact]
     public void Codigo_de_cada_perfil()
     {
-        Assert.Equal(["atendimento", "configuracao", "engenharia"], Perfis.Todos.Select(Perfis.Codigo));
+        Assert.Equal(["atendimento", "engenharia"], Perfis.Todos.Select(Perfis.Codigo));
+    }
+
+    [Fact]
+    public void Configuracao_deixou_de_ser_perfil()
+    {
+        // ADR-011: a Configuração foi unificada na Engenharia; o código antigo é ignorado como qualquer desconhecido.
+        Assert.False(Perfis.TentarLer("configuracao", out _));
+        Assert.Equal([Perfil.Engenharia], Perfis.LerLista("configuracao,engenharia"));
+        Assert.Empty(Perfis.LerLista("configuracao"));
     }
 }
 
@@ -72,9 +83,6 @@ public sealed class ClassesDeCampoTestes
     {
         Assert.Equal([ClasseDeCampo.Cliente], ClassesDeCampo.Liberadas([Perfil.Atendimento]));
         Assert.Equal(
-            new HashSet<ClasseDeCampo> { ClasseDeCampo.Agregado, ClasseDeCampo.Configuracao },
-            ClassesDeCampo.Liberadas([Perfil.Configuracao]));
-        Assert.Equal(
             new HashSet<ClasseDeCampo>
             {
                 ClasseDeCampo.Agregado, ClasseDeCampo.Cliente, ClasseDeCampo.Tecnico, ClasseDeCampo.Corpo, ClasseDeCampo.Configuracao,
@@ -89,10 +97,10 @@ public sealed class ClassesDeCampoTestes
     [Fact]
     public void Perfis_combinados_recebem_a_uniao()
     {
-        var classes = ClassesDeCampo.Liberadas([Perfil.Atendimento, Perfil.Configuracao]);
-        Assert.Equal(
-            new HashSet<ClasseDeCampo> { ClasseDeCampo.Cliente, ClasseDeCampo.Agregado, ClasseDeCampo.Configuracao },
-            classes);
+        var classes = ClassesDeCampo.Liberadas([Perfil.Atendimento, Perfil.Engenharia]);
+        Assert.Equal(ClassesDeCampo.Liberadas([Perfil.Engenharia]), classes);
+        Assert.Contains(ClasseDeCampo.Cliente, classes);
+        Assert.Contains(ClasseDeCampo.Configuracao, classes);
     }
 
     [Fact]
@@ -131,11 +139,14 @@ public sealed class UsuarioTestes
     [Fact]
     public void Pode_chamar_pela_uniao_dos_perfis()
     {
-        var usuario = new Usuario("igor", "Igor", new HashSet<Perfil> { Perfil.Configuracao, Perfil.Engenharia });
+        var usuario = new Usuario("igor", "Igor", new HashSet<Perfil> { Perfil.Engenharia });
         Assert.True(usuario.TemPerfilConhecido);
-        Assert.True(usuario.PodeChamar([Perfil.Configuracao]));
+        Assert.True(usuario.PodeChamar([Perfil.Atendimento, Perfil.Engenharia]));
         Assert.True(usuario.PodeChamar([Perfil.Engenharia]));
         Assert.False(usuario.PodeChamar([Perfil.Atendimento]));
+        var ambos = new Usuario("ana", "Ana", new HashSet<Perfil> { Perfil.Atendimento, Perfil.Engenharia });
+        Assert.True(ambos.PodeChamar([Perfil.Atendimento]));
+        Assert.True(ambos.PodeChamar([Perfil.Engenharia]));
         Assert.False(usuario.PodeChamar([]));
     }
 

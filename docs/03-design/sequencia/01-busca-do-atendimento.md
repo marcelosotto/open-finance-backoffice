@@ -41,6 +41,8 @@ sequenceDiagram
   P-->>B: semáforo, frases e texto pronto
 ```
 
+<!-- svg: 03-design--sequencia--01-busca-do-atendimento--1.svg --><sub>🔍 [Abrir o diagrama em tela cheia (SVG, com zoom)](../../diagramas/03-design--sequencia--01-busca-do-atendimento--1.svg)</sub>
+
 ## Variações
 - **Busca por consentimento:** o passo do pseudônimo não existe. O BFF chama o Coletor com `consentId`, e o PCM e o MQD também com `consentId` ([M-01](../../01-requisitos/apis-necessarias-dos-modulos.md#m-01), [P-01](../../01-requisitos/apis-necessarias-dos-modulos.md#p-01)).
 - **Busca por protocolo:** o BFF chama o PCM e o MQD com o `fapiInteractionId`. Do resultado, tira o `consentId` (em `additionalInfo`) e completa com o Coletor.

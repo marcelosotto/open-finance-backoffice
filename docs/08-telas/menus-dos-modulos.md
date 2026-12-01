@@ -2,11 +2,11 @@
 
 As telas de leitura e de operação de cada módulo, servidas pelo BFF. O comportamento detalhado de cada tela continua no repositório do módulo (por exemplo, `docs/01-requisitos/interface.md` do Validador PCM e `docs/08-operacao/README.md` do Coletor); aqui está o que cada perfil vê. As telas de configuração estão em [configuracao.md](configuracao.md).
 
-Legenda de perfis: **E** = Engenharia · **C** = Configuração (só painéis agregados, [RN52](../01-requisitos/regras-de-negocio.md#rn52)). O Atendimento não vê nenhum destes menus.
+Legenda de perfis: **E** = Engenharia. Até 01/12/2026, os painéis agregados também eram da Configuração, que foi unificada na Engenharia ([ADR-011](../05-adr/ADR-011-configuracao-unificada-na-engenharia.md)). O Atendimento não vê nenhum destes menus.
 
 ## Menu MQD
 
-### <a id="t10"></a>T10 — Prévia do IQD (E, C)
+### <a id="t10"></a>T10 — Prévia do IQD (E)
 **Topo:** "Como o IQD da instituição deve fechar no mês, antes do resultado oficial. Valores do mês em andamento são provisórios."
 
 ```
@@ -22,8 +22,8 @@ Legenda de perfis: **E** = Engenharia · **C** = Configuração (só painéis ag
 ```
 Fonte: [M-07](../01-requisitos/apis-necessarias-dos-modulos.md#m-07) e `GET /api/v1/indicadores/saude` ([M-14](../01-requisitos/apis-necessarias-dos-modulos.md#m-14)), pelo BFF em `GET /v1/mqd/saude`. FC sem as métricas do cliente oficial aparece como "não informado". Vazio: "Ainda não há respostas validadas neste mês."
 
-### <a id="t11"></a>T11 — Conformidade por endpoint (E, C)
-Tabela por endpoint e versão, `role` `SERVER`: recebidas, validadas, IC, cobertura, conformidade ampliada, semáforo e "amostra insuficiente". Gráfico por hora nas últimas 24 h. Fonte: [M-08](../01-requisitos/apis-necessarias-dos-modulos.md#m-08). Para a Configuração, sem link para erros nem chamadas.
+### <a id="t11"></a>T11 — Conformidade por endpoint (E)
+Tabela por endpoint e versão, `role` `SERVER`: recebidas, validadas, IC, cobertura, conformidade ampliada, semáforo e "amostra insuficiente". Gráfico por hora nas últimas 24 h. Fonte: [M-08](../01-requisitos/apis-necessarias-dos-modulos.md#m-08).
 
 ### <a id="t12"></a>T12 — Outras instituições (E)
 Uma linha por transmissora (`role` `CLIENT`): IC, cobertura, erros abertos e semáforo. "Uso interno, com a evidência pronta para levar ao banco." Fonte: [M-09](../01-requisitos/apis-necessarias-dos-modulos.md#m-09).
@@ -42,7 +42,7 @@ Período, régua e motivo; mostra o progresso. Fonte: [M-15](../01-requisitos/ap
 
 ## Menu PCM
 
-### <a id="t20"></a>T20 — Visão geral (E, C)
+### <a id="t20"></a>T20 — Visão geral (E)
 **Topo:** "Indicadores do dia, com a meta interna (amarelo) e a meta oficial (vermelho). Janela aberta é provisória."
 
 ```
@@ -58,7 +58,7 @@ Período, régua e motivo; mostra o progresso. Fonte: [M-15](../01-requisitos/ap
 ```
 Fonte: [P-04](../01-requisitos/apis-necessarias-dos-modulos.md#p-04). As cores seguem as metas do Validador PCM.
 
-### <a id="t21"></a>T21 — Prazo de hoje (E, C)
+### <a id="t21"></a>T21 — Prazo de hoje (E)
 Contagem regressiva até as 08:00 (GMT) de D+1, eventos ainda sem envio por endpoint e método, projeção do SLA D+1 e dias de tolerância usados no mês. Fonte: [P-05](../01-requisitos/apis-necessarias-dos-modulos.md#p-05). Vazio: "Tudo o que foi medido hoje já está em lote enviado."
 
 ### <a id="t22"></a>T22 — Ocorrências (E)
@@ -75,22 +75,40 @@ Período, versão da regra e motivo; lista dos pedidos, progresso e resumo do qu
 
 ## Menu Coletor
 
-### <a id="t30"></a>T30 — Saúde (E, C)
-**Topo:** "Se o Coletor está capturando, coletando e enviando. Atualiza a cada 30 segundos."
+### <a id="t30"></a>T30 — Saúde (E)
+**Topo:** uma frase de resumo, montada dos números da saúde e do resumo dos fluxos, como "A coleta está em dia em 1 de 3 transmissoras. O Banco Lento está parado, com 840 coletas atrasadas há 2 h." Atualiza a cada 30 segundos.
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│ Coletor › Saúde          ! Banco Lento com 2 h de atraso (e mais 1)  │
-│                                              atualizado às 10:42:30  │
-│  Transmissora   vencidos  atraso  coletas/h  429  423  529  erro  quar. bloq. │
-│  Banco Alfa        12      4 min    1.230     3    0    0   0,4%   0     2    │
-│  Banco Lento      840      2 h        210     0    0   12   7,9%   5     0    │
-│  Captura: registros/s por papel · URLs fora do catálogo · versões da biblioteca │
-│  Envio: aceite e recusas por ingestor · buffer da coleta: tamanho e idade      │
-│  Instâncias: 3 ativas · 0 paradas                                    │
-└──────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────┐
+│ Coletor › Saúde                                   atualizado às 10:42:30 │
+│ A coleta está em dia em 1 de 3 transmissoras. O Banco Lento está parado, │
+│ com 840 coletas atrasadas há 2 h.                                        │
+│ ┌──────────┐ ┌───────────┐ ┌──────────────────────┐ ┌──────────────────┐ │
+│ │ Em dia   │ │ Atrasados │ │ Coletas na última h. │ │ Lista de consent.│ │
+│ │ 965      │ │ 865       │ │ 1.480                │ │ ✓ relida às 10:41│ │
+│ │          │ │           │ │ 1.446 deram certo ·  │ │ 12 lidos,        │ │
+│ │          │ │           │ │ 34 com erro          │ │ 10 gravados      │ │
+│ └──────────┘ └───────────┘ └──────────────────────┘ └──────────────────┘ │
+│ Transmissora  Situação  Fluxos ativos  Em dia  Atrasados   Última  Na última hora │
+│ Banco Alfa    Em dia        960         960     0          há 1 min  1.225 · 5    │
+│ Banco Lento   Parado        840           0   840 (2 h)    há 2 min    193 · 17   │
+│ Banco Beta    Atenção        30           5    25 (30 min) há 1 h       28 · 12   │
+│ ▸ Detalhes técnicos                                                      │
+└──────────────────────────────────────────────────────────────────────────┘
 ```
-Fonte: [C-05](../01-requisitos/apis-necessarias-dos-modulos.md#c-05), [C-10](../01-requisitos/apis-necessarias-dos-modulos.md#c-10). Os nomes de banco do exemplo são fictícios, como no Coletor.
+**Cartões:** "Em dia" (fluxos ativos menos os vencidos), "Atrasados" (os vencidos), "Coletas na última hora" com "X deram certo · Y com erro" (de `coletasUltimaHora` e `taxaDeErro`) e "Lista de consentimentos", com a última releitura: quando foi, se deu certo e quantos consentimentos leu e gravou. Quando a última falhou, o cartão fica vermelho com "✕ Releitura da lista falhou às 10:41:00", a hora da última que deu certo e, para a Engenharia, o motivo. Sem nenhuma rodada ainda: "O Coletor ainda não releu a lista de consentimentos." Onde o Coletor não manda a releitura, o cartão não aparece. A hora segue a do "atualizado às", no horário de Brasília.
+
+**Tabela por transmissora:** Situação, Fluxos ativos, Em dia, Atrasados com o atraso, Última coleta (relativa: "há 2 min") e Na última hora ("ok · erro"). A saúde e o resumo dos fluxos se juntam pelo `organisationId`. Cada título de coluna explica a conta ao passar o mouse. A situação é "Em dia" sem vencidos, "Atenção" com algum vencido ou taxa de erro alta (na cor que a saúde manda) e "Parado" quando há fluxos ativos e nenhum em dia. Clicar na transmissora abre a [T34](#t34) filtrada por ela.
+
+**Detalhes técnicos:** bloco recolhido com o que antes ficava no fim da tela: respostas 429, 423 e 529, fluxos em quarentena e bloqueados por transmissora, captura pelo gateway, envio aos ingestores e buffer, base de transações, instâncias e os alertas abertos.
+
+Fonte: [C-05](../01-requisitos/apis-necessarias-dos-modulos.md#c-05), [C-06](../01-requisitos/apis-necessarias-dos-modulos.md#c-06) (`GET /v1/coletor/fluxos/resumo`), [C-10](../01-requisitos/apis-necessarias-dos-modulos.md#c-10). Os nomes de banco do exemplo são fictícios, como no Coletor.
 
 ### <a id="t31"></a>T31 — Fluxos com atenção (E)
 Abas "Em quarentena" e "Bloqueados", com filtros por transmissora e família e paginação. "Reativar" por linha ou em lote, sempre com motivo obrigatório. O resultado aparece por fluxo: reativado, não estava parado, autorização sem validade ou não encontrado. As linhas mostram `consentId` e `resourceId` (classe `tecnico`). Fonte: [C-06](../01-requisitos/apis-necessarias-dos-modulos.md#c-06). Vazio: "Nenhum fluxo em quarentena."
+
+### <a id="t34"></a>T34 — Agenda da coleta (E)
+**Topo:** "Quando cada fluxo vai ser coletado de novo, do mais cedo para o mais tarde."
+
+Filtros: transmissora, tipo de coleta, situação, "Só atrasados" e busca por consentimento ou recurso. A lista vem pela próxima coleta (`ordem=proximaColeta`) e cresce com "Carregar mais", pelo cursor. Colunas: Transmissora, com o `consentId`; O que coleta (o nome em português de `familia:fluxo`, como "Transações da conta"), com o `resourceId`; Frequência ("todo dia", "a cada 6 dias", "todo mês"); Última coleta (hora, desfecho em palavras e "Nª falha seguida"); Próxima coleta (data e hora, "atrasado N min", "nova tentativa" ou "parado até reativar" para quarentena e bloqueado); Dados até (`dataCoberta` ou "nunca coletado"). Aberta pela [T30](#t30), já vem filtrada pela transmissora clicada. Fonte: [C-06](../01-requisitos/apis-necessarias-dos-modulos.md#c-06) (`GET /v1/coletor/fluxos` e `GET /v1/coletor/fluxos/resumo`). Vazio: "Nenhum fluxo com esses filtros."
+

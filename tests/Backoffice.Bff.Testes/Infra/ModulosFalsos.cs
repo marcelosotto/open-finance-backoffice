@@ -40,6 +40,9 @@ public sealed class ModulosFalsos
 
     public List<JsonObject> Fluxos { get; } = [];
 
+    /// <summary>O resumo dos fluxos por transmissora (C-05, C-06); nulo, o Coletor responde 503.</summary>
+    public JsonObject? ResumoDosFluxos { get; set; }
+
     /// <summary>O Coletor responde 503 à reativação de fluxos.</summary>
     public bool ReativacaoFora { get; set; }
 
@@ -83,6 +86,8 @@ public sealed class ModulosFalsos
 
     private sealed class Falso(ModulosFalsos modulos, string modulo) : HttpMessageHandler
     {
+        private static readonly string[] FiltrosDosFluxos = ["estado", "consentId", "resourceId"];
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var corpo = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
@@ -100,7 +105,7 @@ public sealed class ModulosFalsos
                 await Task.Delay(atrasoDoColetor, cancellationToken);
             }
 
-            var estado = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["estado"];
+            var consulta = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
 
             if (modulo == "coletor" && ConfiguracaoDoColetor(request, caminho, corpo) is { } daConfiguracao)
             {
@@ -141,7 +146,11 @@ public sealed class ModulosFalsos
                 ("coletor", "/api/v1/saude") when modulos.SaudeDoColetor is { } saude => Resposta(HttpStatusCode.OK, (JsonObject)saude.DeepClone()),
                 ("coletor", "/api/v1/saude") => Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }),
                 ("coletor", "/api/v1/alertas") => Pagina(modulos.Alertas),
-                ("coletor", "/api/v1/fluxos") => Pagina([.. modulos.Fluxos.Where(f => f["estado"]!.GetValue<string>() == estado)]),
+                // Como o Coletor: sem estado, todos; consentId e resourceId por igualdade.
+                ("coletor", "/api/v1/fluxos") => Pagina([.. modulos.Fluxos.Where(f =>
+                    FiltrosDosFluxos.All(campo => consulta[campo] is not { } valor || f[campo]?.ToString() == valor))]),
+                ("coletor", "/api/v1/fluxos/resumo") when modulos.ResumoDosFluxos is { } resumo => Resposta(HttpStatusCode.OK, (JsonObject)resumo.DeepClone()),
+                ("coletor", "/api/v1/fluxos/resumo") => Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }),
                 ("simulador", _) when modulos.SimuladorFora => Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }),
                 ("simulador", "/admin/instituicoes") => Lista(modulos.BancosDoSimulador),
                 ("simulador", "/admin/perfis-de-comportamento") => Lista(modulos.PerfisDeComportamento),

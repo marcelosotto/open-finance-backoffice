@@ -33,7 +33,7 @@ public sealed class ConfiguracaoDoColetorPassos(ContextoDaBusca c)
     [Given("que alguém mudou a cota no Coletor depois da leitura")]
     public async Task DadoQueAlguemMudou()
     {
-        await Abrir("caio.teste", "configuracao", "coletor.cota");
+        await Abrir("caio.teste", "engenharia", "coletor.cota");
         _versaoLida = c.Resposta!.Headers.ETag!.Tag;
         var (valor, versao) = c.Modulos.SecoesDoColetor["cota"];
         c.Modulos.SecoesDoColetor["cota"] = (valor, versao + 1);
@@ -60,7 +60,7 @@ public sealed class ConfiguracaoDoColetorPassos(ContextoDaBusca c)
 
     [When("{string} salva o teto de {int}% com a versão lida e o motivo {string}")]
     public Task QuandoSalva(string usuario, int teto, string motivo) =>
-        Enviar(usuario, "configuracao", HttpMethod.Put, Itens + "coletor.cota", Cota(teto), motivo, _versaoLida);
+        Enviar(usuario, "engenharia", HttpMethod.Put, Itens + "coletor.cota", Cota(teto), motivo, _versaoLida);
 
     [When("{string} com o perfil {string} inativa a transmissora {string} com o motivo {string}")]
     public Task QuandoInativa(string usuario, string perfil, string nome, string motivo)
@@ -99,7 +99,7 @@ public sealed class ConfiguracaoDoColetorPassos(ContextoDaBusca c)
     private async Task Mudar(string usuario, string perfil, string chave, JsonObject valor, string? motivo)
     {
         // Como a tela: lê o item (com a versão do Coletor) e manda a mudança com If-Match (RN31).
-        await Abrir(usuario, "configuracao", chave);
+        await Abrir(usuario, "engenharia", chave);
         _versaoLida = c.Resposta!.Headers.ETag!.Tag;
         await Enviar(usuario, perfil, HttpMethod.Put, Itens + chave, valor, motivo, _versaoLida);
     }
@@ -141,7 +141,7 @@ public sealed class ConfiguracaoDoColetorPassos(ContextoDaBusca c)
         var put = Assert.Single(c.Modulos.Pedidos, p => p.Modulo == "coletor" && p.Metodo == "PUT");
         Assert.Contains("If-Match: \"1\"", put.Cabecalhos, StringComparison.Ordinal);
         Assert.Contains($"X-Usuario: {usuario}", put.Cabecalhos, StringComparison.Ordinal);
-        Assert.Contains("X-Perfil: configuracao", put.Cabecalhos, StringComparison.Ordinal);
+        Assert.Contains("X-Perfil: engenharia", put.Cabecalhos, StringComparison.Ordinal);
         Assert.Contains("X-Motivo: mais%20folga%20para%20a%20coleta", put.Cabecalhos, StringComparison.Ordinal);
         Assert.Equal(25, c.Modulos.SecoesDoColetor["cota"].Valor["tetoDaColetaPct"]!.GetValue<int>());
     }
@@ -163,12 +163,12 @@ public sealed class ConfiguracaoDoColetorPassos(ContextoDaBusca c)
     [Then("o item {string} deve mostrar a última mudança de {string}")]
     public async Task EntaoUltimaMudanca(string chave, string usuario)
     {
-        await Abrir(usuario, "configuracao", chave);
+        await Abrir(usuario, "engenharia", chave);
         Assert.Equal(usuario, c.Corpo!["ultimaMudanca"]!["usuario"]!.GetValue<string>());
         Assert.Equal("\"2\"", c.Corpo["versao"]!.GetValue<string>());
 
         // O catálogo (a lista da T32) mostra a mesma última mudança.
-        await QuandoLista(usuario, "configuracao");
+        await QuandoLista(usuario, "engenharia");
         var item = c.Corpo!["itens"]!.AsArray().Single(i => i!["chave"]!.GetValue<string>() == chave)!;
         Assert.Equal(usuario, item["ultimaMudanca"]!["usuario"]!.GetValue<string>());
     }

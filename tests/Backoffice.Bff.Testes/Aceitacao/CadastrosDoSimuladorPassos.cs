@@ -35,7 +35,7 @@ public sealed class CadastrosDoSimuladorPassos(ContextoDaBusca c)
     [Given("que {string} abriu a regra {string}")]
     public async Task DadoQueAbriu(string usuario, string id)
     {
-        await Abrir(usuario, "configuracao", "simulador.cenarios-regras." + id);
+        await Abrir(usuario, "engenharia", "simulador.cenarios-regras." + id);
         _versaoLida = c.Resposta!.Headers.ETag!.Tag;
     }
 
@@ -102,7 +102,7 @@ public sealed class CadastrosDoSimuladorPassos(ContextoDaBusca c)
 
     [When("{string} desliga a regra lida com o motivo {string}")]
     public Task QuandoDesligaALida(string usuario, string motivo) =>
-        Enviar(usuario, "configuracao", HttpMethod.Put, Itens + "simulador.cenarios-regras.r-abc123", new JsonObject { ["ligada"] = false }, motivo, _versaoLida);
+        Enviar(usuario, "engenharia", HttpMethod.Put, Itens + "simulador.cenarios-regras.r-abc123", new JsonObject { ["ligada"] = false }, motivo, _versaoLida);
 
     [When("{string} com o perfil {string} abre os cenários do Simulador")]
     public Task QuandoAbreOsCenarios(string usuario, string perfil)
@@ -255,7 +255,7 @@ public sealed class CadastrosDoSimuladorPassos(ContextoDaBusca c)
     private async Task Mudar(string usuario, string perfil, string chave, JsonObject valor, string motivo)
     {
         // Como a tela: lê o item (com a versão calculada pelo BFF) e manda a mudança com If-Match (RN31).
-        await Abrir(usuario, "configuracao", chave);
+        await Abrir(usuario, "engenharia", chave);
         _versaoLida = c.Resposta!.Headers.ETag!.Tag;
         await Enviar(usuario, perfil, HttpMethod.Put, Itens + chave, valor, motivo, _versaoLida);
     }

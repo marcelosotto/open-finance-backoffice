@@ -5,9 +5,11 @@ Nomes fictícios. As outras instituições também são fictícias (Banco Alfa, 
 | Persona | Perfil no portal | Código | O que quer | O que não pode ver |
 |---|---|---|---|---|
 | **Bruna**, atendente N1 | Atendimento | `atendimento` | Achar o cliente, entender em segundos o que aconteceu e saber o que dizer | JSON, status HTTP, nome de campo, identificador técnico, corpo da resposta |
-| **Caio**, analista de configuração | Configuração | `configuracao` | Ajustar endpoints, instituições, metas, cota, alertas e o Simulador | Qualquer dado de cliente: busca, linha do tempo, chamada, corpo |
-| **Lívia**, analista de configuração | Configuração | `configuracao` | Acompanhar pela auditoria o que mudou, quem mudou e por quê | O mesmo que Caio |
-| **Igor**, engenheiro de Open Finance | Engenharia | `engenharia` | Do caso escalado pelo atendimento até a chamada, a regra quebrada e a evidência | Documento em claro. Corpo bruto sem justificativa. Não altera configuração |
+| **Caio**, engenheiro de Open Finance que cuida da configuração | Engenharia | `engenharia` | Ajustar endpoints, instituições, metas, cota, alertas e o Simulador | Documento em claro. Corpo bruto sem justificativa |
+| **Lívia**, engenheira de Open Finance que cuida da configuração | Engenharia | `engenharia` | Acompanhar pela auditoria o que mudou, quem mudou e por quê | O mesmo que Caio |
+| **Igor**, engenheiro de Open Finance | Engenharia | `engenharia` | Do caso escalado pelo atendimento até a chamada, a regra quebrada e a evidência | Documento em claro. Corpo bruto sem justificativa |
+
+Até 01/12/2026, Caio e Lívia tinham o perfil Configuração, que foi unificado na Engenharia ([ADR-011](../05-adr/ADR-011-configuracao-unificada-na-engenharia.md)).
 
 ## Cenários típicos
 

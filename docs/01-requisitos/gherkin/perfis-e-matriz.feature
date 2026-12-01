@@ -14,10 +14,9 @@ Funcionalidade: Perfis, matriz e modo local
     Então os menus devem ser "<menus>"
 
     Exemplos:
-      | perfil       | menus                                                |
-      | atendimento  | Atendimento                                          |
-      | configuracao | MQD, PCM, Coletor, Simulador, Configuração           |
-      | engenharia   | Atendimento, MQD, PCM, Coletor, Simulador, Configuração |
+      | perfil      | menus                                                   |
+      | atendimento | Atendimento                                             |
+      | engenharia  | Atendimento, MQD, PCM, Coletor, Simulador, Configuração |
 
   # RN03
   Esquema do Cenário: Rota fora da matriz
@@ -26,14 +25,24 @@ Funcionalidade: Perfis, matriz e modo local
     Então a resposta deve ser 403
 
     Exemplos:
-      | perfil       | rota                                              |
-      | atendimento  | GET /v1/engenharia/chamadas/{fapiInteractionId}   |
-      | atendimento  | PUT /v1/configuracao/itens/{chave}                |
-      | configuracao | POST /v1/atendimento/buscas                       |
-      | configuracao | GET /v1/pcm/ocorrencias                           |
-      | engenharia   | PUT /v1/configuracao/itens/{chave}                |
-      | engenharia   | POST /v1/simulador/massa/lotes                    |
-      | configuracao | POST /v1/mqd/alertas/{alertaId}/reconhecimento    |
+      | perfil      | rota                                            |
+      | atendimento | GET /v1/engenharia/chamadas/{fapiInteractionId} |
+      | atendimento | PUT /v1/configuracao/itens/{chave}              |
+      | atendimento | GET /v1/pcm/ocorrencias                         |
+      | atendimento | POST /v1/simulador/massa/lotes                  |
+      | atendimento | POST /v1/mqd/alertas/{alertaId}/reconhecimento  |
+
+  # RN02, RN03, ADR-011: a Engenharia altera o que era da Configuração
+  Esquema do Cenário: Engenharia altera a configuração
+    Dado um usuário com o perfil "engenharia"
+    Quando o portal chama "GET /v1/eu"
+    Então os menus devem ser "Atendimento, MQD, PCM, Coletor, Simulador, Configuração"
+    E ele deve poder chamar "<rota>"
+
+    Exemplos:
+      | rota                               |
+      | PUT /v1/configuracao/itens/{chave} |
+      | POST /v1/simulador/massa/lotes     |
 
   # RN03
   Cenário: Corte por campo
@@ -49,23 +58,28 @@ Funcionalidade: Perfis, matriz e modo local
     E ele deve poder chamar "<rota>"
 
     Exemplos:
-      | perfis                   | menus                                                   | rota                                            |
-      | configuracao, engenharia | Atendimento, MQD, PCM, Coletor, Simulador, Configuração | PUT /v1/configuracao/itens/{chave}              |
-      | configuracao, engenharia | Atendimento, MQD, PCM, Coletor, Simulador, Configuração | GET /v1/engenharia/chamadas/{fapiInteractionId} |
-      | atendimento, configuracao | Atendimento, MQD, PCM, Coletor, Simulador, Configuração | POST /v1/atendimento/buscas                    |
+      | perfis                  | menus                                                   | rota                                            |
+      | atendimento, engenharia | Atendimento, MQD, PCM, Coletor, Simulador, Configuração | PUT /v1/configuracao/itens/{chave}              |
+      | atendimento, engenharia | Atendimento, MQD, PCM, Coletor, Simulador, Configuração | GET /v1/engenharia/chamadas/{fapiInteractionId} |
+      | atendimento, engenharia | Atendimento, MQD, PCM, Coletor, Simulador, Configuração | POST /v1/atendimento/buscas                     |
 
-  # RN02, RN03, Q05
-  Cenário: Corte por campo com perfis combinados
+  # RN02, RN03, ADR-011: "configuracao" deixou de ser perfil e é ignorado como qualquer código desconhecido
+  Cenário: Corte por campo com o código antigo da Configuração
     Dado um usuário com os perfis "atendimento" e "configuracao"
     Quando o BFF responde a um resultado de busca
     Então a resposta deve ter os campos da classe "cliente"
     E não deve ter os campos da classe "tecnico" nem "corpo"
 
-  # RN02
-  Cenário: Perfil desconhecido
-    Dado um usuário só com o perfil "visitante"
+  # RN02, ADR-011
+  Esquema do Cenário: Perfil desconhecido
+    Dado um usuário só com o perfil "<perfil>"
     Quando o portal chama "GET /v1/eu"
     Então a resposta deve ser 403
+
+    Exemplos:
+      | perfil       |
+      | visitante    |
+      | configuracao |
 
   # RN01
   Cenário: Token vencido

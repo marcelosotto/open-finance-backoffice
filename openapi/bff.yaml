@@ -8,14 +8,14 @@ info:
     docs/01-requisitos/regras-de-negocio.md e docs/01-requisitos/matriz-de-permissoes.md.
 
     Extensões:
-    - `x-perfis` em cada operação: perfis que podem chamá-la (`atendimento`, `configuracao`, `engenharia`).
+    - `x-perfis` em cada operação: perfis que podem chamá-la (`atendimento`, `engenharia`).
       Fora da lista, 403 (RN03).
     - `x-classe` em cada propriedade de resposta: `agregado`, `cliente`, `tecnico`, `corpo`, `corpo-bruto`
       ou `configuracao`. O BFF corta da resposta a classe que o perfil não vê (RN03, ADR-004).
       O corte vale para as respostas 2xx; as de erro (`Problema`) são escritas pelo próprio BFF.
     - `x-sem-corte: true` na operação: a resposta não passa pelo corte por campo. Só em `GET /v1/eu`, que
       descreve o próprio usuário e a matriz (spec 001), e em `GET /v1/situacao`, que só tem cores e frases
-      sobre a plataforma, sem dado de cliente nem número técnico, para os três perfis (T00, spec 003).
+      sobre a plataforma, sem dado de cliente nem número técnico, para os dois perfis (T00, spec 003).
     - `x-rota-no-modulo`: as rotas finais dos módulos que a operação usa, dos contratos publicados por eles
       (Validador MQD `openapi/validador-mqd.yaml`, commit 6e03070; Validador PCM `openapi/validador-pcm.yaml`,
       commit 30ca249; Coletor `openapi/coletor-operacao.yaml`, commit 34658d4; Simulador, administração na
@@ -62,7 +62,7 @@ paths:
       operationId: obterEu
       summary: Usuário, perfis, menus e ações liberados (RN04)
       x-sem-corte: true
-      x-perfis: [atendimento, configuracao, engenharia]
+      x-perfis: [atendimento, engenharia]
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       responses:
@@ -85,7 +85,7 @@ paths:
         acima de 3 s deixa o bloco cinza, sem derrubar a resposta (PR12, RN14). MQD e PCM ficam cinza até
         informarem a saúde. O bloco Simulador só existe onde o Simulador existe (RN40).
       x-sem-corte: true
-      x-perfis: [atendimento, configuracao, engenharia]
+      x-perfis: [atendimento, engenharia]
       x-rota-no-modulo: ['coletor GET /api/v1/saude', 'coletor GET /api/v1/alertas', 'simulador GET /admin/instituicoes']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -336,7 +336,7 @@ paths:
       tags: [MQD]
       operationId: obterPreviaIqd
       summary: Prévia do IQD do mês (Validador MQD, M-07)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['mqd GET /api/v1/indicadores/previa-iqd']
       parameters:
         - name: mes
@@ -357,7 +357,7 @@ paths:
       tags: [MQD]
       operationId: obterSaudeDoMqd
       summary: Cobertura, atraso de ingestão e saúde do cliente oficial (Validador MQD, M-14)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['mqd GET /api/v1/indicadores/saude']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -386,7 +386,7 @@ paths:
       tags: [MQD]
       operationId: obterConformidade
       summary: IC, cobertura e semáforo por endpoint (Validador MQD, M-08)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['mqd GET /api/v1/indicadores/conformidade', 'mqd GET /api/v1/endpoints-nao-suportados']
       parameters:
         - name: role
@@ -615,7 +615,7 @@ paths:
       tags: [PCM]
       operationId: listarIndicadoresPcm
       summary: Indicadores do dia com meta interna e oficial (Validador PCM, P-04)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['pcm GET /api/v1/indicadores']
       parameters:
         - name: dia
@@ -644,7 +644,7 @@ paths:
       tags: [PCM]
       operationId: obterPrazoDeHoje
       summary: O que falta enviar antes do corte de D+1 (Validador PCM, P-05)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['pcm GET /api/v1/prazos/hoje']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -839,7 +839,7 @@ paths:
       tags: [Coletor]
       operationId: obterSaudeDoColetor
       summary: Semáforo, transmissoras, captura, envio e instâncias (C-05)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['coletor GET /api/v1/saude', 'coletor GET /api/v1/saude/series', 'coletor GET /api/v1/alertas']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -856,20 +856,37 @@ paths:
     get:
       tags: [Coletor]
       operationId: listarFluxosComAtencao
-      summary: Fluxos em quarentena ou bloqueados (C-06)
+      summary: Fluxos do Coletor, num estado ou em todos (C-06); a T31 e a agenda da coleta (T34)
+      description: >-
+        Sem estado, vêm os fluxos em todos os estados. A transmissora vem pelo nome cadastrado e o organisationId vem
+        à parte. O cursor é o do Coletor e vale para os mesmos filtros e a mesma ordem.
       x-perfis: [engenharia]
-      x-rota-no-modulo: ['coletor GET /api/v1/fluxos']
+      x-rota-no-modulo: ['coletor GET /api/v1/fluxos', 'coletor GET /api/v1/transmissoras']
       parameters:
         - name: estado
           in: query
-          required: true
-          schema: { type: string, enum: [em_quarentena, bloqueado] }
+          schema: { type: string, enum: [ativo, desligado, em_quarentena, bloqueado] }
         - name: transmissora
           in: query
+          description: O organisationId da transmissora.
           schema: { type: string, format: uuid }
         - name: familia
           in: query
           schema: { type: string }
+        - name: atrasados
+          in: query
+          description: Só os ativos com a próxima coleta já vencida.
+          schema: { type: boolean }
+        - name: consentId
+          in: query
+          schema: { type: string }
+        - name: resourceId
+          in: query
+          schema: { type: string }
+        - name: ordem
+          in: query
+          description: Sem ordem, pelo fluxoId. Com proximaColeta, pela próxima coleta, da mais cedo para a mais tarde.
+          schema: { type: string, enum: [proximaColeta] }
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limite'
         - $ref: '#/components/parameters/CorrelationId'
@@ -885,6 +902,25 @@ paths:
                   proximoCursor: { type: [string, 'null'], x-classe: tecnico }
         '403': { $ref: '#/components/responses/SemPermissao' }
         '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+
+  /v1/coletor/fluxos/resumo:
+    get:
+      tags: [Coletor]
+      operationId: obterResumoDosFluxos
+      summary: Os números dos fluxos por transmissora e por família (C-05, C-06); a T30 e a agenda da coleta (T34)
+      description: Lido na hora, sem paginação. O nome é o cadastrado, como nos fluxos; o organisationId vem junto.
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['coletor GET /api/v1/fluxos/resumo', 'coletor GET /api/v1/transmissoras']
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Resumo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResumoDosFluxos' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
         '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/coletor/fluxos/reativacoes:
@@ -937,7 +973,7 @@ paths:
       tags: [Simulador]
       operationId: listarBancosSimulados
       summary: Bancos do Simulador (S-01); só onde o Simulador existe (RN40)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador GET /admin/instituicoes']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -963,7 +999,7 @@ paths:
       tags: [Simulador]
       operationId: listarPerfisDoSimulador
       summary: Perfis de comportamento (leitura) e perfis de massa (S-01)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador GET /admin/perfis-de-comportamento', 'simulador GET /admin/massa/perfis']
       description: Cada perfil de massa vem com a origem, "pronto" (não muda nem sai) ou "criado".
       parameters:
@@ -987,7 +1023,7 @@ paths:
       tags: [Simulador]
       operationId: listarCenariosDoSimulador
       summary: Regras de cenário, pacotes e anomalias por banco (S-01)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador GET /admin/cenarios/regras', 'simulador GET /admin/cenarios/pacotes', 'simulador GET /admin/cenarios/anomalias/{banco}', 'simulador GET /admin/cenarios/anomalias', 'simulador GET /admin/cenarios/defeitos', 'simulador GET /admin/catalogo']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -1014,7 +1050,7 @@ paths:
       tags: [Simulador]
       operationId: obterMassaDoSimulador
       summary: Resumo, perfis de massa, distribuições e mundo virtual (T43, RN40a)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador GET /admin/massa/resumo', 'simulador GET /admin/massa/perfis', 'simulador GET /admin/massa/distribuicoes', 'simulador GET /admin/massa/mundo-virtual']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -1031,9 +1067,9 @@ paths:
     post:
       tags: [Simulador]
       operationId: consultarClientesDoSimulador
-      summary: Clientes fictícios por banco (paginado) ou por documento fictício, no corpo (T43, S-07)
-      x-perfis: [configuracao, engenharia]
-      x-rota-no-modulo: ['simulador GET /admin/massa/clientes?banco=', 'simulador GET /admin/massa/clientes/{documento}']
+      summary: Clientes fictícios por banco e por lote (paginado) ou por documento fictício, no corpo (T43, S-07)
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['simulador GET /admin/massa/clientes?banco=&lote=', 'simulador GET /admin/massa/clientes/{documento}']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       requestBody:
@@ -1044,6 +1080,7 @@ paths:
               type: object
               properties:
                 banco: { type: string }
+                lote: { type: string, description: Id do lote; junto com o banco, os clientes do lote naquele banco }
                 documento: { type: string, description: Documento fictício da massa }
                 inicio: { type: integer, minimum: 0 }
                 quantidade: { type: integer, minimum: 1, maximum: 1000 }
@@ -1061,7 +1098,7 @@ paths:
       tags: [Simulador]
       operationId: criarClienteDoSimulador
       summary: Cliente fictício avulso (T43)
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador POST /admin/massa/clientes']
       parameters:
         - $ref: '#/components/parameters/XMotivo'
@@ -1087,7 +1124,7 @@ paths:
       tags: [Simulador]
       operationId: adicionarProdutoAoClienteDoSimulador
       summary: Produto para um cliente fictício, com documento, banco, produto e estado no corpo (T43)
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador POST /admin/clientes/{documento}/produtos']
       parameters:
         - $ref: '#/components/parameters/XMotivo'
@@ -1113,7 +1150,7 @@ paths:
       tags: [Simulador]
       operationId: listarLotesDoSimulador
       summary: Lotes de massa (T43)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador GET /admin/massa/lotes', 'simulador GET /admin/massa/lotes/{id}', 'simulador GET /admin/massa/lotes/{id}/clientes']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -1129,7 +1166,7 @@ paths:
       tags: [Simulador]
       operationId: criarLoteDoSimulador
       summary: Cria um lote de massa (T43)
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador POST /admin/massa/lotes']
       parameters:
         - $ref: '#/components/parameters/XMotivo'
@@ -1155,7 +1192,7 @@ paths:
       tags: [Simulador]
       operationId: cancelarLoteDoSimulador
       summary: Cancela um lote em andamento (T43)
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador POST /admin/massa/lotes/{id}/cancelar']
       parameters:
         - name: loteId
@@ -1180,7 +1217,7 @@ paths:
       tags: [Simulador]
       operationId: salvarDistribuicaoDoSimulador
       summary: Cria ou altera uma distribuição (T43)
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador PUT /admin/massa/distribuicoes/{nome}']
       parameters:
         - name: nome
@@ -1208,7 +1245,7 @@ paths:
       tags: [Simulador]
       operationId: apagarDistribuicaoDoSimulador
       summary: Apaga uma distribuição (T43)
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador DELETE /admin/massa/distribuicoes/{nome}']
       parameters:
         - name: nome
@@ -1233,7 +1270,7 @@ paths:
       tags: [Simulador]
       operationId: definirMundoVirtualDoSimulador
       summary: Define o mundo virtual, com confirmação (T43)
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador PUT /admin/massa/mundo-virtual']
       parameters:
         - $ref: '#/components/parameters/XMotivo'
@@ -1259,7 +1296,7 @@ paths:
       tags: [Simulador]
       operationId: ajustarMassaDoSimulador
       summary: Ajuste em cliente, recurso ou transação fictícios (T43)
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador POST /admin/massa/ajustes']
       parameters:
         - $ref: '#/components/parameters/XMotivo'
@@ -1285,7 +1322,7 @@ paths:
       tags: [Simulador]
       operationId: limparMassaDoSimulador
       summary: Mostra o que será apagado e apaga (T43)
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador POST /admin/massa/limpezas']
       parameters:
         - $ref: '#/components/parameters/XMotivo'
@@ -1311,7 +1348,7 @@ paths:
       tags: [Simulador]
       operationId: obterHistoricoDaMassa
       summary: Histórico da massa (T43)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador GET /admin/massa/historico']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -1329,7 +1366,7 @@ paths:
       tags: [Simulador]
       operationId: obterOpcoesDeConsentimento
       summary: Grupos de permissões, contas, cartões e receptoras para um cliente fictício e um banco (T44)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador GET /admin/consentimentos/opcoes?cliente=&banco=']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -1357,7 +1394,7 @@ paths:
       tags: [Simulador]
       operationId: criarConsentimentoDoSimulador
       summary: Cria um consentimento de teste (T44)
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador POST /admin/consentimentos']
       parameters:
         - $ref: '#/components/parameters/XMotivo'
@@ -1383,7 +1420,7 @@ paths:
       tags: [Simulador]
       operationId: obterConsentimentoDoSimulador
       summary: Estado, permissões, alçada, decisões e recursos (T44)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador GET /admin/consentimentos/{consentId}']
       parameters:
         - name: consentId
@@ -1405,7 +1442,7 @@ paths:
       tags: [Simulador]
       operationId: aprovarAlcadaNoSimulador
       summary: Decisão de aprovação do titular simulado na alçada múltipla (T44); não é aprovação de configuração
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador POST /admin/consentimentos/{consentId}/aprovar']
       parameters:
         - name: consentId
@@ -1430,7 +1467,7 @@ paths:
       tags: [Simulador]
       operationId: recusarAlcadaNoSimulador
       summary: Decisão de recusa do titular simulado na alçada múltipla (T44)
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador POST /admin/consentimentos/{consentId}/recusar']
       parameters:
         - name: consentId
@@ -1455,7 +1492,7 @@ paths:
       tags: [Simulador]
       operationId: revogarConsentimentoDoSimulador
       summary: Revoga; motivo fraude grava rejectedBy ASPSP (T44)
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador POST /admin/consentimentos/{consentId}/revogar']
       parameters:
         - name: consentId
@@ -1485,7 +1522,7 @@ paths:
       tags: [Simulador]
       operationId: mudarEstadoDoRecursoNoSimulador
       summary: Estado oficial do recurso (AVAILABLE, UNAVAILABLE, TEMPORARILY_UNAVAILABLE ou PENDING_AUTHORISATION) (T44)
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador PUT /admin/recursos/{resourceId}/estado']
       parameters:
         - name: resourceId
@@ -1515,7 +1552,7 @@ paths:
       tags: [Simulador]
       operationId: listarReceptorasDoSimulador
       summary: Receptoras do Simulador, sem credenciais (T45)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador GET /admin/receptoras']
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -1532,7 +1569,7 @@ paths:
       operationId: criarReceptoraDoSimulador
       summary: Cadastra uma receptora; usuário e senha de teste só nesta resposta (T45, S-08)
       description: O BFF não grava, não audita e não registra em log as credenciais de teste.
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador POST /admin/receptoras']
       parameters:
         - $ref: '#/components/parameters/XMotivo'
@@ -1572,7 +1609,7 @@ paths:
       tags: [Simulador]
       operationId: obterReceptoraDoSimulador
       summary: Uma receptora, sem credenciais (T45)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador GET /admin/receptoras/{organisationId}']
       parameters:
         - name: organisationId
@@ -1594,7 +1631,7 @@ paths:
       tags: [Configuração]
       operationId: listarItensDeConfiguracao
       summary: Catálogo dos itens configuráveis (RN32)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       parameters:
         - name: modulo
           in: query
@@ -1616,7 +1653,7 @@ paths:
       tags: [Configuração]
       operationId: obterItemDeConfiguracao
       summary: Valor atual, lido do módulo dono, com a versão (RN31)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['mqd GET /api/v1/configuracao/{secao}', 'mqd GET /api/v1/reguas', 'pcm GET /api/v1/metas', 'pcm GET /api/v1/configuracao/antecedencias-de-alerta', 'pcm GET /api/v1/canais-alerta', 'pcm GET /api/v1/versoes-regras/{versao}', 'coletor GET /api/v1/configuracao/{secao}', 'coletor GET /api/v1/transmissoras/{organisationId}', 'simulador GET /admin/instituicoes/{endereco}', 'simulador GET /admin/massa/perfis', 'simulador GET /admin/cenarios/regras/{id}']
       parameters:
         - $ref: '#/components/parameters/Chave'
@@ -1642,7 +1679,7 @@ paths:
         X-Usuario, X-Perfil e X-Motivo, e grava o registro de auditoria com o antes e o depois.
         Item só leitura (ex.: mqd.retencao) responde 422 sem chamar o módulo. Uma transmissora sai da coleta
         com `ativa = false`; não há remoção.
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['mqd PUT /api/v1/configuracao/{secao} (retencao: 405)', 'mqd POST /api/v1/reguas/{reguaId}/ativacao', 'pcm PUT /api/v1/metas', 'pcm PUT /api/v1/configuracao/antecedencias-de-alerta', 'pcm PUT /api/v1/canais-alerta', 'coletor PUT /api/v1/configuracao/{secao}', 'coletor PATCH /api/v1/transmissoras/{organisationId}', 'simulador PATCH /admin/instituicoes/{endereco}', 'simulador PUT /admin/massa/perfis/{nome}', 'simulador PUT /admin/cenarios/regras/{id}', 'simulador PUT /admin/cenarios/pacotes/{nome}', 'simulador POST /admin/cenarios/.../ligar e /desligar']
       parameters:
         - $ref: '#/components/parameters/Chave'
@@ -1676,7 +1713,7 @@ paths:
       operationId: removerItemDeConfiguracao
       summary: Remove um item que o módulo deixa remover (só no Simulador), com X-Motivo e auditoria
       description: Vale para banco simulado (o Simulador apaga ou inativa), perfil de massa, distribuição, regra e pacote de cenário. Transmissora do Coletor não é removida (422, use ativa = false).
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['simulador DELETE /admin/instituicoes/{endereco}', 'simulador DELETE /admin/massa/perfis/{nome}', 'simulador DELETE /admin/massa/distribuicoes/{nome}', 'simulador DELETE /admin/cenarios/regras/{id}', 'simulador DELETE /admin/cenarios/pacotes/{nome}']
       parameters:
         - $ref: '#/components/parameters/Chave'
@@ -1698,7 +1735,7 @@ paths:
       operationId: criarItemDeConfiguracao
       summary: Cria um item numa coleção, na hora, com X-Motivo e auditoria
       description: Coleções coletor.transmissoras, pcm.versoes-regras (cria uma versão nova), simulador.instituicoes, simulador.massa-perfis, simulador.cenarios-regras e simulador.cenarios-pacotes.
-      x-perfis: [configuracao]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['coletor POST /api/v1/transmissoras', 'pcm POST /api/v1/versoes-regras', 'simulador POST /admin/instituicoes', 'simulador PUT /admin/massa/perfis/{nome}', 'simulador POST /admin/cenarios/regras', 'simulador PUT /admin/cenarios/pacotes/{nome}']
       parameters:
         - name: colecao
@@ -1727,7 +1764,7 @@ paths:
       tags: [Configuração]
       operationId: listarAuditoria
       summary: Quem mudou o quê, quando, antes, depois e motivo; configuração e operação (RN36)
-      x-perfis: [configuracao, engenharia]
+      x-perfis: [engenharia]
       x-rota-no-modulo: ['mqd GET /api/v1/configuracao/historico', 'pcm GET /api/v1/historico', 'coletor GET /api/v1/configuracao/historico', 'coletor GET /api/v1/auditoria', 'simulador GET /admin/instituicoes/{endereco}/historico']
       parameters:
         - name: modulo
@@ -1791,7 +1828,7 @@ components:
       type: apiKey
       in: header
       name: X-Perfil-Teste
-      description: Só no modo local (RN05). Valores atendimento, configuracao ou engenharia; mais de um separados por vírgula (Q05).
+      description: Só no modo local (RN05). Valores atendimento ou engenharia; mais de um separados por vírgula (Q05).
     usuarioDeTeste:
       type: apiKey
       in: header
@@ -1953,7 +1990,7 @@ components:
 
     Perfil:
       type: string
-      enum: [atendimento, configuracao, engenharia]
+      enum: [atendimento, engenharia]
 
     Role:
       type: string
@@ -2411,6 +2448,7 @@ components:
           items:
             type: object
             properties:
+              organisationId: { type: string, format: uuid, description: 'Junta a saúde e o resumo dos fluxos na T30.', x-classe: agregado }
               nome: { type: string, x-classe: agregado }
               cor: { $ref: '#/components/schemas/Cor', x-classe: agregado }
               vencidos: { type: integer, x-classe: agregado }
@@ -2450,6 +2488,25 @@ components:
           properties:
             ativas: { type: integer, x-classe: agregado }
             paradas: { type: integer, x-classe: agregado }
+        releitura:
+          type: [object, 'null']
+          x-classe: agregado
+          description: >-
+            A releitura da lista de consentimentos, como o Coletor devolve (RN81a dele): a última rodada que terminou e o
+            início da última que deu certo. O motivo da falha é técnico: só a Engenharia vê.
+          properties:
+            ultima:
+              type: [object, 'null']
+              x-classe: agregado
+              properties:
+                tipo: { type: string, enum: [mudancas, inteira], x-classe: agregado }
+                inicio: { type: string, format: date-time, x-classe: agregado }
+                fim: { type: [string, 'null'], format: date-time, x-classe: agregado }
+                resultado: { type: string, enum: [ok, falha], x-classe: agregado }
+                lidos: { type: integer, x-classe: agregado }
+                gravados: { type: integer, x-classe: agregado }
+                falha: { type: [string, 'null'], x-classe: tecnico, examples: ['a página 1 da lista não respondeu (NameResolutionError).'] }
+            ultimaComSucessoEm: { type: [string, 'null'], format: date-time, x-classe: agregado }
         alertasAbertos:
           type: array
           x-classe: agregado
@@ -2505,15 +2562,69 @@ components:
       type: object
       properties:
         fluxoId: { type: string, x-classe: tecnico }
-        transmissora: { type: string, x-classe: tecnico }
+        transmissora: { type: string, description: 'O nome cadastrado; sem cadastro, o organisationId.', x-classe: tecnico }
+        organisationId: { type: string, format: uuid, x-classe: tecnico }
         consentId: { type: string, x-classe: tecnico }
         resourceId: { type: string, x-classe: tecnico }
         familia: { type: string, x-classe: tecnico }
-        estado: { type: string, enum: [ativo, bloqueado, em_quarentena], x-classe: tecnico }
-        falhasSeguidas: { type: integer, x-classe: tecnico }
-        ultimoDesfecho: { type: string, x-classe: tecnico }
-        ultimoCodigoDeErro: { type: [string, 'null'], x-classe: tecnico }
+        fluxo: { type: string, x-classe: tecnico }
+        estado: { type: string, enum: [ativo, desligado, bloqueado, em_quarentena], x-classe: tecnico }
+        motivo: { type: [string, 'null'], examples: [consentimento_revogado, fluxo_desligado], x-classe: tecnico }
+        periodicidade: { type: string, description: 'ISO 8601, como o Coletor grava.', examples: [P1D, P6D, P7D, P1M], x-classe: tecnico }
+        dataCoberta: { type: [string, 'null'], format: date, x-classe: tecnico }
         ultimaColetaEm: { type: [string, 'null'], format: date-time, x-classe: tecnico }
+        ultimoDesfecho: { type: [string, 'null'], x-classe: tecnico }
+        ultimoCodigoDeErro: { type: [string, 'null'], x-classe: tecnico }
+        falhasSeguidas: { type: integer, x-classe: tecnico }
+        proximoVencimento: { type: [string, 'null'], format: date-time, x-classe: tecnico }
+        atrasoMinutos: { type: integer, x-classe: tecnico }
+
+    ContagemDeFluxos:
+      type: object
+      properties:
+        total: { type: integer, x-classe: agregado }
+        ativos: { type: integer, x-classe: agregado }
+        desligados: { type: integer, x-classe: agregado }
+        emQuarentena: { type: integer, x-classe: agregado }
+        bloqueados: { type: integer, x-classe: agregado }
+        vencidos: { type: integer, description: 'Ativos com a próxima coleta vencida, como na saúde.', x-classe: agregado }
+
+    ResumoDosFluxos:
+      type: object
+      properties:
+        atualizadoEm: { type: string, format: date-time, x-classe: agregado }
+        totais: { $ref: '#/components/schemas/ContagemDeFluxos', x-classe: agregado }
+        itens:
+          type: array
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              organisationId: { type: string, format: uuid, x-classe: agregado }
+              nome: { type: string, description: 'O nome cadastrado; sem cadastro, o que o Coletor mandou.', x-classe: agregado }
+              ativa: { type: boolean, x-classe: agregado }
+              total: { type: integer, x-classe: agregado }
+              ativos: { type: integer, x-classe: agregado }
+              desligados: { type: integer, x-classe: agregado }
+              emQuarentena: { type: integer, x-classe: agregado }
+              bloqueados: { type: integer, x-classe: agregado }
+              vencidos: { type: integer, x-classe: agregado }
+              vencidoMaisAntigoEm: { type: [string, 'null'], format: date-time, x-classe: agregado }
+              atrasoMinutos: { type: integer, description: 'Minutos desde o vencido mais antigo; zero sem vencido.', x-classe: agregado }
+              ultimaColetaEm: { type: [string, 'null'], format: date-time, x-classe: agregado }
+              familias:
+                type: array
+                x-classe: agregado
+                items:
+                  type: object
+                  properties:
+                    familia: { type: string, x-classe: agregado }
+                    total: { type: integer, x-classe: agregado }
+                    ativos: { type: integer, x-classe: agregado }
+                    desligados: { type: integer, x-classe: agregado }
+                    emQuarentena: { type: integer, x-classe: agregado }
+                    bloqueados: { type: integer, x-classe: agregado }
+                    vencidos: { type: integer, x-classe: agregado }
 
     BancoSimulado:
       type: object

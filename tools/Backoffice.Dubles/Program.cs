@@ -45,7 +45,7 @@ internal static partial class Dubles
 {
     /// <summary>
     /// A resposta da operação. No arquivo de respostas, a chave é "MÉTODO /rota" e o valor é
-    /// <c>{ "status": 200, "corpo": { ... } }</c>; <c>{{agora-26h}}</c>, <c>{{agora-3d}}</c> e <c>{{agora}}</c>
+    /// <c>{ "status": 200, "corpo": { ... } }</c>; <c>{{agora-26h}}</c>, <c>{{agora-3d}}</c>, <c>{{agora+30m}}</c> e <c>{{agora}}</c>
     /// viram datas relativas à hora do pedido, para o caso continuar recente.
     /// </summary>
     public static IResult Responder(Operacao operacao, string? respostas, DateTimeOffset agora)
@@ -73,10 +73,11 @@ internal static partial class Dubles
             "h" => TimeSpan.FromHours(quantidade),
             _ => TimeSpan.FromDays(quantidade),
         };
-        return agora.Subtract(deslocamento).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+        var instante = marca.Groups["s"].Value == "+" ? agora.Add(deslocamento) : agora.Subtract(deslocamento);
+        return instante.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
     }
 
-    [GeneratedRegex(@"\{\{agora(?:-(?<n>\d+)(?<u>[mhd]))?\}\}")]
+    [GeneratedRegex(@"\{\{agora(?:(?<s>[-+])(?<n>\d+)(?<u>[mhd]))?\}\}")]
     private static partial Regex Relativas();
 }
 

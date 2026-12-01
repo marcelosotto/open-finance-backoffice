@@ -6,7 +6,7 @@ responde cada operação com o exemplo dela ou com um exemplo montado do esquema
 
 | Arquivo | Módulo | Origem | Commit |
 |---|---|---|---|
-| `coletor-operacao.yaml` | Coletor | `openapi/coletor-operacao.yaml` | `0624b2c` |
+| `coletor-operacao.yaml` | Coletor | `openapi/coletor-operacao.yaml` | `945acd0` (0.4.0) |
 | `validador-mqd.yaml` | Validador MQD | `openapi/validador-mqd.yaml` | `92de47d` |
 | `validador-pcm.yaml` | Validador PCM | `openapi/validador-pcm.yaml` | `30ca249` |
 

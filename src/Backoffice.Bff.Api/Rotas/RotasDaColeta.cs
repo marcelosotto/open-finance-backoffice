@@ -15,12 +15,16 @@ using Backoffice.Bff.Infra.Modulos;
 namespace Backoffice.Bff.Api.Rotas;
 
 /// <summary>
-/// A T00 (<c>GET /v1/situacao</c>) e as leituras da coleta e do Simulador: T30, T31 e T40 a T42 (spec 003).
+/// A T00 (<c>GET /v1/situacao</c>) e as leituras da coleta e do Simulador: T30, T31, T34 e T40 a T42 (spec 003).
 /// As leituras repassam o JSON do módulo; o corte por campo tira o que o contrato não traz ou o perfil não vê.
 /// </summary>
 internal static class RotasDaColeta
 {
-    private static readonly HashSet<string> EstadosDosFluxos = new(StringComparer.Ordinal) { "em_quarentena", "bloqueado" };
+    private static readonly HashSet<string> EstadosDosFluxos = new(StringComparer.Ordinal) { "ativo", "desligado", "em_quarentena", "bloqueado" };
+
+    /// <summary>O que a T31 e a T34 repassam ao Coletor, na ordem em que sai na consulta.</summary>
+    private static readonly string[] FiltrosDosFluxos =
+        ["estado", "transmissora", "familia", "consentId", "resourceId", "atrasados", "ordem", "cursor", "limite"];
 
     public static async Task<object> Situacao(HttpContext contexto)
     {
@@ -83,29 +87,44 @@ internal static class RotasDaColeta
         return new RespostaDoBff(corpo);
     }
 
-    /// <summary>T31: fluxos em quarentena ou bloqueados (C-06). Só leitura nesta spec.</summary>
+    /// <summary>
+    /// T31 e T34: os fluxos do Coletor (C-06), num estado ou em todos. Repassa os filtros da agenda (atrasados, consentId,
+    /// resourceId) e a ordem pela próxima coleta. Só leitura.
+    /// </summary>
     public static async Task<object> Fluxos(HttpContext contexto)
     {
         var consulta = contexto.Request.Query;
         var estado = consulta["estado"].ToString();
-        if (!EstadosDosFluxos.Contains(estado))
+        if (estado.Length > 0 && !EstadosDosFluxos.Contains(estado))
         {
-            return Problemas.Invalido(contexto, "Escolha os fluxos em quarentena ou os bloqueados.",
-                [new ErroDoProblema("estado", "Use em_quarentena ou bloqueado.")]);
+            return Problemas.Invalido(contexto, "Escolha a situação dos fluxos.",
+                [new ErroDoProblema("estado", "Use ativo, desligado, em_quarentena ou bloqueado.")]);
         }
 
-        var caminho = $"/api/v1/fluxos?estado={Uri.EscapeDataString(estado)}";
-        foreach (var nome in new[] { "transmissora", "familia", "cursor", "limite" })
+        var atrasados = consulta["atrasados"].ToString();
+        if (atrasados.Length > 0 && atrasados is not ("true" or "false"))
         {
-            if (consulta[nome].ToString() is { Length: > 0 } valor)
-            {
-                caminho += $"&{nome}={Uri.EscapeDataString(valor)}";
-            }
+            return Problemas.Invalido(contexto, "Escolha se quer só os atrasados.",
+                [new ErroDoProblema("atrasados", "Use true ou false.")]);
         }
+
+        var ordem = consulta["ordem"].ToString();
+        if (ordem.Length > 0 && ordem != "proximaColeta")
+        {
+            return Problemas.Invalido(contexto, "Escolha a ordem da lista.",
+                [new ErroDoProblema("ordem", "Use proximaColeta.")]);
+        }
+
+        var filtros = FiltrosDosFluxos
+            .Where(nome => consulta[nome].ToString().Length > 0)
+            .Select(nome => $"{nome}={Uri.EscapeDataString(consulta[nome].ToString())}")
+            .ToList();
+        var caminho = filtros.Count == 0 ? "/api/v1/fluxos" : $"/api/v1/fluxos?{string.Join('&', filtros)}";
 
         var envio = contexto.RequestServices.GetRequiredService<ClienteDosModulos>();
-        var fluxos = envio.Enviar(ModulosHttp.Coletor, HttpMethod.Get, caminho, null, Quem(contexto), contexto.RequestAborted);
-        var cadastro = envio.Enviar(ModulosHttp.Coletor, HttpMethod.Get, "/api/v1/transmissoras?limite=500", null, Quem(contexto), contexto.RequestAborted);
+        var quem = Quem(contexto);
+        var fluxos = envio.Enviar(ModulosHttp.Coletor, HttpMethod.Get, caminho, null, quem, contexto.RequestAborted);
+        var cadastro = Cadastro(envio, quem, contexto.RequestAborted);
         await Task.WhenAll(fluxos, cadastro).ConfigureAwait(false);
         var (status, json) = fluxos.Result;
         if (status != HttpStatusCode.OK || json is not JsonObject corpo)
@@ -113,21 +132,60 @@ internal static class RotasDaColeta
             return Problemas.ModuloIndisponivel(contexto);
         }
 
-        // O Coletor manda o organisationId; a tela mostra o nome cadastrado (C-08). Sem cadastro, fica o que veio.
-        var nomes = (cadastro.Result.Json?["itens"] as JsonArray ?? [])
-            .OfType<JsonObject>()
-            .Where(t => t["organisationId"] is not null && t["nome"] is not null)
-            .GroupBy(t => t["organisationId"]!.ToString(), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First()["nome"]!.ToString(), StringComparer.OrdinalIgnoreCase);
+        // O Coletor manda o organisationId; a tela mostra o nome cadastrado (C-08) e guarda o id para filtrar.
+        // Sem cadastro, o nome fica o que veio.
+        var nomes = await cadastro.ConfigureAwait(false);
         foreach (var fluxo in (corpo["itens"] as JsonArray ?? []).OfType<JsonObject>())
         {
-            if (fluxo["transmissora"]?.ToString() is { } id && nomes.TryGetValue(id, out var nome))
+            if (fluxo["transmissora"]?.ToString() is { } id)
             {
-                fluxo["transmissora"] = nome;
+                fluxo["organisationId"] = id;
+                if (nomes.TryGetValue(id, out var nome))
+                {
+                    fluxo["transmissora"] = nome;
+                }
             }
         }
 
         return new RespostaDoBff(corpo);
+    }
+
+    /// <summary>T30 e T34: os números dos fluxos por transmissora e por família (C-05, C-06); o nome cadastrado e o id.</summary>
+    public static async Task<object> ResumoDosFluxos(HttpContext contexto)
+    {
+        var envio = contexto.RequestServices.GetRequiredService<ClienteDosModulos>();
+        var quem = Quem(contexto);
+        var resumo = envio.Enviar(ModulosHttp.Coletor, HttpMethod.Get, "/api/v1/fluxos/resumo", null, quem, contexto.RequestAborted);
+        var cadastro = Cadastro(envio, quem, contexto.RequestAborted);
+        await Task.WhenAll(resumo, cadastro).ConfigureAwait(false);
+        var (status, json) = resumo.Result;
+        if (status != HttpStatusCode.OK || json is not JsonObject corpo)
+        {
+            return Problemas.ModuloIndisponivel(contexto);
+        }
+
+        var nomes = await cadastro.ConfigureAwait(false);
+        foreach (var item in (corpo["itens"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            if (item["organisationId"]?.ToString() is { } id && nomes.TryGetValue(id, out var nome))
+            {
+                item["nome"] = nome;
+            }
+        }
+
+        return new RespostaDoBff(corpo);
+    }
+
+    /// <summary>O nome cadastrado de cada transmissora, pelo organisationId (C-08). Sem resposta, vazio.</summary>
+    private static async Task<Dictionary<string, string>> Cadastro(ClienteDosModulos envio, QuemPede quem, CancellationToken cancelamento)
+    {
+        var (_, json) = await envio.Enviar(ModulosHttp.Coletor, HttpMethod.Get, "/api/v1/transmissoras?limite=500", null, quem, cancelamento)
+            .ConfigureAwait(false);
+        return (json?["itens"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .Where(t => t["organisationId"] is not null && t["nome"] is not null)
+            .GroupBy(t => t["organisationId"]!.ToString(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First()["nome"]!.ToString(), StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>T40: bancos do Simulador (S-01).</summary>
@@ -239,9 +297,7 @@ internal static class RotasDaColeta
     private static QuemPede Quem(HttpContext contexto)
     {
         var usuario = ServicoDeIdentidade.Atual(contexto)!;
-        var perfil = usuario.Perfis.Contains(Perfil.Engenharia) ? Perfil.Engenharia
-            : usuario.Perfis.Contains(Perfil.Configuracao) ? Perfil.Configuracao
-            : Perfil.Atendimento;
+        var perfil = usuario.Perfis.Contains(Perfil.Engenharia) ? Perfil.Engenharia : Perfil.Atendimento;
         return new QuemPede(usuario.Id, Perfis.Codigo(perfil), Correlacao.Ler(contexto));
     }
 

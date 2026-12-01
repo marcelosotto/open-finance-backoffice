@@ -5,11 +5,13 @@ using Reqnroll;
 
 namespace Backoffice.Bff.Testes.Aceitacao;
 
-/// <summary>Passos de situacao-e-coleta.feature (T00, T30, T31, T40; spec 003).</summary>
+/// <summary>Passos de situacao-e-coleta.feature (T00, T30, T31, T34, T40; spec 003).</summary>
 [Binding]
 public sealed partial class SituacaoPassos(ContextoDaBusca c)
 {
     private static readonly string[] Bancos = ["Banco Alfa", "Banco Lento", "Banco Beta"];
+
+    private static readonly string[] Estados = ["ativo", "desligado", "em_quarentena", "bloqueado"];
 
     private DateTimeOffset Agora => c.Relogio.GetUtcNow();
 
@@ -38,6 +40,26 @@ public sealed partial class SituacaoPassos(ContextoDaBusca c)
             ["transmissora"] = BancosDeTeste.Pelo("Banco Lento").Org,
             ["detalhe"] = "Atraso acima do limite",
         });
+    }
+
+    [Given("que a última releitura da lista falhou com {string}")]
+    public void DadoReleituraQueFalhou(string falha)
+    {
+        Saude("verde");
+        c.Modulos.SaudeDoColetor!["releitura"] = new JsonObject
+        {
+            ["ultima"] = new JsonObject
+            {
+                ["tipo"] = "mudancas",
+                ["inicio"] = ContextoDaBusca.Data(Agora.AddMinutes(-2)),
+                ["fim"] = ContextoDaBusca.Data(Agora.AddMinutes(-2).AddSeconds(9)),
+                ["resultado"] = "falha",
+                ["lidos"] = 0,
+                ["gravados"] = 0,
+                ["falha"] = falha,
+            },
+            ["ultimaComSucessoEm"] = ContextoDaBusca.Data(Agora.AddMinutes(-5)),
+        };
     }
 
     [Given("que o Coletor está vermelho e o Banco Beta está vermelho com fluxos em quarentena")]
@@ -74,6 +96,75 @@ public sealed partial class SituacaoPassos(ContextoDaBusca c)
         ["ultimoCodigoDeErro"] = null,
         ["ultimaColetaEm"] = ContextoDaBusca.Data(Agora.AddHours(-1)),
     });
+
+    [Given("que o Coletor tem um fluxo em cada estado")]
+    public void DadoUmFluxoEmCadaEstado()
+    {
+        var beta = BancosDeTeste.Pelo("Banco Beta").Org;
+        foreach (var estado in Estados)
+        {
+            c.Modulos.Fluxos.Add(new JsonObject
+            {
+                ["fluxoId"] = $"f-{estado}",
+                ["transmissora"] = beta,
+                ["consentId"] = "urn:bancobeta:B7731",
+                ["resourceId"] = $"r-beta-{estado}",
+                ["familia"] = "contas",
+                ["fluxo"] = "transacoes",
+                ["estado"] = estado,
+                ["motivo"] = estado == "desligado" ? "fluxo_desligado" : null,
+                ["periodicidade"] = "P1D",
+                ["dataCoberta"] = "2026-11-22",
+                ["ultimaColetaEm"] = ContextoDaBusca.Data(Agora.AddHours(-26)),
+                ["ultimoDesfecho"] = "timeout",
+                ["ultimoCodigoDeErro"] = null,
+                ["falhasSeguidas"] = 2,
+                ["proximoVencimento"] = estado == "ativo" ? ContextoDaBusca.Data(Agora.AddMinutes(-45)) : null,
+                ["atrasoMinutos"] = estado == "ativo" ? 45 : 0,
+                ["campoQueOContratoNaoTem"] = "x",
+            });
+        }
+    }
+
+    [Given("que o Banco Beta está cadastrado no Coletor")]
+    public void DadoBetaCadastrado()
+    {
+        var beta = BancosDeTeste.Pelo("Banco Beta").Org;
+        c.Modulos.TransmissorasDoColetor[beta] = (new JsonObject { ["organisationId"] = beta, ["nome"] = "Banco Beta", ["ativa"] = true }, 1);
+    }
+
+    [Given("que o Coletor tem o resumo dos fluxos do Banco Beta")]
+    public void DadoOResumoDosFluxos()
+    {
+        var beta = BancosDeTeste.Pelo("Banco Beta").Org;
+        static JsonObject Contagem() => new()
+        {
+            ["total"] = 10,
+            ["ativos"] = 6,
+            ["desligados"] = 1,
+            ["emQuarentena"] = 1,
+            ["bloqueados"] = 2,
+            ["vencidos"] = 2,
+        };
+
+        // Sem cadastro do lado do Coletor, o nome vem igual ao id; o BFF põe o nome cadastrado.
+        var item = Contagem();
+        item["organisationId"] = beta;
+        item["nome"] = beta;
+        item["ativa"] = true;
+        item["vencidoMaisAntigoEm"] = ContextoDaBusca.Data(Agora.AddMinutes(-45));
+        item["atrasoMinutos"] = 45;
+        item["ultimaColetaEm"] = ContextoDaBusca.Data(Agora.AddMinutes(-3));
+        var familia = Contagem();
+        familia["familia"] = "contas";
+        item["familias"] = new JsonArray(familia);
+        c.Modulos.ResumoDosFluxos = new JsonObject
+        {
+            ["atualizadoEm"] = ContextoDaBusca.Data(Agora),
+            ["totais"] = Contagem(),
+            ["itens"] = new JsonArray(item),
+        };
+    }
 
     [Given("que o Simulador tem o {string} e o {string}")]
     public void DadoBancosDoSimulador(string primeiro, string segundo)
@@ -135,6 +226,13 @@ public sealed partial class SituacaoPassos(ContextoDaBusca c)
     [When("{string} com o perfil {string} lista os fluxos {string}")]
     public Task QuandoListaOsFluxos(string usuario, string perfil, string estado) =>
         Abrir(usuario, perfil, estado.Length == 0 ? "/v1/coletor/fluxos" : $"/v1/coletor/fluxos?estado={estado}");
+
+    [When("{string} com o perfil {string} lista os fluxos pela consulta {string}")]
+    public Task QuandoListaOsFluxosPelaConsulta(string usuario, string perfil, string consulta) =>
+        Abrir(usuario, perfil, $"/v1/coletor/fluxos?{consulta}");
+
+    [When("{string} com o perfil {string} abre o resumo dos fluxos")]
+    public Task QuandoAbreOResumo(string usuario, string perfil) => Abrir(usuario, perfil, "/v1/coletor/fluxos/resumo");
 
     [When("{string} com o perfil {string} lista os bancos do Simulador")]
     public Task QuandoListaOsBancos(string usuario, string perfil) => Abrir(usuario, perfil, "/v1/simulador/bancos");
@@ -253,6 +351,21 @@ public sealed partial class SituacaoPassos(ContextoDaBusca c)
     public void EntaoOAlerta(string banco) =>
         Assert.Contains(c.Corpo!["alertasAbertos"]!.AsArray(), a => a!["banco"]?.GetValue<string>() == banco);
 
+    [Then("a releitura deve trazer a falha e a última que deu certo")]
+    public void EntaoAReleitura()
+    {
+        Assert.Equal(HttpStatusCode.OK, c.Resposta!.StatusCode);
+        var releitura = c.Corpo!["releitura"]!;
+        Assert.Equal("falha", releitura["ultima"]!["resultado"]!.GetValue<string>());
+        Assert.Equal("mudancas", releitura["ultima"]!["tipo"]!.GetValue<string>());
+        Assert.Equal(0, releitura["ultima"]!["gravados"]!.GetValue<int>());
+        Assert.Equal(ContextoDaBusca.Data(Agora.AddMinutes(-5)), releitura["ultimaComSucessoEm"]!.GetValue<string>());
+    }
+
+    [Then("o motivo da falha deve aparecer")]
+    public void EntaoOMotivoAparece() =>
+        Assert.Contains("NameResolutionError", c.Corpo!["releitura"]!["ultima"]!["falha"]!.GetValue<string>(), StringComparison.Ordinal);
+
     [Then("a resposta não deve ter {string}")]
     public void EntaoSemOCampo(string campo) => Assert.DoesNotContain(campo, c.Corpo!.ToJsonString(), StringComparison.Ordinal);
 
@@ -270,6 +383,83 @@ public sealed partial class SituacaoPassos(ContextoDaBusca c)
         var itens = c.Corpo!["itens"]!.AsArray();
         Assert.Equal(quantidade, itens.Count);
         Assert.All(itens, f => Assert.Equal(BancosDeTeste.Pelo(banco).Org, f!["transmissora"]!.GetValue<string>()));
+    }
+
+    [Then("cada transmissora da saúde deve trazer o organisationId dela")]
+    public void EntaoASaudeTemOrganisationId()
+    {
+        Assert.Equal(HttpStatusCode.OK, c.Resposta!.StatusCode);
+        var transmissoras = c.Corpo!["transmissoras"]!.AsArray();
+        Assert.Equal(Bancos.Length, transmissoras.Count);
+        Assert.All(transmissoras, t => Assert.Equal(
+            BancosDeTeste.Pelo(t!["nome"]!.GetValue<string>()).Org, t["organisationId"]!.GetValue<string>()));
+    }
+
+    [Then("a resposta deve ter os fluxos {string}")]
+    public void EntaoOsFluxosNosEstados(string estados)
+    {
+        Assert.Equal(HttpStatusCode.OK, c.Resposta!.StatusCode);
+        Assert.Equal(estados.Split(", "), c.Corpo!["itens"]!.AsArray().Select(f => f!["estado"]!.GetValue<string>()));
+        Assert.True(c.Corpo.AsObject().ContainsKey("proximoCursor"));
+    }
+
+    [Then("o campo com erro deve ser {string}")]
+    public void EntaoOCampoComErro(string campo) =>
+        Assert.Equal(campo, c.Corpo!["errors"]![0]!["campo"]!.GetValue<string>());
+
+    private System.Collections.Specialized.NameValueCollection ConsultaAoColetor()
+    {
+        var pedido = c.Modulos.Pedidos.Single(p => p.Modulo == "coletor" && new Uri(p.Url).AbsolutePath == "/api/v1/fluxos");
+        return System.Web.HttpUtility.ParseQueryString(new Uri(pedido.Url).Query);
+    }
+
+    [Then("o Coletor deve receber {string}")]
+    public void EntaoOColetorRecebe(string filtros)
+    {
+        Assert.Equal(HttpStatusCode.OK, c.Resposta!.StatusCode);
+        var consulta = ConsultaAoColetor();
+        foreach (var par in filtros.Split(", "))
+        {
+            var igual = par.IndexOf('=', StringComparison.Ordinal);
+            Assert.Equal(par[(igual + 1)..], consulta[par[..igual]]);
+        }
+    }
+
+    [Then("o Coletor não deve receber {string}")]
+    public void EntaoOColetorNaoRecebe(string nome) => Assert.Null(ConsultaAoColetor()[nome]);
+
+    [Then("o fluxo ativo deve vir com o nome {string}, o organisationId e os campos da agenda")]
+    public void EntaoOFluxoDaAgenda(string nome)
+    {
+        Assert.Equal(HttpStatusCode.OK, c.Resposta!.StatusCode);
+        var fluxo = c.Corpo!["itens"]!.AsArray().Single()!.AsObject();
+        Assert.Equal(nome, fluxo["transmissora"]!.GetValue<string>());
+        Assert.Equal(BancosDeTeste.Pelo(nome).Org, fluxo["organisationId"]!.GetValue<string>());
+        Assert.Equal("transacoes", fluxo["fluxo"]!.GetValue<string>());
+        Assert.Equal("P1D", fluxo["periodicidade"]!.GetValue<string>());
+        Assert.Equal("2026-11-22", fluxo["dataCoberta"]!.GetValue<string>());
+        Assert.Equal(ContextoDaBusca.Data(Agora.AddMinutes(-45)), fluxo["proximoVencimento"]!.GetValue<string>());
+        Assert.Equal(45, fluxo["atrasoMinutos"]!.GetValue<int>());
+        Assert.True(fluxo.ContainsKey("motivo"));
+        Assert.Null(fluxo["motivo"]);
+
+        // O corte do contrato tira o que o contrato não traz.
+        Assert.False(fluxo.ContainsKey("campoQueOContratoNaoTem"));
+    }
+
+    [Then("o resumo deve trazer o {string} com o organisationId, os números e as famílias")]
+    public void EntaoOResumo(string nome)
+    {
+        Assert.Equal(HttpStatusCode.OK, c.Resposta!.StatusCode);
+        Assert.Equal(10, c.Corpo!["totais"]!["total"]!.GetValue<int>());
+        var item = c.Corpo["itens"]!.AsArray().Single()!;
+        Assert.Equal(nome, item["nome"]!.GetValue<string>());
+        Assert.Equal(BancosDeTeste.Pelo(nome).Org, item["organisationId"]!.GetValue<string>());
+        Assert.Equal(2, item["vencidos"]!.GetValue<int>());
+        Assert.Equal(45, item["atrasoMinutos"]!.GetValue<int>());
+        Assert.True(item["ativa"]!.GetValue<bool>());
+        Assert.Equal("contas", item["familias"]![0]!["familia"]!.GetValue<string>());
+        Assert.Equal(6, item["familias"]![0]!["ativos"]!.GetValue<int>());
     }
 
     [Then("a resposta deve ter os bancos {string} e {string}")]

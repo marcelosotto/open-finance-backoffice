@@ -166,6 +166,9 @@ public static partial class CadastroDoSimulador
         return patch.Count > 0 ? patch : null;
     }
 
+    /// <summary>O máximo de transações por dia de um perfil de dados, o mesmo do Simulador (spec 003, Q9).</summary>
+    public const int TetoDeTransacoesPorDia = 100;
+
     /// <summary>Os limites da T41 para um perfil de dados. O nome só confere na criação: depois, não muda.</summary>
     public static IReadOnlyList<ErroDoValor> ConferirPerfil(JsonObject valor, bool novo)
     {
@@ -179,6 +182,7 @@ public static partial class CadastroDoSimulador
         var minimo = Numero(valor, "transacoesMin", "transacoesMin", "Escreva as transações por dia, de 0 para cima.", erros, true);
         var maximo = Numero(valor, "transacoesMax", "transacoesMax", "Escreva as transações por dia, de 0 para cima.", erros, true);
         Exigir(minimo is null || maximo is null || minimo <= maximo, "transacoesMin", "O mínimo de transações não pode passar do máximo.", erros);
+        Exigir(maximo is null || maximo <= TetoDeTransacoesPorDia, "transacoesMax", $"Use no máximo {TetoDeTransacoesPorDia} transações por dia.", erros);
         var valorMinimo = Numero(valor, "valorMin", "valorMin", "Escreva o valor mínimo, de 0 para cima.", erros, false);
         var valorMaximo = Numero(valor, "valorMax", "valorMax", "Escreva o valor máximo, de 0 para cima.", erros, false);
         Exigir(valorMinimo is null || valorMaximo is null || valorMinimo <= valorMaximo, "valorMin", "O valor mínimo não pode passar do máximo.", erros);

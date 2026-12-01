@@ -33,7 +33,7 @@ internal static class RotasDoSimulador
         // Leituras.
         ["consultarClientesDoSimulador"] = new(HttpMethod.Get, (_, c) => Texto(c, "documento") is { } documento
             ? "/admin/massa/clientes/" + Uri.EscapeDataString(documento)
-            : $"/admin/massa/clientes?banco={Uri.EscapeDataString(Texto(c, "banco") ?? string.Empty)}&inicio={Numero(c, "inicio") ?? 0}&quantidade={Numero(c, "quantidade") ?? 50}",
+            : $"/admin/massa/clientes?banco={Uri.EscapeDataString(Texto(c, "banco") ?? string.Empty)}{(Texto(c, "lote") is { Length: > 0 } lote ? "&lote=" + Uri.EscapeDataString(lote) : string.Empty)}&inicio={Numero(c, "inicio") ?? 0}&quantidade={Numero(c, "quantidade") ?? 50}",
             false, "massa.clientes", Corpo: _ => null),
         ["listarLotesDoSimulador"] = new(HttpMethod.Get, (_, _) => "/admin/massa/lotes", false, "massa.lotes"),
         ["obterHistoricoDaMassa"] = new(HttpMethod.Get, (_, _) => "/admin/massa/historico", false, "massa.historico"),

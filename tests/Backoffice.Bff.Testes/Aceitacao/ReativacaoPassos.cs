@@ -63,8 +63,8 @@ public sealed class ReativacaoPassos(ContextoDaBusca c)
     [When("Igor reativa o fluxo {string} sem motivo")]
     public Task QuandoReativaSemMotivo(string fluxoId) => Reativar("igor.teste", "engenharia", [fluxoId], null);
 
-    [When("Caio, da Configuração, reativa o fluxo {string} com o motivo {string}")]
-    public Task QuandoCaioReativa(string fluxoId, string motivo) => Reativar("caio.teste", "configuracao", [fluxoId], motivo);
+    [When("Bruna, do Atendimento, reativa o fluxo {string} com o motivo {string}")]
+    public Task QuandoBrunaReativa(string fluxoId, string motivo) => Reativar("bruna.teste", "atendimento", [fluxoId], motivo);
 
     private Task Reativar(string usuario, string perfil, string[] fluxoIds, string? motivo)
     {

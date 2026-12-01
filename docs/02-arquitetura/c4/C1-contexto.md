@@ -5,8 +5,7 @@ Níveis: [C2 — Contêineres](C2-conteineres.md) · [C3 — Componentes](C3-com
 ```mermaid
 flowchart TB
   at(["<b>Atendimento (N1)</b><br/><small>busca o cliente e escala</small>"])
-  cf(["<b>Configuração</b><br/><small>altera a plataforma, sem ver cliente</small>"])
-  en(["<b>Engenharia</b><br/><small>investiga a fundo</small>"])
+  en(["<b>Engenharia</b><br/><small>investiga a fundo e<br/>altera a plataforma</small>"])
 
   portal["<b>Portal interno da instituição</b><br/><small>login, perfis, permissões, menu<br/>design system corporativo (React)</small>"]
 
@@ -21,11 +20,13 @@ flowchart TB
 
   cofre[("<b>Cofre de segredos</b><br/><small>chave do HMAC</small>")]
 
-  at & cf & en --> portal
+  at & en --> portal
   portal -->|"HTTPS · token do usuário<br/>com o perfil"| bff
   bff -->|"consulta e configuração"| mqd & pcm & col & sim
   bff -->|"lê a chave pelo componente<br/>de pseudônimo do Coletor"| cofre
 ```
+
+<!-- svg: 02-arquitetura--c4--C1-contexto--1.svg --><sub>🔍 [Abrir o diagrama em tela cheia (SVG, com zoom)](../../diagramas/02-arquitetura--c4--C1-contexto--1.svg)</sub>
 
 | Elemento | Papel |
 |---|---|

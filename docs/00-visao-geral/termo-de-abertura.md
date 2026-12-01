@@ -38,7 +38,7 @@ As telas **não são desenvolvidas aqui**. Elas ficam dentro do **portal interno
 | Papel | Interesse |
 |---|---|
 | Atendimento (N1) | Responder ao cliente rápido e sem jargão |
-| Configuração | Ajustar a plataforma sem depender de deploy |
+| Engenharia (configuração) | Ajustar a plataforma sem depender de deploy |
 | Engenharia de Open Finance | Investigar a fundo e corrigir antes do regulador |
 | Conformidade e jurídico | LGPD, acesso ao corpo bruto e retenção |
 | Time do portal interno | Construir as telas a partir desta documentação |

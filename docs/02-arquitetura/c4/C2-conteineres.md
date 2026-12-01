@@ -30,6 +30,8 @@ flowchart TB
   bff -->|"componente de pseudônimo"| cofre
 ```
 
+<!-- svg: 02-arquitetura--c4--C2-conteineres--1.svg --><sub>🔍 [Abrir o diagrama em tela cheia (SVG, com zoom)](../../diagramas/02-arquitetura--c4--C2-conteineres--1.svg)</sub>
+
 | Contêiner | Por quê |
 |---|---|
 | BFF | Uma porta só para o portal, com a matriz aplicada em rota e campo ([ADR-001](../../05-adr/ADR-001-bff-unico.md), [ADR-004](../../05-adr/ADR-004-perfis-e-matriz.md)). Sem sessão em memória, para escalar ([RNF06](../../01-requisitos/requisitos.md#rnf06)) |

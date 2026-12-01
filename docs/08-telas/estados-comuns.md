@@ -13,7 +13,7 @@ Textos e comportamento que valem para todas as telas. O BFF manda a frase em `ti
 | Muitas buscas | 429 | "Muitas buscas seguidas. Aguarde alguns minutos." | — |
 | Módulo indisponível (parcial) | Aviso em `avisos[]` | Faixa amarela: "Parte das informações está indisponível agora. O que aparece abaixo pode estar incompleto." Os itens afetados ficam cinza | Tentar de novo |
 | Módulo indisponível (total) | 503 | "Não conseguimos carregar esta tela agora. Tente de novo em alguns minutos." | Tentar de novo |
-| Erro inesperado | 500 | "Algo deu errado do nosso lado. Tente de novo. Se continuar, avise a Engenharia." com o `X-Correlation-Id` em letra pequena (só para Configuração e Engenharia) | Tentar de novo |
+| Erro inesperado | 500 | "Algo deu errado do nosso lado. Tente de novo. Se continuar, avise a Engenharia." com o `X-Correlation-Id` em letra pequena (só para a Engenharia) | Tentar de novo |
 | Busca vencida | 404 da busca | "Esta busca venceu. Faça a busca de novo." | Nova busca |
 
 ## Semáforo

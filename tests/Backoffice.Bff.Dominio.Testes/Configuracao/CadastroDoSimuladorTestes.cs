@@ -107,6 +107,8 @@ public sealed class CadastroDoSimuladorTestes
             """{"transacoesMin":0,"transacoesMax":0,"valorMin":0,"valorMax":0,"saldoInicial":0,"tiposDeLancamento":["PAGAMENTO"],"produtos":["contas"]}"""), false)));
         Assert.Empty(CadastroDoSimulador.ConferirPerfil(Valor(
             """{"transacoesMin":0,"transacoesMax":0,"valorMin":0,"valorMax":0,"saldoInicial":0,"tiposDeLancamento":[],"produtos":["contas"]}"""), false));
+        Assert.Empty(CadastroDoSimulador.ConferirPerfil(Valor(PerfilValido.Replace("\"transacoesMax\":4", "\"transacoesMax\":100", StringComparison.Ordinal)), false));
+        Assert.Equal(["transacoesMax"], Campos(CadastroDoSimulador.ConferirPerfil(Valor(PerfilValido.Replace("\"transacoesMax\":4", "\"transacoesMax\":101", StringComparison.Ordinal)), false)));
         Assert.Equal(["nome"], Campos(CadastroDoSimulador.ConferirPerfil(Valor(PerfilValido.Replace("\"nome\":\"meu-perfil\",", string.Empty, StringComparison.Ordinal)), true)));
         Assert.Throws<ArgumentNullException>(() => CadastroDoSimulador.ConferirPerfil(null!, true));
     }

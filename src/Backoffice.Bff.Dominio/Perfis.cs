@@ -1,10 +1,9 @@
 namespace Backoffice.Bff.Dominio;
 
-/// <summary>Os três perfis do back-office (RN02).</summary>
+/// <summary>Os dois perfis do back-office (RN02, ADR-011).</summary>
 public enum Perfil
 {
     Atendimento,
-    Configuracao,
     Engenharia,
 }
 
@@ -14,18 +13,16 @@ public static class Perfis
     private static readonly Dictionary<string, Perfil> PorCodigo = new(StringComparer.OrdinalIgnoreCase)
     {
         ["atendimento"] = Perfil.Atendimento,
-        ["configuracao"] = Perfil.Configuracao,
         ["engenharia"] = Perfil.Engenharia,
     };
 
     /// <summary>Todos os perfis, na ordem da matriz.</summary>
-    public static IReadOnlyList<Perfil> Todos { get; } = [Perfil.Atendimento, Perfil.Configuracao, Perfil.Engenharia];
+    public static IReadOnlyList<Perfil> Todos { get; } = [Perfil.Atendimento, Perfil.Engenharia];
 
     /// <summary>O código do perfil no contrato e no token.</summary>
     public static string Codigo(Perfil perfil) => perfil switch
     {
         Perfil.Atendimento => "atendimento",
-        Perfil.Configuracao => "configuracao",
         _ => "engenharia",
     };
 

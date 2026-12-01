@@ -59,15 +59,15 @@ public static class CatalogoDeTelas
         T("T25", "Regras e metas do PCM", "pcm", ver: [ObterItem], alterar: [AlterarItem]),
         T("T26", "Reprocessar", "pcm", fazer: ["listarReprocessamentosPcm", "pedirReprocessamentoPcm", "obterReprocessamentoPcm"]),
 
-        T("T30", "Saúde", "coletor", ver: ["obterSaudeDoColetor"]),
+        T("T30", "Saúde", "coletor", ver: ["obterSaudeDoColetor", "obterResumoDosFluxos"]),
         T("T31", "Fluxos com atenção", "coletor", ver: ["listarFluxosComAtencao"], fazer: ["reativarFluxos"]),
+        // A T34 também lê o resumo (obterResumoDosFluxos), mas a tela vale pela lista, que é da Engenharia, como na T31.
+        T("T34", "Agenda da coleta", "coletor", ver: ["listarFluxosComAtencao"]),
         T("T32", "Configuração do Coletor", "coletor", ver: ["listarItensDeConfiguracao", ObterItem], alterar: [AlterarItem]),
         T("T33", "Instituições e endpoints", "coletor", ver: ["listarItensDeConfiguracao", ObterItem], alterar: ["criarItemDeConfiguracao", AlterarItem]),
 
         T("T40", "Bancos simulados", MenuSimulador, ver: ["listarBancosSimulados"],
             alterar: ["criarItemDeConfiguracao", AlterarItem, "removerItemDeConfiguracao"]),
-        T("T41", "Perfis", MenuSimulador, ver: ["listarPerfisDoSimulador"], alterar: [AlterarItem]),
-        T("T42", "Cenários e anomalias", MenuSimulador, ver: ["listarCenariosDoSimulador"], alterar: [AlterarItem]),
         T("T43", "Massa de dados", MenuSimulador,
             ver: ["obterMassaDoSimulador", "consultarClientesDoSimulador", "listarLotesDoSimulador", "obterHistoricoDaMassa"],
             alterar:
@@ -76,6 +76,8 @@ public static class CatalogoDeTelas
                 "cancelarLoteDoSimulador", "ajustarMassaDoSimulador", "limparMassaDoSimulador",
                 "definirMundoVirtualDoSimulador", "salvarDistribuicaoDoSimulador", "apagarDistribuicaoDoSimulador",
             ]),
+        T("T42", "Cenários e anomalias", MenuSimulador, ver: ["listarCenariosDoSimulador"], alterar: [AlterarItem]),
+        T("T41", "Perfis", MenuSimulador, ver: ["listarPerfisDoSimulador"], alterar: [AlterarItem]),
         T("T44", "Consentimentos do Simulador", MenuSimulador,
             ver: ["obterOpcoesDeConsentimento", "obterConsentimentoDoSimulador"],
             alterar:

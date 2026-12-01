@@ -9,7 +9,7 @@ Exemplo: Caio muda a margem amarela do SLA D+1 no Validador PCM.
 ```mermaid
 sequenceDiagram
   autonumber
-  actor C as Caio (configuracao)
+  actor C as Caio (engenharia)
   participant P as Portal interno
   participant BFF as BFF
   participant DB as MongoDB do BFF
@@ -22,8 +22,8 @@ sequenceDiagram
   BFF-->>P: valor, versão "v12"
   C->>P: muda a margem de 80% para 70%, vê o antes e o depois,<br/>escreve o motivo e salva
   P->>BFF: PUT /v1/configuracao/itens/pcm.metas<br/>If-Match: "v12", X-Motivo: "SLA D+1 caindo perto do corte"<br/>{ valor }
-  BFF->>BFF: perfil configuracao? limites (RN38)
-  BFF->>PCM: PUT /api/v1/metas<br/>If-Match: "v12", X-Usuario: caio, X-Perfil: configuracao,<br/>X-Motivo, X-Correlation-Id
+  BFF->>BFF: perfil engenharia? limites (RN38)
+  BFF->>PCM: PUT /api/v1/metas<br/>If-Match: "v12", X-Usuario: caio, X-Perfil: engenharia,<br/>X-Motivo, X-Correlation-Id
   alt módulo aceita
     PCM-->>BFF: 200 + ETag "v13" (grava no histórico dele)
     BFF->>DB: registro de auditoria: Caio, quando, antes, depois, motivo, "v12" → "v13"
@@ -37,6 +37,8 @@ sequenceDiagram
     BFF-->>P: 422 com a mensagem do módulo
   end
 ```
+
+<!-- svg: 03-design--sequencia--03-mudanca-auditada--1.svg --><sub>🔍 [Abrir o diagrama em tela cheia (SVG, com zoom)](../../diagramas/03-design--sequencia--03-mudanca-auditada--1.svg)</sub>
 
 ## Particularidades dos módulos
 - **Validador PCM, regras versionadas:** não há `PUT`. A mudança cria uma versão nova com `POST /api/v1/versoes-regras` ([P-09](../../01-requisitos/apis-necessarias-dos-modulos.md#p-09)); no BFF, é `POST /v1/configuracao/colecoes/pcm.versoes-regras`.
