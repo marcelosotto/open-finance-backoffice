@@ -84,6 +84,34 @@ Funcionalidade: Atendimento ao cliente
     Então "Conta" do "Banco Alfa" deve estar verde
     E a linha do tempo deve ter uma só frase com a contagem das buscas do dia
 
+  # RN19, RN22, ADR-012: enquanto o PCM não está ligado, o resultado da coleta vem do Coletor
+  Cenário: Última coleta com sucesso diz até quando os dados estão atualizados
+    Dado que a última coleta das transações da conta no Banco Alfa deu certo hoje às 07:00, com os dados até 23/11/2026
+    Quando Bruna abre o resultado
+    Então "Conta" do "Banco Alfa" deve estar verde
+    E a linha do tempo deve ter a frase "Hoje às 07:00, buscamos as transações de Conta no Banco Alfa e deu tudo certo. Os dados estão atualizados até 23/11/2026."
+
+  # RN19, RN22, ADR-012
+  Cenário: Última coleta com falha diz o erro, as falhas seguidas e a próxima tentativa
+    Dado que a última coleta do cartão de crédito no Banco Beta falhou hoje às 08:00 com o banco fora do ar, pela 3ª vez seguida
+    Quando Bruna abre o resultado
+    Então "Cartão de crédito" do "Banco Beta" deve estar amarelo
+    E a linha do tempo deve ter a frase "Hoje às 08:00, o Banco Beta estava com problema e não entregou os dados de Cartão de crédito. Já são 3 falhas seguidas. A próxima tentativa é hoje às 09:30."
+
+  # RN19, ADR-012
+  Cenário: Coleta parada depois de várias falhas
+    Dado que a coleta da conta no Banco Alfa entrou em quarentena depois de 5 falhas seguidas
+    Quando Bruna abre o resultado
+    Então "Conta" do "Banco Alfa" deve estar vermelho
+    E a linha do tempo deve dizer que "paramos de buscar os dados de Conta no Banco Alfa depois de várias falhas seguidas"
+
+  # RN22, ADR-012
+  Cenário: Falha que o PCM também mediu aparece uma vez
+    Dado que a última coleta da conta no Banco Alfa terminou em timeout hoje às 07:00
+    E que o PCM mediu o mesmo timeout
+    Quando Bruna abre o resultado
+    Então a linha do tempo deve ter uma só frase que diz que "demorou demais para responder"
+
   # RN18
   Cenário: Dados que o cliente levou para outro banco
     Dado que o Banco Gama buscou na instituição os dados de conta do cliente

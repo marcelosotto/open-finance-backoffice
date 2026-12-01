@@ -178,7 +178,29 @@ public sealed partial class ContextoDaBusca : IDisposable
         });
     }
 
-    public void Consentimento(string banco, string status, DateTimeOffset atualizadoEm, string? motivo = null, string? rejeitadoPor = null, params string[] recursos)
+    public void Consentimento(string banco, string status, DateTimeOffset atualizadoEm, string? motivo = null, string? rejeitadoPor = null, params string[] recursos) =>
+        Consentimento(banco, status, atualizadoEm, motivo, rejeitadoPor, recursos, []);
+
+    /// <summary>Um fluxo do consentimento como o Coletor devolve (C-04), com a família no nome dele (<c>contas</c>, <c>cartao</c>).</summary>
+    public static JsonObject Fluxo(string familia, string fluxo, string estado, DateTimeOffset ultimaColetaEm, string desfecho,
+        string? erro = null, int falhas = 0, string? dataCoberta = null, DateTimeOffset? proximoVencimento = null) => new()
+        {
+            ["fluxoId"] = Guid.NewGuid().ToString(),
+            ["familia"] = familia,
+            ["fluxo"] = fluxo,
+            ["estado"] = estado,
+            ["motivo"] = estado == "em_quarentena" ? "falhas_seguidas" : null,
+            ["periodicidade"] = "P1D",
+            ["dataCoberta"] = dataCoberta,
+            ["ultimaColetaEm"] = Data(ultimaColetaEm),
+            ["ultimoDesfecho"] = desfecho,
+            ["ultimoCodigoDeErro"] = erro,
+            ["falhasSeguidas"] = falhas,
+            ["proximoVencimento"] = proximoVencimento is { } proximo ? Data(proximo) : null,
+            ["atrasoMinutos"] = 0,
+        };
+
+    public void Consentimento(string banco, string status, DateTimeOffset atualizadoEm, string? motivo, string? rejeitadoPor, string[] recursos, JsonObject[] fluxos)
     {
         var org = BancosDeTeste.Pelo(banco).Org;
         Participantes(banco);
@@ -191,7 +213,7 @@ public sealed partial class ContextoDaBusca : IDisposable
             ["permissions"] = new JsonArray("ACCOUNTS_READ"),
             ["atualizadoEm"] = Data(atualizadoEm),
             ["recursos"] = new JsonArray([.. recursos.Select(r => (JsonNode)new JsonObject { ["resourceId"] = Guid.NewGuid().ToString(), ["type"] = r, ["status"] = "AVAILABLE" })]),
-            ["fluxos"] = new JsonArray(),
+            ["fluxos"] = new JsonArray([.. fluxos]),
         });
     }
 

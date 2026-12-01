@@ -85,6 +85,31 @@ public sealed partial class AtendimentoPassos(ContextoDaBusca c)
         }
     }
 
+    // Agora é 09:00 em Brasília (12:00 UTC).
+    [Given(@"que a última coleta das transações da conta no Banco Alfa deu certo hoje às 07:00, com os dados até 23\/11\/2026")]
+    public void DadoColetaComSucesso() =>
+        c.Consentimento("Banco Alfa", "AUTHORISED", Agora.AddDays(-5), null, null, ["ACCOUNT"],
+            [ContextoDaBusca.Fluxo("contas", "transacoes", "ativo", Agora.AddHours(-2), "sucesso", dataCoberta: "2026-11-23", proximoVencimento: Agora.AddHours(22))]);
+
+    [Given("que a última coleta do cartão de crédito no Banco Beta falhou hoje às 08:00 com o banco fora do ar, pela 3ª vez seguida")]
+    public void DadoColetaComFalha() =>
+        c.Consentimento("Banco Beta", "AUTHORISED", Agora.AddDays(-5), null, null, ["CREDIT_CARD_ACCOUNT"],
+            [ContextoDaBusca.Fluxo("cartao", "transacoes", "ativo", Agora.AddHours(-1), "falha_transitoria", "503", 3, proximoVencimento: Agora.AddMinutes(30))]);
+
+    [Given("que a coleta da conta no Banco Alfa entrou em quarentena depois de {int} falhas seguidas")]
+    public void DadoColetaEmQuarentena(int falhas) =>
+        c.Consentimento("Banco Alfa", "AUTHORISED", Agora.AddDays(-5), null, null, ["ACCOUNT"],
+            [ContextoDaBusca.Fluxo("contas", "transacoes", "em_quarentena", Agora.AddHours(-1), "falha_transitoria", "503", falhas)]);
+
+    [Given("que a última coleta da conta no Banco Alfa terminou em timeout hoje às 07:00")]
+    public void DadoColetaComTimeout() =>
+        c.Consentimento("Banco Alfa", "AUTHORISED", Agora.AddDays(-5), null, null, ["ACCOUNT"],
+            [ContextoDaBusca.Fluxo("contas", "transacoes", "ativo", Agora.AddHours(-2), "timeout", "timeout", 1)]);
+
+    [Given("que o PCM mediu o mesmo timeout")]
+    public void DadoQueOPcmMediuOTimeout() =>
+        c.Chamada("Banco Alfa", "accounts", null, Agora.AddHours(-2).AddMinutes(-1), outcome: "timeout");
+
     [Given("que o Banco Gama buscou na instituição os dados de conta do cliente")]
     public void DadoQueOGamaBuscou() => c.Chamada("Banco Gama", "accounts", 200, Agora.AddHours(-3), role: "SERVER");
 
@@ -288,6 +313,10 @@ public sealed partial class AtendimentoPassos(ContextoDaBusca c)
     [Then("a frase deve dizer que o limite de atualizações do mês para esses dados foi atingido")]
     public void EntaoAFraseDoLimite() =>
         Assert.Contains("o limite de atualizações do mês", _produtoConferido!["motivo"]!["texto"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase);
+
+    [Then("a linha do tempo deve ter uma só frase que diz que {string}")]
+    public void EntaoUmaSoFraseQueDiz(string trecho) =>
+        Assert.Single(c.LinhaDoTempo, f => f["texto"]!.GetValue<string>().Contains(trecho, StringComparison.Ordinal));
 
     [Then("a linha do tempo deve ter uma só frase com a contagem das buscas do dia")]
     public void EntaoUmaSoFraseComAContagem()

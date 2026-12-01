@@ -90,6 +90,20 @@ Perfis: `atendimento` e `engenharia` ([matriz](../01-requisitos/matriz-de-permis
 | O que aconteceu | Até 50 frases, do mais novo para o mais antigo; "Ver mais" | [RN23](../01-requisitos/regras-de-negocio.md#rn23) |
 | Botões | "Nova busca" e "Escalar para Engenharia" | [RN28](../01-requisitos/regras-de-negocio.md#rn28) |
 
+**De onde vem cada frase ([catálogo](catalogo-de-frases.md#fontes)):**
+
+| Fonte | O que mostra no banco × produto e em "O que aconteceu" |
+|---|---|
+| Coletor: consentimento | A autorização e os recursos: FR-01 a FR-10 |
+| Coletor: estado do fluxo | Coleta parada ou atrasada: FR-08, FR-24, FR-25, FR-27 |
+| Coletor: resultado da coleta | A última coleta de cada fluxo: quando foi, se deu certo, o erro, as falhas seguidas, a próxima tentativa e até quando os dados estão atualizados (FR-28, FR-29 e as frases de erro FR-08 a FR-21). Vem do Coletor enquanto o PCM não está ligado ([ADR-012](../05-adr/ADR-012-resultado-da-coleta-pelo-coletor.md)) |
+| Validador PCM | Cada chamada medida: FR-11 a FR-22 e FR-40 a FR-43. A falha que o Coletor também trouxe no mesmo dia aparece uma vez só |
+| Validador MQD | Dados com erro: FR-23 e FR-44 |
+
+Exemplo da última coleta, no Banco Timeout: "✓ Conta — Buscamos as transações de Conta no Banco Timeout e deu tudo certo. Os dados estão atualizados até 01/12/2026." Com falha: "! Cartão de crédito — O Banco Beta estava com problema e não entregou os dados de Cartão de crédito. Já são 3 falhas seguidas. A próxima tentativa é hoje às 09:30."
+
+O PCM e o MQD só entram na busca pelo que já mostravam. O ClickHouse do Coletor, que guarda as transações para a Engenharia, não entra nesta tela.
+
 **Estados:**
 - **Nada encontrado:** "Não encontramos nada do Open Finance para este cliente nos últimos 30 dias." + texto OD-10 + botão "Buscar por outro dado".
 - **Parcial:** faixa amarela "Parte das informações está indisponível agora. O que aparece abaixo pode estar incompleto." Itens afetados em cinza ([RN14](../01-requisitos/regras-de-negocio.md#rn14)).

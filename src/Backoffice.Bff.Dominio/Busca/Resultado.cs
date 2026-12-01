@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+
 namespace Backoffice.Bff.Dominio.Busca;
 
 /// <summary>Seção do resultado (RN18): trouxe = <c>role</c> CLIENT; levou = <c>role</c> SERVER.</summary>
@@ -20,7 +23,23 @@ public sealed record ConsentimentoDoColetor(
 
 public sealed record RecursoDoColetor(string? Tipo, string? Status);
 
-public sealed record FluxoDoColetor(string? Familia, string? Estado, DateTimeOffset? UltimaColetaEm, int AtrasoMinutos);
+/// <summary>
+/// Um fluxo do consentimento, com o resultado da última coleta (C-04). <see cref="Familia"/> já vem com o nome oficial
+/// (<see cref="Produtos.FamiliaDoFluxo"/>); <see cref="UltimoDesfecho"/> e <see cref="UltimoCodigoDeErro"/> são os valores
+/// do Coletor (<c>sucesso</c>, <c>timeout</c>, <c>falha_transitoria</c> com <c>503</c>, e assim por diante).
+/// </summary>
+public sealed record FluxoDoColetor(
+    string? Familia,
+    string? Estado,
+    DateTimeOffset? UltimaColetaEm,
+    int AtrasoMinutos,
+    string? Fluxo = null,
+    string? UltimoDesfecho = null,
+    string? UltimoCodigoDeErro = null,
+    int FalhasSeguidas = 0,
+    DateOnly? DataCoberta = null,
+    DateTimeOffset? ProximoVencimento = null,
+    string? Motivo = null);
 
 /// <summary>Uma chamada medida pelo Validador PCM (P-02).</summary>
 public sealed record ChamadaMedida(
@@ -88,9 +107,17 @@ public static class MontadorDoResultado
         bool Tentativa,
         bool Sucesso,
         bool DoMqd,
-        string? Quem = null)
+        string? Quem = null,
+        bool DaColeta = false,
+        string? Fluxo = null,
+        DateOnly? DataCoberta = null,
+        string? Complemento = null,
+        bool NaLinhaDoTempo = true)
     {
         public Cor? CorDaFrase => CatalogoDeFrases.Frase(Codigo).Cor;
+
+        public string Texto(string? quando, string banco, int quantidade) =>
+            CatalogoDeFrases.Preencher(Codigo, quando, banco, Produto, quantidade, Quem, Fluxo, DataCoberta) + Complemento;
     }
 
     public static ResultadoDaBusca Montar(DadosDosModulos dados, bool soConta, DateTimeOffset agora, LimitesDoSemaforo limites)
@@ -98,7 +125,7 @@ public static class MontadorDoResultado
         ArgumentNullException.ThrowIfNull(dados);
         ArgumentNullException.ThrowIfNull(limites);
         var nomes = Nomes(dados);
-        var fatos = Traduzir(dados, limites).Where(f => !soConta || f.Produto == Produtos.Conta).ToList();
+        var fatos = SemRepetirOPcm([.. Traduzir(dados, agora, limites).Where(f => !soConta || f.Produto == Produtos.Conta)]);
         var faltaModulo = dados.ModulosSemInformacao.Count > 0;
 
         var secoes = fatos
@@ -114,7 +141,7 @@ public static class MontadorDoResultado
         var produtos = secoes.SelectMany(s => s.Bancos.SelectMany(b => b.Produtos.Select(p => (Secao: s, Banco: b, Produto: p)))).ToList();
         var corGeral = produtos.Select(p => p.Produto.Cor).DefaultIfEmpty(Cor.Cinza).Max();
         var informacaoFaltando = faltaModulo || produtos.Any(p => p.Produto.Cor == Cor.Cinza);
-        var linha = LinhaDoTempo(fatos, nomes, agora);
+        var linha = LinhaDoTempo([.. fatos.Where(f => f.NaLinhaDoTempo)], nomes, agora);
         return new ResultadoDaBusca(
             corGeral,
             informacaoFaltando,
@@ -136,11 +163,11 @@ public static class MontadorDoResultado
             : BancoSemNome;
     }
 
-    private static IEnumerable<Fato> Traduzir(DadosDosModulos dados, LimitesDoSemaforo limites)
+    private static IEnumerable<Fato> Traduzir(DadosDosModulos dados, DateTimeOffset agora, LimitesDoSemaforo limites)
     {
         foreach (var consentimento in dados.Consentimentos.Where(c => c.OrganisationId is not null))
         {
-            foreach (var fato in DoConsentimento(consentimento, dados.Consentimentos, limites))
+            foreach (var fato in DoConsentimento(consentimento, dados.Consentimentos, agora, limites))
             {
                 yield return fato;
             }
@@ -171,7 +198,7 @@ public static class MontadorDoResultado
         }
     }
 
-    private static IEnumerable<Fato> DoConsentimento(ConsentimentoDoColetor c, IReadOnlyList<ConsentimentoDoColetor> todos, LimitesDoSemaforo limites)
+    private static IEnumerable<Fato> DoConsentimento(ConsentimentoDoColetor c, IReadOnlyList<ConsentimentoDoColetor> todos, DateTimeOffset agora, LimitesDoSemaforo limites)
     {
         var banco = c.OrganisationId!;
         var produtos = c.Recursos.Select(r => Produtos.FamiliaDoRecurso(r.Tipo))
@@ -219,18 +246,104 @@ public static class MontadorDoResultado
 
         foreach (var fluxo in c.Fluxos)
         {
+            if (Produtos.DaFamilia(fluxo.Familia) is not { } produto)
+            {
+                continue;
+            }
+
             var codigo = fluxo.Estado switch
             {
                 "em_quarentena" => "FR-24",
-                "bloqueado" => "FR-25",
+                // O bloqueio por recurso indisponível não é a autorização: é o produto que acabou no banco.
+                "bloqueado" => fluxo.Motivo == "recurso_indisponivel" ? "FR-08" : "FR-25",
                 _ when fluxo.AtrasoMinutos > limites.AtrasoMaximoMinutos => "FR-27",
                 _ => null,
             };
-            if (codigo is not null && Produtos.DaFamilia(fluxo.Familia) is { } produto)
+            if (codigo is not null)
             {
                 yield return Estado(produto, fluxo.Familia, codigo, fluxo.UltimaColetaEm ?? c.AtualizadoEm);
             }
+
+            if (ResultadoDaColeta(banco, produto, fluxo, agora) is { } resultado)
+            {
+                yield return resultado;
+            }
         }
+    }
+
+    /// <summary>
+    /// O resultado da última coleta do fluxo, enquanto o PCM não está ligado (ADR-012). Vale como fato de estado: é a
+    /// situação de agora, por mais antiga que seja a coleta. O fluxo bloqueado já diz o motivo (FR-25, FR-08), o
+    /// desligado não é mais buscado e o de recursos não é um produto.
+    /// </summary>
+    private static Fato? ResultadoDaColeta(string banco, string produto, FluxoDoColetor fluxo, DateTimeOffset agora)
+    {
+        if (fluxo.UltimoDesfecho is not { } desfecho || fluxo.UltimaColetaEm is not { } quando
+            || fluxo.Estado is "bloqueado" or "desligado" || fluxo.Familia == "resources")
+        {
+            return null;
+        }
+
+        var sucesso = desfecho == "sucesso";
+        var codigo = sucesso ? (fluxo.DataCoberta is null ? "FR-29" : "FR-28") : CodigoDaColeta(desfecho, fluxo.UltimoCodigoDeErro);
+        return new Fato(Direcao.Trouxe, banco, produto, fluxo.Familia, codigo, quando, DeEstado: true, AfetaCor: true,
+            Tentativa: false, Sucesso: false, DoMqd: false, DaColeta: true, Fluxo: fluxo.Fluxo, DataCoberta: fluxo.DataCoberta,
+            Complemento: sucesso ? null : Complemento(fluxo, codigo, agora));
+    }
+
+    // Os desfechos e os códigos de erro do Coletor (DesfechoDaColeta e ExecucaoDaColeta, no repositório dele).
+    private static string CodigoDaColeta(string desfecho, string? erro) => desfecho switch
+    {
+        "aguardando_retry" => "FR-12",
+        "sem_cota" or "limite_mensal" => "FR-14",
+        "timeout" => "FR-15",
+        "recurso_indisponivel_temporario" => erro == "STATUS_RESOURCE_PENDING_AUTHORISATION" ? "FR-10" : "FR-09",
+        "recurso_indisponivel" => "FR-08",
+        "nao_autorizado" => "FR-19",
+        "paginacao_recusada" or "parametro_invalido" => "FR-21",
+        "falha_transitoria" => erro switch
+        {
+            "rede" => "FR-18",
+            "token_do_proxy_recusado" => "FR-17",
+            _ when int.TryParse(erro, NumberStyles.None, CultureInfo.InvariantCulture, out var status) => CodigoDoStatus(true, status),
+            _ => "FR-99",
+        },
+        // falha_no_envio, operacao_fora_do_catalogo e qualquer desfecho novo.
+        _ => "FR-99",
+    };
+
+    /// <summary>" Já são 3 falhas seguidas. A próxima tentativa é hoje às 10:15." Sem nada a dizer, nulo.</summary>
+    private static string? Complemento(FluxoDoColetor fluxo, string codigo, DateTimeOffset agora)
+    {
+        var texto = new StringBuilder();
+        if (fluxo.FalhasSeguidas >= 2)
+        {
+            texto.Append(CultureInfo.InvariantCulture, $" Já são {fluxo.FalhasSeguidas} falhas seguidas.");
+        }
+
+        // No limite do mês, a frase já diz que volta no mês que vem.
+        if (fluxo.Estado == "ativo" && codigo != "FR-14" && fluxo.ProximoVencimento is { } proxima && proxima > agora)
+        {
+            var quando = Busca.Quando.ComHora(proxima, agora);
+            texto.Append(CultureInfo.InvariantCulture, $" A próxima tentativa é {char.ToLowerInvariant(quando[0])}{quando[1..]}.");
+        }
+
+        return texto.Length == 0 ? null : texto.ToString();
+    }
+
+    /// <summary>
+    /// A falha da coleta que o PCM também mediu no mesmo dia, com a mesma frase, sai da linha do tempo para não aparecer
+    /// duas vezes; continua valendo para a cor e para o motivo do produto (ADR-012).
+    /// </summary>
+    private static List<Fato> SemRepetirOPcm(List<Fato> fatos)
+    {
+        var doPcm = fatos
+            .Where(f => !f.DeEstado && !f.DoMqd)
+            .Select(f => (f.Direcao, f.OrganisationId, f.Produto, f.Codigo, Dia: Busca.Quando.Dia(f.Quando)))
+            .ToHashSet();
+        return [.. fatos.Select(f => f.DaColeta && doPcm.Contains((f.Direcao, f.OrganisationId, f.Produto, f.Codigo, Busca.Quando.Dia(f.Quando)))
+            ? f with { NaLinhaDoTempo = false }
+            : f)];
     }
 
     private static string CodigoDaRecusa(string? motivo) => motivo switch
@@ -273,7 +386,12 @@ public static class MontadorDoResultado
             return "FR-17";
         }
 
-        return (trouxe, status) switch
+        return CodigoDoStatus(trouxe, status);
+    }
+
+    // O status de uma falha, para o PCM e para o código de erro do Coletor (FR-12 a FR-21, FR-41 a FR-43).
+    private static string CodigoDoStatus(bool trouxe, int status) =>
+        (trouxe, status) switch
         {
             (true, 429) => "FR-12",
             (true, 529) => "FR-13",
@@ -287,7 +405,6 @@ public static class MontadorDoResultado
             (false, >= 500) => "FR-41",
             _ => "FR-99",
         };
-    }
 
     private static readonly HashSet<string> AmarelosDiretos = new(StringComparer.Ordinal) { "FR-12", "FR-13", "FR-14", "FR-42", "FR-43" };
 
@@ -314,7 +431,8 @@ public static class MontadorDoResultado
             || (tentativas >= limites.TentativasMinimas && sucessos == 0);
         var amarelo = relevantes.Any(f => (f.DeEstado && f.CorDaFrase == Cor.Amarelo) || AmarelosDiretos.Contains(f.Codigo) || f.DoMqd)
             || (tentativas > 0 && (double)sucessos / tentativas < limites.SucessoMinimo);
-        var evidencia = sucessos > 0 || relevantes.Any(f => f.Codigo == "FR-02");
+        // Evidência de verde: uma chamada que deu certo, a autorização (FR-02) ou a última coleta com sucesso (FR-28, FR-29).
+        var evidencia = sucessos > 0 || relevantes.Any(f => f.DeEstado && f.CorDaFrase == Cor.Verde);
         var cor = vermelho ? Cor.Vermelho : amarelo ? Cor.Amarelo : evidencia ? Cor.Verde : Cor.Cinza;
         if (cor == Cor.Verde && faltaModulo)
         {
@@ -334,7 +452,7 @@ public static class MontadorDoResultado
         var quantidade = motivo.Sucesso ? sucessos : 1;
         return new ProdutoDoResultado(produto, familia, cor, new FraseDoResultado(
             motivo.Codigo,
-            CatalogoDeFrases.Preencher(motivo.Codigo, null, banco, produto, quantidade, motivo.Quem),
+            motivo.Texto(null, banco, quantidade),
             motivo.Quando,
             motivo.CorDaFrase,
             banco,
@@ -343,14 +461,14 @@ public static class MontadorDoResultado
 
     private static List<FraseDoResultado> LinhaDoTempo(List<Fato> fatos, Func<string, string> nomes, DateTimeOffset agora) =>
         [.. fatos
-            .GroupBy(f => (Dia: Quando.Dia(f.Quando), f.Direcao, f.OrganisationId, f.Produto, f.Codigo))
+            .GroupBy(f => (Dia: Quando.Dia(f.Quando), f.Direcao, f.OrganisationId, f.Produto, f.Codigo, f.Fluxo))
             .Select(grupo =>
             {
                 var ultimo = grupo.MaxBy(f => f.Quando)!;
                 var banco = nomes(ultimo.OrganisationId);
                 var agrupado = ultimo.Codigo is "FR-11" or "FR-40";
                 var quando = agrupado ? Busca.Quando.DoDia(ultimo.Quando, agora) : Busca.Quando.ComHora(ultimo.Quando, agora);
-                var texto = CatalogoDeFrases.Preencher(ultimo.Codigo, quando, banco, ultimo.Produto, grupo.Count(), ultimo.Quem);
+                var texto = ultimo.Texto(quando, banco, grupo.Count());
                 return new FraseDoResultado(ultimo.Codigo, texto, ultimo.Quando, ultimo.CorDaFrase, banco, ultimo.Produto);
             })
             .OrderByDescending(f => f.Quando)
