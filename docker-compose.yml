@@ -183,7 +183,10 @@ services:
   coletor-mongodb:
     profiles: ["coletor"]
     image: mongo:8.0
-    command: ["--replSet", "rs0", "--bind_ip_all"]
+    # Cache de 1 GB e teto de 2 GB: sem eles, o Mongo cresce até metade da memória da máquina virtual do Docker e,
+    # com uma massa grande, junto com os outros, a esgota e trava tudo.
+    command: ["--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "1"]
+    mem_limit: 2g
     environment:
       GLIBC_TUNABLES: glibc.pthread.rseq=1
     volumes:
@@ -208,6 +211,8 @@ services:
   coletor-clickhouse:
     profiles: ["coletor"]
     image: clickhouse/clickhouse-server:25.8
+    # O ClickHouse ajusta o próprio teto ao limite do contêiner; sem ele, toma a memória da máquina virtual inteira.
+    mem_limit: 2g
     ports:
       # Para abrir a base de transações num cliente da máquina (DBeaver, DataGrip): usuário coletor, senha coletor-local.
       # Portas 18123 e 19000 porque a 8123 e a 9000 costumam estar ocupadas na máquina.
@@ -259,7 +264,10 @@ services:
       context: ../open-finance-coletor
       dockerfile: tools/OpenFinance.Coletor.IngestorFalso/Dockerfile
     image: open-finance-coletor-ingestor-falso:local
-    command: ["--destino", "mqd", "--porta", "8080"]
+    # --guardar-ate: o falso guarda cada evento recebido para inspeção; sem teto, guardava todos e chegou a 7 GB com
+    # 30 mil clientes. A contagem por minuto não depende dessa lista e continua sem teto.
+    command: ["--destino", "mqd", "--porta", "8080", "--guardar-ate", "1000"]
+    mem_limit: 512m
     healthcheck:
       test: ["CMD", "dotnet", "OpenFinance.Coletor.IngestorFalso.dll", "--verificar", "http://localhost:8080/saude"]
       interval: 5s
@@ -269,7 +277,8 @@ services:
   coletor-ingestor-pcm:
     profiles: ["coletor"]
     image: open-finance-coletor-ingestor-falso:local
-    command: ["--destino", "pcm", "--porta", "8080"]
+    command: ["--destino", "pcm", "--porta", "8080", "--guardar-ate", "1000"]
+    mem_limit: 512m
     depends_on: [coletor-ingestor-mqd]
     healthcheck:
       test: ["CMD", "dotnet", "OpenFinance.Coletor.IngestorFalso.dll", "--verificar", "http://localhost:8080/saude"]
