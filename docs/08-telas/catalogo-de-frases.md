@@ -78,7 +78,7 @@ A coluna "Situação" da tabela de cada banco na [T02](atendimento.md#t02). O BF
 | 1 | Produto cinza | Sem informação |
 | 2 | A última coleta de um fluxo falhou e há 2 ou mais falhas seguidas | Falhou {n} vezes seguidas |
 | 3 | Produto verde, mas a última coleta de um fluxo falhou sem frase que mude a cor (FR-99) | Última coleta falhou |
-| 4 | Produto verde só pela autorização (FR-02), sem coleta | Autorizado |
+| 4 | Produto verde só pela autorização (FR-02), sem coleta | Sem coleta |
 | 5 | Produto verde | Em dia |
 | 6 | Produto amarelo | Atenção |
 | 7 | Produto vermelho | Com problema |

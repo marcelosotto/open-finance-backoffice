@@ -53,7 +53,8 @@ Perfis: `atendimento` e `engenharia` ([matriz](../01-requisitos/matriz-de-permis
 │  │   O Banco Alfa estava com problema e não entregou os dados de Cartão   │  │
 │  │   de crédito. Já são 3 falhas seguidas. A próxima tentativa é hoje às  │  │
 │  │   09:30.                                                               │  │
-│  │ Também autorizados, ainda sem coleta: Câmbio, Investimentos.           │  │
+│  │ Câmbio             —                —            Sem coleta            │  │
+│  │ Investimentos      —                —            Sem coleta            │  │
 │  └────────────────────────────────────────────────────────────────────────┘  │
 │  ┌ Banco Beta ──────────────────────────────────────────── ✕ Problema ────┐  │
 │  │ Conta              —                —            Com problema          │  │
@@ -93,7 +94,7 @@ Perfis: `atendimento` e `engenharia` ([matriz](../01-requisitos/matriz-de-permis
 | Banco | Um bloco por banco, com a cor do banco no título e uma tabela dos produtos | [RN19](../01-requisitos/regras-de-negocio.md#rn19) |
 | Tabela do banco | "Trouxe": Produto, Última coleta, Dados até e Situação. "Levou": Produto e Situação. A situação curta vem do BFF (`situacao`, [catálogo](catalogo-de-frases.md#situacao-curta)); a última coleta e os dados até vêm do resumo das coletas do produto (`coleta`), com "—" quando o Coletor não busca o produto. A cor só aparece no produto que não está verde | [RN19](../01-requisitos/regras-de-negocio.md#rn19), [RN24](../01-requisitos/regras-de-negocio.md#rn24) |
 | Frase do problema | Só no produto que não está verde: a frase do motivo (o pior fato, sem `{quando}`), numa linha abaixo do produto. No verde, a tabela já diz tudo | [RN22](../01-requisitos/regras-de-negocio.md#rn22) |
-| Sem coleta | O produto verde só autorizado, que o Coletor não busca (FR-02 e `coleta` nula), sai da tabela e entra na linha "Também autorizados, ainda sem coleta" | [RN19](../01-requisitos/regras-de-negocio.md#rn19) |
+| Sem coleta | O produto verde só autorizado, que o Coletor não busca (FR-02 e `coleta` nula), fica na tabela depois dos coletados, com "—" na última coleta e nos dados até e a situação "Sem coleta" em cinza, sem a cor do verde. O selo do banco avalia só os outros produtos; com todos sem coleta, o selo diz "Sem coleta" no lugar de "Tudo certo" | [RN19](../01-requisitos/regras-de-negocio.md#rn19) |
 | O que dizer | Texto `OD-nn` com botão "Copiar" | [RN25](../01-requisitos/regras-de-negocio.md#rn25) |
 | O que aconteceu | Até 50 frases, do mais novo para o mais antigo; "Ver mais" | [RN23](../01-requisitos/regras-de-negocio.md#rn23) |
 | Botões | "Nova busca" e "Escalar para Engenharia" | [RN28](../01-requisitos/regras-de-negocio.md#rn28) |

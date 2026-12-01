@@ -498,7 +498,7 @@ public static class MontadorDoResultado
         (Cor.Cinza, _) => "Sem informação",
         (_, { DeuCerto: false, FalhasSeguidas: >= 2 }) => string.Create(CultureInfo.InvariantCulture, $"Falhou {coleta.FalhasSeguidas} vezes seguidas"),
         (Cor.Verde, { DeuCerto: false }) => "Última coleta falhou",
-        (Cor.Verde, null) when motivo == "FR-02" => "Autorizado",
+        (Cor.Verde, null) when motivo == "FR-02" => "Sem coleta",
         (Cor.Verde, _) => "Em dia",
         (Cor.Amarelo, _) => "Atenção",
         _ => "Com problema",

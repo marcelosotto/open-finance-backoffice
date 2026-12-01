@@ -313,7 +313,7 @@ public sealed class ResultadoTestes
             ],
             chamadas: [Chamada("credit-cards-accounts", 200)]);
         var conta = Produto(r, "Banco Alfa", "Conta");
-        Assert.Equal(("Autorizado", null), (conta.Situacao, conta.Coleta));
+        Assert.Equal(("Sem coleta", null), (conta.Situacao, conta.Coleta));
         Assert.Equal(("Em dia", null), (Produto(r, "Banco Alfa", "Cartão de crédito").Situacao, Produto(r, "Banco Alfa", "Cartão de crédito").Coleta));
         // A falha sem frase própria (FR-99) não tira o verde da autorização, mas a tabela diz que a coleta falhou.
         var emprestimo = Produto(r, "Banco Alfa", "Empréstimo");
