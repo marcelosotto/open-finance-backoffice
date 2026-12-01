@@ -150,6 +150,9 @@ services:
       Coletor__Consentimentos__Lista__Url: http://simulador:8081/admin/proxy/consentimentos
       # No ambiente local, o que mudou na lista é conferido a cada 2 minutos (o padrão é 1 hora), para a coleta de um consentimento novo aparecer logo.
       Coletor__Consentimentos__Conferencia__Intervalo: "00:02:00"
+      # Até 16 coletas ao mesmo tempo por banco (o padrão é 4): com a latência simulada, 4 deixavam uma massa grande
+      # na fila por horas. O teto por TPM do banco continua valendo.
+      Coletor__Agendamento__Concorrencia: "16"
       Coletor__Coleta__Proxy__Url: http://simulador:8080/proxy
       Coletor__Coleta__Proxy__Token: token-do-proxy-local
       Coletor__Coleta__ClientOrgId: aaaaaaaa-1111-4111-8111-111111111111
