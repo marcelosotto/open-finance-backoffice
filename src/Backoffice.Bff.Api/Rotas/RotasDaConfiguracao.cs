@@ -387,9 +387,7 @@ internal static class RotasDaConfiguracao
     internal static QuemPede Quem(HttpContext contexto)
     {
         var usuario = ServicoDeIdentidade.Atual(contexto)!;
-        var perfil = usuario.Perfis.Contains(Perfil.Configuracao) ? Perfil.Configuracao
-            : usuario.Perfis.Contains(Perfil.Engenharia) ? Perfil.Engenharia
-            : Perfil.Atendimento;
+        var perfil = usuario.Perfis.Contains(Perfil.Engenharia) ? Perfil.Engenharia : Perfil.Atendimento;
         return new QuemPede(usuario.Id, Perfis.Codigo(perfil), Correlacao.Ler(contexto));
     }
 }

@@ -1,5 +1,7 @@
 # Especificação: Configuração do Coletor, com motivo e auditoria
 
+> **Nota de 01/12/2026:** o perfil Configuração (`configuracao`) foi unificado na Engenharia ([ADR-011](../../docs/05-adr/ADR-011-configuracao-unificada-na-engenharia.md)). Esta spec guarda o texto da época; onde ela diz que a Configuração altera e a Engenharia só vê, hoje a Engenharia vê e altera, e o código `configuracao` é ignorado como perfil desconhecido.
+
 **Branch**: `005-configuracao-do-coletor` · **Criada**: 2026-11-28 · **Situação**: Rascunho
 
 **Entrada**: as telas T32 (Configuração do Coletor) e T33 (Instituições e endpoints da coleta) ainda respondiam 501 no

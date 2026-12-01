@@ -4,7 +4,7 @@ A primeira tela de quem entra no portal. Responde em segundos: **a plataforma es
 
 Relacionados: [ADR-010](../05-adr/ADR-010-telas-proprias-em-react.md) · [estados comuns](estados-comuns.md) · [catálogo de frases](catalogo-de-frases.md) · [T30 Saúde do Coletor](menus-dos-modulos.md#t30)
 
-## <a id="t00"></a>T00 — Situação da plataforma (A, E, C)
+## <a id="t00"></a>T00 — Situação da plataforma (A, E)
 **Topo:** "Se cada parte da plataforma está funcionando agora. Atualiza a cada 30 segundos."
 
 ```

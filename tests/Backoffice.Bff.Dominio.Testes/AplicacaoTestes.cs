@@ -51,10 +51,12 @@ public sealed class CortadorDeCamposTestes
     }
 
     [Fact]
-    public void Configuracao_ve_o_valor_livre_inteiro()
+    public void Engenharia_ve_o_valor_livre_inteiro()
     {
-        var cortado = CortadorDeCampos.Cortar(Valor(), Esquema, [Perfil.Configuracao])!;
-        Assert.Equal("""{"valor":{"livre":{"a":1}}}""", cortado.ToJsonString());
+        // A classe configuracao continua; quem a vê agora é só a Engenharia (ADR-011).
+        var cortado = CortadorDeCampos.Cortar(Valor(), Esquema, [Perfil.Engenharia])!.AsObject();
+        Assert.Equal("""{"livre":{"a":1}}""", cortado["valor"]!.ToJsonString());
+        Assert.False(CortadorDeCampos.Cortar(Valor(), Esquema, [Perfil.Atendimento])!.AsObject().ContainsKey("valor"));
     }
 
     [Fact]
@@ -152,25 +154,28 @@ public sealed class MontadorDeMenusTestes
 
     [Theory]
     [InlineData(new[] { Perfil.Atendimento }, "Atendimento")]
-    [InlineData(new[] { Perfil.Configuracao }, "MQD, PCM, Coletor, Simulador, Configuração")]
     [InlineData(new[] { Perfil.Engenharia }, "Atendimento, MQD, PCM, Coletor, Simulador, Configuração")]
-    [InlineData(new[] { Perfil.Atendimento, Perfil.Configuracao }, "Atendimento, MQD, PCM, Coletor, Simulador, Configuração")]
+    [InlineData(new[] { Perfil.Atendimento, Perfil.Engenharia }, "Atendimento, MQD, PCM, Coletor, Simulador, Configuração")]
     [InlineData(new Perfil[0], "")]
     public void Menus_por_perfil(Perfil[] perfis, string esperado) =>
         Assert.Equal(esperado, Menus(new MontadorDeMenus(Contrato, true), Com(perfis)));
 
     [Fact]
     public void Sem_simulador_o_menu_some() =>
-        Assert.Equal("MQD, PCM, Coletor, Configuração", Menus(new MontadorDeMenus(Contrato, false), Com(Perfil.Configuracao)));
+        Assert.Equal("Atendimento, MQD, PCM, Coletor, Configuração", Menus(new MontadorDeMenus(Contrato, false), Com(Perfil.Engenharia)));
 
     [Fact]
-    public void Configuracao_altera_e_engenharia_so_ve()
+    public void Engenharia_altera_o_que_a_configuracao_alterava()
     {
-        var montador = new MontadorDeMenus(Contrato, true);
-        var t50Config = montador.Montar(Com(Perfil.Configuracao)).SelectMany(m => m.Telas).Single(t => t.Codigo == "T50");
-        var t50Eng = montador.Montar(Com(Perfil.Engenharia)).SelectMany(m => m.Telas).Single(t => t.Codigo == "T50");
-        Assert.Equal(["ver", "alterar"], t50Config.Acoes);
-        Assert.Equal(["ver"], t50Eng.Acoes);
+        // ADR-011: as telas que eram da Configuração passam à Engenharia, com o alterar.
+        var telas = new MontadorDeMenus(Contrato, true).Montar(Com(Perfil.Engenharia)).SelectMany(m => m.Telas)
+            .ToDictionary(t => t.Codigo, t => t.Acoes);
+        foreach (var codigo in new[] { "T17", "T25", "T32", "T33", "T40", "T41", "T42", "T43", "T44", "T45", "T50", "T51" })
+        {
+            Assert.Equal(["ver", "alterar"], telas[codigo]);
+        }
+
+        Assert.Equal(["ver"], telas["T53"]);
     }
 
     [Fact]
@@ -180,7 +185,7 @@ public sealed class MontadorDeMenusTestes
         string[] Coletor(Usuario usuario) =>
             [.. montador.Montar(usuario).Single(m => m.Codigo == "coletor").Telas.Select(t => t.Codigo)];
         Assert.Equal(["T30", "T31", "T34", "T32", "T33"], Coletor(Com(Perfil.Engenharia)));
-        Assert.Equal(["T30", "T32", "T33"], Coletor(Com(Perfil.Configuracao)));
+        Assert.DoesNotContain(montador.Montar(Com(Perfil.Atendimento)), m => m.Codigo == "coletor");
         var t34 = montador.Montar(Com(Perfil.Engenharia)).SelectMany(m => m.Telas).Single(t => t.Codigo == "T34");
         Assert.Equal("Agenda da coleta", t34.Nome);
         Assert.Equal(["ver"], t34.Acoes);

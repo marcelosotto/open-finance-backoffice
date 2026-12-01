@@ -24,12 +24,13 @@ public sealed class IdentidadeTestes
     public async Task Token_valido_traz_usuario_e_perfis()
     {
         await using var fabrica = FabricaDoBff.Portal();
-        using var resposta = await EuComToken(fabrica, Tokens.Criar("caio.teste", ["configuracao", "visitante"]));
+        using var resposta = await EuComToken(fabrica, Tokens.Criar("caio.teste", ["engenharia", "configuracao", "visitante"]));
         Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
         var eu = JsonNode.Parse(await resposta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
         Assert.Equal("caio.teste", eu["usuario"]!["id"]!.GetValue<string>());
         Assert.Equal("Nome de caio.teste", eu["usuario"]!["nome"]!.GetValue<string>());
-        Assert.Equal("""["configuracao"]""", eu["perfis"]!.ToJsonString());
+        // "configuracao" deixou de ser perfil (ADR-011): é ignorado como "visitante".
+        Assert.Equal("""["engenharia"]""", eu["perfis"]!.ToJsonString());
         Assert.False(eu["modoLocal"]!.GetValue<bool>());
         // Fora do local sem Simulador configurado: sem o menu Simulador (RN40).
         Assert.DoesNotContain("simulador", eu["menus"]!.AsArray().Select(m => m!["codigo"]!.GetValue<string>()));

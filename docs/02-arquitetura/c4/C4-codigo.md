@@ -40,7 +40,6 @@ classDiagram
   class Perfil {
     <<enum>>
     atendimento
-    configuracao
     engenharia
   }
   class Busca {

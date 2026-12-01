@@ -66,11 +66,11 @@ public sealed class SimuladorMassaPassos(ContextoDaBusca c)
 
     [When("{string} cria um lote de {int} clientes com o motivo {string}")]
     public Task QuandoCriaLote(string usuario, int quantidade, string motivo) =>
-        Pedir(usuario, "configuracao", HttpMethod.Post, "/v1/simulador/massa/lotes", Lote(quantidade), motivo);
+        Pedir(usuario, "engenharia", HttpMethod.Post, "/v1/simulador/massa/lotes", Lote(quantidade), motivo);
 
     [When("{string} cria um lote de {int} clientes sem motivo")]
     public Task QuandoCriaLoteSemMotivo(string usuario, int quantidade) =>
-        Pedir(usuario, "configuracao", HttpMethod.Post, "/v1/simulador/massa/lotes", Lote(quantidade), null);
+        Pedir(usuario, "engenharia", HttpMethod.Post, "/v1/simulador/massa/lotes", Lote(quantidade), null);
 
     [When("{string} com o perfil {string} cria um lote de {int} clientes com o motivo {string}")]
     public Task QuandoPerfilCriaLote(string usuario, string perfil, int quantidade, string motivo) =>
@@ -86,7 +86,7 @@ public sealed class SimuladorMassaPassos(ContextoDaBusca c)
 
     [When("{string} cadastra a receptora {string} com o motivo {string}")]
     public Task QuandoCadastraReceptora(string usuario, string nome, string motivo) =>
-        Pedir(usuario, "configuracao", HttpMethod.Post, "/v1/simulador/receptoras", new JsonObject { ["nome"] = nome }, motivo);
+        Pedir(usuario, "engenharia", HttpMethod.Post, "/v1/simulador/receptoras", new JsonObject { ["nome"] = nome }, motivo);
 
     [When("{string} com o perfil {string} lista as receptoras")]
     public Task QuandoListaReceptoras(string usuario, string perfil) =>
@@ -94,16 +94,16 @@ public sealed class SimuladorMassaPassos(ContextoDaBusca c)
 
     [When("{string} cria um consentimento com o motivo {string}")]
     public Task QuandoCriaConsentimento(string usuario, string motivo) =>
-        Pedir(usuario, "configuracao", HttpMethod.Post, "/v1/simulador/consentimentos",
+        Pedir(usuario, "engenharia", HttpMethod.Post, "/v1/simulador/consentimentos",
             new JsonObject { ["cliente"] = "95000000080", ["banco"] = "banco-alfa", ["permissoes"] = new JsonArray("ACCOUNTS_READ") }, motivo);
 
     [When("{string} revoga o consentimento {string} pelo banco com o motivo {string}")]
     public Task QuandoRevoga(string usuario, string consentId, string motivo) =>
-        Pedir(usuario, "configuracao", HttpMethod.Post, $"/v1/simulador/consentimentos/{Uri.EscapeDataString(consentId)}/revogacao", new JsonObject { ["motivo"] = "fraude" }, motivo);
+        Pedir(usuario, "engenharia", HttpMethod.Post, $"/v1/simulador/consentimentos/{Uri.EscapeDataString(consentId)}/revogacao", new JsonObject { ["motivo"] = "fraude" }, motivo);
 
     [When("{string} pede a prévia da limpeza do lote {string}")]
     public Task QuandoPrevia(string usuario, string lote) =>
-        Pedir(usuario, "configuracao", HttpMethod.Post, "/v1/simulador/massa/limpezas", new JsonObject { ["alvo"] = "lote", ["id"] = lote, ["confirmar"] = false }, null);
+        Pedir(usuario, "engenharia", HttpMethod.Post, "/v1/simulador/massa/limpezas", new JsonObject { ["alvo"] = "lote", ["id"] = lote, ["confirmar"] = false }, null);
 
     [When("{string} com o perfil {string} abre a massa do Simulador")]
     public Task QuandoAbreAMassa(string usuario, string perfil) => Pedir(usuario, perfil, HttpMethod.Get, "/v1/simulador/massa", null, null);

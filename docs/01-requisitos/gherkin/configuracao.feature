@@ -1,14 +1,14 @@
 # language: pt
-# Perfil: configuracao
+# Perfil: engenharia (a Configuração foi unificada na Engenharia, ADR-011)
 # Casos de uso: UC07, UC09 — ../casos-de-uso/README.md
 # Regras (RNxx): ../regras-de-negocio.md
 Funcionalidade: Configuração da plataforma
-  Como analista de configuração
+  Como engenheiro que cuida da configuração
   Quero ajustar a plataforma sem deploy
   Para que ela avise do jeito certo, com registro de tudo
 
   Contexto:
-    Dado que Caio e Lívia entraram no portal com o perfil "configuracao"
+    Dado que Caio e Lívia entraram no portal com o perfil "engenharia"
 
   # RN32, RN36
   Cenário: Mudar a URL base de uma transmissora
@@ -122,17 +122,22 @@ Funcionalidade: Configuração da plataforma
     Então ele deve ver o usuário e a senha de teste uma vez
     E a auditoria e os logs do BFF não devem ter a senha
 
-  # PR07, RN03
-  Cenário: Configuração não vê cliente
-    Quando Caio tenta abrir a busca do Atendimento
-    Então ele deve ver "Seu perfil não tem acesso a esta tela."
-    E as respostas do BFF para Caio não devem ter nenhum campo das classes "cliente", "tecnico" ou "corpo"
+  # PR07, RN03, ADR-011
+  Cenário: O Atendimento não vê a configuração
+    Quando Bruna, do Atendimento, tenta abrir a cota da coleta
+    Então ela deve ver "Seu perfil não tem acesso a esta tela."
+    E as respostas do BFF para Bruna não devem ter nenhum campo das classes "tecnico", "corpo" ou "configuracao"
 
-  # RN52, Q08
-  Cenário: Painel agregado para calibrar meta
+  # RN02, ADR-011
+  Cenário: O código antigo da Configuração não dá acesso
+    Dado que Lívia entrou no portal só com o código antigo "configuracao"
+    Quando ela abre a cota da coleta
+    Então ela deve ver "Seu perfil não tem acesso a esta tela."
+
+  # Q08 (sem efeito desde o ADR-011)
+  Cenário: Painel do dia para calibrar meta
     Quando Caio abre a visão geral do PCM
     Então ele deve ver os indicadores do dia por endpoint
-    E não deve ver nenhum "fapiInteractionId"
 
   # RN36
   Cenário: Auditoria

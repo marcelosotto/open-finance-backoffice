@@ -297,9 +297,7 @@ internal static class RotasDaColeta
     private static QuemPede Quem(HttpContext contexto)
     {
         var usuario = ServicoDeIdentidade.Atual(contexto)!;
-        var perfil = usuario.Perfis.Contains(Perfil.Engenharia) ? Perfil.Engenharia
-            : usuario.Perfis.Contains(Perfil.Configuracao) ? Perfil.Configuracao
-            : Perfil.Atendimento;
+        var perfil = usuario.Perfis.Contains(Perfil.Engenharia) ? Perfil.Engenharia : Perfil.Atendimento;
         return new QuemPede(usuario.Id, Perfis.Codigo(perfil), Correlacao.Ler(contexto));
     }
 

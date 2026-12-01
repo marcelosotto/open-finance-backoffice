@@ -1,5 +1,7 @@
 # Especificação: Massa, consentimentos e receptoras do Simulador
 
+> **Nota de 01/12/2026:** o perfil Configuração (`configuracao`) foi unificado na Engenharia ([ADR-011](../../docs/05-adr/ADR-011-configuracao-unificada-na-engenharia.md)). Esta spec guarda o texto da época; onde ela diz que a Configuração altera e a Engenharia só vê, hoje a Engenharia vê e altera, e o código `configuracao` é ignorado como perfil desconhecido.
+
 **Branch**: `007-massa-consentimentos-receptoras` · **Criada**: 2026-11-28 · **Situação**: Rascunho
 
 **Entrada**: as três telas do Simulador que ainda respondiam 501: T43 (Massa de dados), T44 (Consentimentos) e T45

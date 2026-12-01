@@ -95,9 +95,7 @@ internal static class RotasDaBusca
     {
         var usuario = ServicoDeIdentidade.Atual(contexto)!;
         // X-Perfil é só informativo nos módulos: vai o perfil mais amplo (spec 002, premissas).
-        var perfil = usuario.Perfis.Contains(Perfil.Engenharia) ? Perfil.Engenharia
-            : usuario.Perfis.Contains(Perfil.Atendimento) ? Perfil.Atendimento
-            : Perfil.Configuracao;
+        var perfil = usuario.Perfis.Contains(Perfil.Engenharia) ? Perfil.Engenharia : Perfil.Atendimento;
         return new QuemPede(usuario.Id, Perfis.Codigo(perfil), Correlacao.Ler(contexto));
     }
 

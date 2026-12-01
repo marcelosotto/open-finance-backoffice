@@ -27,8 +27,8 @@ O valor digitado só volta para a tela mascarado (por exemplo, `***.456.789-**`)
 ## <a id="pr06"></a>PR06 — Atendimento sem nada técnico
 A tela do Atendimento não mostra JSON, status HTTP, nome de campo, código de erro, nome de endpoint nem identificador técnico. Tudo vira frase. As frases saem do BFF, de um catálogo versionado ([ADR-008](../05-adr/ADR-008-frases-do-atendimento-no-bff.md)).
 
-## <a id="pr07"></a>PR07 — Configuração não vê dado de cliente
-O perfil Configuração altera a plataforma, mas nunca vê busca de cliente, linha do tempo, chamada, `fapiInteractionId`, `consentId` nem corpo de resposta. Ele vê só indicadores agregados, para calibrar metas. O BFF corta esses campos na resposta, não só esconde a tela ([RN03](../01-requisitos/regras-de-negocio.md#rn03)). Quem tem também outro perfil recebe a união das permissões ([RN02](../01-requisitos/regras-de-negocio.md#rn02)). A massa do Simulador é fictícia e não conta como dado de cliente ([RN40a](../01-requisitos/regras-de-negocio.md#rn40a)).
+## <a id="pr07"></a>PR07 — Cada perfil vê só a classe de campo dele
+Até 01/12/2026, o perfil Configuração alterava a plataforma sem ver dado de cliente. Ele foi unificado na Engenharia ([ADR-011](../05-adr/ADR-011-configuracao-unificada-na-engenharia.md)), que vê o dado de cliente para investigar casos. A premissa continua no corte por campo: cada perfil recebe só as classes que a matriz lhe dá, e o BFF corta o resto na resposta, não só esconde a tela ([RN03](../01-requisitos/regras-de-negocio.md#rn03)). Quem tem também outro perfil recebe a união das permissões ([RN02](../01-requisitos/regras-de-negocio.md#rn02)). A massa do Simulador é fictícia e não conta como dado de cliente ([RN40a](../01-requisitos/regras-de-negocio.md#rn40a)).
 
 ## <a id="pr08"></a>PR08 — Toda mudança é auditada
 Toda mudança feita pelo back-office vale na hora e grava quem, quando, o antes, o depois e o motivo (`X-Motivo`), no BFF e no histórico do módulo. Não há segundo aprovador ([Q06](../07-gerenciamento/perguntas.md#q06); o [ADR-007](../05-adr/ADR-007-mudanca-com-segundo-aprovador.md) foi rejeitado).

@@ -27,7 +27,7 @@ do BFF (PR05, ADR-005).
 ### VI. Matriz por rota e por campo, gerada do contrato
 A permissão por rota vem de `x-perfis` e o corte por campo vem de `x-classe`, lidos do contrato;
 não há tabela de permissão escrita à mão no código. O Atendimento não recebe nada técnico; a
-Configuração não recebe dado de cliente. Perfis combinados recebem a união (PR06, PR07, ADR-004).
+Os perfis são dois, Atendimento e Engenharia; a Configuração foi unificada na Engenharia (ADR-011). Perfis combinados recebem a união (PR06, PR07, ADR-004).
 
 ### VII. Toda mudança vale na hora e fica auditada
 Toda mudança grava quem, quando, o antes, o depois e o `X-Motivo`. Não há segundo aprovador

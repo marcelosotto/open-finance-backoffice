@@ -2,11 +2,11 @@
 
 As telas de leitura e de operação de cada módulo, servidas pelo BFF. O comportamento detalhado de cada tela continua no repositório do módulo (por exemplo, `docs/01-requisitos/interface.md` do Validador PCM e `docs/08-operacao/README.md` do Coletor); aqui está o que cada perfil vê. As telas de configuração estão em [configuracao.md](configuracao.md).
 
-Legenda de perfis: **E** = Engenharia · **C** = Configuração (só painéis agregados, [RN52](../01-requisitos/regras-de-negocio.md#rn52)). O Atendimento não vê nenhum destes menus.
+Legenda de perfis: **E** = Engenharia. Até 01/12/2026, os painéis agregados também eram da Configuração, que foi unificada na Engenharia ([ADR-011](../05-adr/ADR-011-configuracao-unificada-na-engenharia.md)). O Atendimento não vê nenhum destes menus.
 
 ## Menu MQD
 
-### <a id="t10"></a>T10 — Prévia do IQD (E, C)
+### <a id="t10"></a>T10 — Prévia do IQD (E)
 **Topo:** "Como o IQD da instituição deve fechar no mês, antes do resultado oficial. Valores do mês em andamento são provisórios."
 
 ```
@@ -22,8 +22,8 @@ Legenda de perfis: **E** = Engenharia · **C** = Configuração (só painéis ag
 ```
 Fonte: [M-07](../01-requisitos/apis-necessarias-dos-modulos.md#m-07) e `GET /api/v1/indicadores/saude` ([M-14](../01-requisitos/apis-necessarias-dos-modulos.md#m-14)), pelo BFF em `GET /v1/mqd/saude`. FC sem as métricas do cliente oficial aparece como "não informado". Vazio: "Ainda não há respostas validadas neste mês."
 
-### <a id="t11"></a>T11 — Conformidade por endpoint (E, C)
-Tabela por endpoint e versão, `role` `SERVER`: recebidas, validadas, IC, cobertura, conformidade ampliada, semáforo e "amostra insuficiente". Gráfico por hora nas últimas 24 h. Fonte: [M-08](../01-requisitos/apis-necessarias-dos-modulos.md#m-08). Para a Configuração, sem link para erros nem chamadas.
+### <a id="t11"></a>T11 — Conformidade por endpoint (E)
+Tabela por endpoint e versão, `role` `SERVER`: recebidas, validadas, IC, cobertura, conformidade ampliada, semáforo e "amostra insuficiente". Gráfico por hora nas últimas 24 h. Fonte: [M-08](../01-requisitos/apis-necessarias-dos-modulos.md#m-08).
 
 ### <a id="t12"></a>T12 — Outras instituições (E)
 Uma linha por transmissora (`role` `CLIENT`): IC, cobertura, erros abertos e semáforo. "Uso interno, com a evidência pronta para levar ao banco." Fonte: [M-09](../01-requisitos/apis-necessarias-dos-modulos.md#m-09).
@@ -42,7 +42,7 @@ Período, régua e motivo; mostra o progresso. Fonte: [M-15](../01-requisitos/ap
 
 ## Menu PCM
 
-### <a id="t20"></a>T20 — Visão geral (E, C)
+### <a id="t20"></a>T20 — Visão geral (E)
 **Topo:** "Indicadores do dia, com a meta interna (amarelo) e a meta oficial (vermelho). Janela aberta é provisória."
 
 ```
@@ -58,7 +58,7 @@ Período, régua e motivo; mostra o progresso. Fonte: [M-15](../01-requisitos/ap
 ```
 Fonte: [P-04](../01-requisitos/apis-necessarias-dos-modulos.md#p-04). As cores seguem as metas do Validador PCM.
 
-### <a id="t21"></a>T21 — Prazo de hoje (E, C)
+### <a id="t21"></a>T21 — Prazo de hoje (E)
 Contagem regressiva até as 08:00 (GMT) de D+1, eventos ainda sem envio por endpoint e método, projeção do SLA D+1 e dias de tolerância usados no mês. Fonte: [P-05](../01-requisitos/apis-necessarias-dos-modulos.md#p-05). Vazio: "Tudo o que foi medido hoje já está em lote enviado."
 
 ### <a id="t22"></a>T22 — Ocorrências (E)
@@ -75,7 +75,7 @@ Período, versão da regra e motivo; lista dos pedidos, progresso e resumo do qu
 
 ## Menu Coletor
 
-### <a id="t30"></a>T30 — Saúde (E, C)
+### <a id="t30"></a>T30 — Saúde (E)
 **Topo:** uma frase de resumo, montada dos números da saúde e do resumo dos fluxos, como "A coleta está em dia em 1 de 3 transmissoras. O Banco Lento está parado, com 840 coletas atrasadas há 2 h." Atualiza a cada 30 segundos.
 
 ```

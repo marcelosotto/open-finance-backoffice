@@ -6,7 +6,6 @@ Relacionados: [regras de negócio](../regras-de-negocio.md) · [requisitos](../r
 | Ator | Descrição |
 |---|---|
 | **Atendimento** | Atendente N1 (Bruna). Perfil `atendimento` |
-| **Configuração** | Quem altera a plataforma (Caio, Lívia). Perfil `configuracao` |
 | **Engenharia** | Engenheiro de Open Finance (Igor). Perfil `engenharia` |
 | **Portal interno** | Front-end da instituição. Faz o login e envia a identidade e o perfil ao BFF |
 | **Módulos** | Validador MQD, Validador PCM, Coletor e Simulador, pelas APIs de consulta e configuração |
@@ -16,7 +15,6 @@ Relacionados: [regras de negócio](../regras-de-negocio.md) · [requisitos](../r
 ```mermaid
 flowchart LR
   AT([Atendimento])
-  CF([Configuração])
   EN([Engenharia])
   PO([Portal interno])
 
@@ -34,15 +32,14 @@ flowchart LR
     UC06[UC06 Ver o corpo da resposta]
     UC10[UC10 Operar pelos menus dos módulos]
   end
-  subgraph Conf["Configuração"]
+  subgraph Conf["Configuração (pela Engenharia)"]
     UC07[UC07 Mudar configuração]
     UC09[UC09 Consultar a auditoria]
   end
 
   PO --> UC01
   AT --> UC02 & UC03 & UC04
-  EN --> UC02 & UC03 & UC04 & UC05 & UC06 & UC09 & UC10
-  CF --> UC07 & UC09
+  EN --> UC02 & UC03 & UC04 & UC05 & UC06 & UC07 & UC09 & UC10
   EN --> UC11
 ```
 
@@ -159,16 +156,16 @@ Todos começam como **Rascunho**.
 
 ### <a id="uc10"></a>UC10 — Operar pelos menus dos módulos
 - **Status:** Rascunho
-- **Ator:** Engenharia (leitura dos painéis agregados também pela Configuração)
+- **Ator:** Engenharia
 - **Objetivo:** usar as telas de cada módulo num lugar só.
 - **Fluxo principal:** Igor abre o menu MQD, PCM, Coletor ou Simulador. O BFF traz os dados do módulo. As ações de operação (reconhecer alerta, tratar ocorrência, reativar fluxo, reprocessar, registrar retorno oficial) pedem motivo e vão para a auditoria.
 - **Regras:** [RN47](../regras-de-negocio.md#rn47), [RN48](../regras-de-negocio.md#rn48), [RN50](../regras-de-negocio.md#rn50) a [RN52](../regras-de-negocio.md#rn52).
 
-## Configuração
+## Configuração (pela Engenharia)
 
 ### <a id="uc07"></a>UC07 — Mudar configuração
 - **Status:** Rascunho
-- **Ator:** Configuração
+- **Ator:** Engenharia (Caio, Lívia; antes, o perfil Configuração, unificado pelo [ADR-011](../../05-adr/ADR-011-configuracao-unificada-na-engenharia.md))
 - **Objetivo:** ajustar a plataforma sem deploy, com registro de tudo.
 - **Fluxo principal:**
   1. Caio abre o item (por exemplo, "Instituições e endpoints da coleta") e vê o valor atual e a versão.
@@ -185,7 +182,7 @@ Todos começam como **Rascunho**.
 
 ### <a id="uc09"></a>UC09 — Consultar a auditoria
 - **Status:** Rascunho
-- **Ator:** Configuração e Engenharia
+- **Ator:** Engenharia
 - **Objetivo:** saber quem mudou o quê, quando, e por quê.
 - **Fluxo principal:** filtrar por módulo, item, pessoa e período; abrir um registro e ver o antes e o depois lado a lado.
 - **Regras:** [RN36](../regras-de-negocio.md#rn36), [RN46](../regras-de-negocio.md#rn46).

@@ -47,7 +47,7 @@ const doColetor = (metodo, caminho, opcoes = {}) =>
     cabecalhos: {
       Authorization: `Bearer ${TOKEN}`,
       'X-Usuario': AUTOR,
-      'X-Perfil': 'configuracao',
+      'X-Perfil': 'engenharia',
       'X-Motivo': encodeURIComponent('Carga do ambiente local com nomes ficticios'),
       ...(opcoes.cabecalhos ?? {}),
     },

@@ -1,5 +1,7 @@
 # Especificação: Mudar um banco do Simulador, com motivo e auditoria
 
+> **Nota de 01/12/2026:** o perfil Configuração (`configuracao`) foi unificado na Engenharia ([ADR-011](../../docs/05-adr/ADR-011-configuracao-unificada-na-engenharia.md)). Esta spec guarda o texto da época; onde ela diz que a Configuração altera e a Engenharia só vê, hoje a Engenharia vê e altera, e o código `configuracao` é ignorado como perfil desconhecido.
+
 **Branch**: `004-alteracao-do-simulador` (sobre `portal-no-compose`, ainda sem merge) · **Criada**: 2026-11-27 ·
 **Situação**: Rascunho
 

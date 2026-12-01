@@ -1,6 +1,6 @@
 # ADR-004: Três perfis e matriz aplicada no BFF, por rota e por campo
 
-**Status:** Proposto
+**Status:** Proposto; os perfis e a tabela de classes foram mudados pelo [ADR-011](ADR-011-configuracao-unificada-na-engenharia.md) (dois perfis: a Configuração foi unificada na Engenharia)
 **Data:** 2026-11-23
 
 ## Contexto

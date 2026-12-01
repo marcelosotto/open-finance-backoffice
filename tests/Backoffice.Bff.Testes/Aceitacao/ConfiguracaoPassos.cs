@@ -38,7 +38,7 @@ public sealed class ConfiguracaoPassos(ContextoDaBusca c)
     [Given("que {string} abriu o {string}")]
     public async Task DadoQueAbriu(string usuario, string endereco)
     {
-        await Abrir(usuario, "configuracao", endereco);
+        await Abrir(usuario, "engenharia", endereco);
         _versaoLida = c.Resposta!.Headers.ETag!.Tag;
     }
 
@@ -46,7 +46,7 @@ public sealed class ConfiguracaoPassos(ContextoDaBusca c)
     public async Task DadoQueOutroMudou(string usuario, string endereco, string perfil, string motivo)
     {
         var versaoDoCaio = _versaoLida;
-        await QuandoMudaOPerfil(usuario, "configuracao", endereco, perfil, motivo);
+        await QuandoMudaOPerfil(usuario, "engenharia", endereco, perfil, motivo);
         Assert.Equal(HttpStatusCode.OK, c.Resposta!.StatusCode);
         _versaoLida = versaoDoCaio;
     }
@@ -73,12 +73,12 @@ public sealed class ConfiguracaoPassos(ContextoDaBusca c)
 
     [When("{string} salva o perfil {string} com o motivo {string}")]
     public Task QuandoSalva(string usuario, string novo, string motivo) =>
-        Enviar(usuario, "configuracao", "banco-lento", new JsonObject { ["perfil"] = novo }, motivo, _versaoLida!);
+        Enviar(usuario, "engenharia", "banco-lento", new JsonObject { ["perfil"] = novo }, motivo, _versaoLida!);
 
     private async Task Mudar(string usuario, string perfil, string endereco, JsonObject valor, string? motivo)
     {
         // Como a tela: lê o item (com a versão) e manda a mudança com If-Match (RN31).
-        await Abrir(usuario, "configuracao", endereco);
+        await Abrir(usuario, "engenharia", endereco);
         var versao = c.Resposta!.Headers.ETag!.Tag;
         await Enviar(usuario, perfil, endereco, valor, motivo, versao);
     }

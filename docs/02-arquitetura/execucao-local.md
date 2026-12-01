@@ -45,9 +45,11 @@ X-Usuario-Teste: bruna.teste
 | Perfil de teste | Usuário sugerido | Para testar |
 |---|---|---|
 | `atendimento` | `bruna.teste` | Busca, resultado, escalar |
-| `configuracao` | `caio.teste` e `livia.teste` | Mudança auditada, concorrência (`If-Match`) e Simulador |
-| `configuracao,engenharia` | `igor.config.teste` | Perfis combinados: união das permissões ([RN02](../01-requisitos/regras-de-negocio.md#rn02)) |
 | `engenharia` | `igor.teste` | Detalhe técnico, corpo, menus |
+| `engenharia` | `caio.teste` e `livia.teste` | Mudança auditada, concorrência (`If-Match`) e Simulador |
+| `atendimento,engenharia` | `igor.atendimento.teste` | Perfis combinados: união das permissões ([RN02](../01-requisitos/regras-de-negocio.md#rn02)) |
+
+`configuracao` não é mais perfil ([ADR-011](../05-adr/ADR-011-configuracao-unificada-na-engenharia.md)): em `X-Perfil-Teste`, é ignorado como qualquer código desconhecido.
 
 O Swagger UI tem os dois cabeçalhos como parâmetros de segurança, para escolher o perfil antes de chamar.
 

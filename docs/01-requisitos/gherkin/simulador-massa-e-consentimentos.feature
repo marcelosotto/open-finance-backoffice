@@ -1,5 +1,5 @@
 # language: pt
-# Perfil: configuracao (muda); engenharia (vê)
+# Perfil: engenharia (vê e muda; ADR-011)
 # Telas: T43, T44, T45, T53 (../../08-telas/configuracao.md) · Regras: RN35, RN36, RN40, RN40a, PR05 · Fontes: S-01, S-07, S-08
 # Spec 007 massa-consentimentos-receptoras. Rascunho, à espera de aprovação.
 Funcionalidade: Massa, consentimentos e receptoras do Simulador
@@ -59,11 +59,11 @@ Funcionalidade: Massa, consentimentos e receptoras do Simulador
     Então o Simulador deve receber a limpeza sem confirmar
     E a auditoria não deve ter registro
 
-  # Matriz: Engenharia vê, sem mudar
-  Cenário: Engenharia vê a massa, mas não cria lote
+  # Matriz: a Engenharia vê e muda; o Atendimento, não (ADR-011)
+  Cenário: Engenharia vê a massa e o Atendimento não cria lote
     Quando "igor.teste" com o perfil "engenharia" abre a massa do Simulador
     Então ele deve ver o resumo da massa
-    Quando "igor.teste" com o perfil "engenharia" cria um lote de 50 clientes com o motivo "massa para o teste de carga"
+    Quando "bruna.teste" com o perfil "atendimento" cria um lote de 50 clientes com o motivo "massa para o teste de carga"
     Então o pedido ao Simulador deve ser recusado com 403 e "Seu perfil não tem acesso a esta tela."
 
   Cenário: Simulador fora do ar

@@ -4,7 +4,7 @@
 |---|---|
 | **Portal interno da instituição** | Front-end corporativo onde ficam as telas do back-office. Já tem login, perfis, permissões e menu. Construído com o design system corporativo (React) e a biblioteca de componentes corporativa |
 | **BFF** (Backend for Frontend) | Serviço único do back-office na frente das APIs dos módulos. O portal só fala com ele ([ADR-001](../05-adr/ADR-001-bff-unico.md)) |
-| **Perfil** | Papel do usuário no portal: `atendimento`, `configuracao` ou `engenharia` |
+| **Perfil** | Papel do usuário no portal: `atendimento` ou `engenharia`. O antigo `configuracao` foi unificado na Engenharia ([ADR-011](../05-adr/ADR-011-configuracao-unificada-na-engenharia.md)) |
 | **Matriz de permissões** | Tabela perfil × tela × ação aplicada pelo BFF ([matriz](matriz-de-permissoes.md)) |
 | **Classe de campo** | `agregado`, `cliente`, `tecnico`, `corpo`, `corpo-bruto` ou `configuracao`: diz quem pode ver cada campo da resposta |
 | **Busca registrada** | Resultado de uma busca do Atendimento guardado por 24 h com um `buscaId`, só com pseudônimos |

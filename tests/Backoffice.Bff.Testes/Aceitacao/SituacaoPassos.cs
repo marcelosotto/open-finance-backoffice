@@ -366,9 +366,6 @@ public sealed partial class SituacaoPassos(ContextoDaBusca c)
     public void EntaoOMotivoAparece() =>
         Assert.Contains("NameResolutionError", c.Corpo!["releitura"]!["ultima"]!["falha"]!.GetValue<string>(), StringComparison.Ordinal);
 
-    [Then("o motivo da falha não deve aparecer")]
-    public void EntaoOMotivoNaoAparece() => Assert.Null(c.Corpo!["releitura"]!["ultima"]!["falha"]);
-
     [Then("a resposta não deve ter {string}")]
     public void EntaoSemOCampo(string campo) => Assert.DoesNotContain(campo, c.Corpo!.ToJsonString(), StringComparison.Ordinal);
 

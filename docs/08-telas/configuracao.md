@@ -1,6 +1,6 @@
 # Telas de configuração
 
-Perfis: `configuracao` altera; `engenharia` só vê, sem os botões de mudar ([RN46](../01-requisitos/regras-de-negocio.md#rn46)). Quem tem os dois perfis recebe a união das permissões ([RN02](../01-requisitos/regras-de-negocio.md#rn02)). Nenhuma destas telas mostra dado de cliente ([PR07](../00-visao-geral/premissas.md#pr07)); a massa do Simulador é fictícia ([RN40a](../01-requisitos/regras-de-negocio.md#rn40a)). Casos de uso: [UC07](../01-requisitos/casos-de-uso/README.md#uc07) e [UC09](../01-requisitos/casos-de-uso/README.md#uc09). Itens: [RN32](../01-requisitos/regras-de-negocio.md#rn32).
+Perfil: `engenharia` vê e altera ([RN46](../01-requisitos/regras-de-negocio.md#rn46)); o Atendimento não vê estas telas. Até 01/12/2026 só o perfil Configuração alterava; ele foi unificado na Engenharia ([ADR-011](../05-adr/ADR-011-configuracao-unificada-na-engenharia.md)). Nenhuma destas telas mostra dado de cliente ([PR07](../00-visao-geral/premissas.md#pr07)); a massa do Simulador é fictícia ([RN40a](../01-requisitos/regras-de-negocio.md#rn40a)). Casos de uso: [UC07](../01-requisitos/casos-de-uso/README.md#uc07) e [UC09](../01-requisitos/casos-de-uso/README.md#uc09). Itens: [RN32](../01-requisitos/regras-de-negocio.md#rn32).
 
 Não há segundo aprovador ([Q06](../07-gerenciamento/perguntas.md#q06)): toda mudança vale na hora e fica auditada.
 

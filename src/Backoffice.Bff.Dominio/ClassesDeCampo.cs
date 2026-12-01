@@ -27,7 +27,6 @@ public static class ClassesDeCampo
     private static readonly Dictionary<Perfil, ClasseDeCampo[]> PorPerfil = new()
     {
         [Perfil.Atendimento] = [ClasseDeCampo.Cliente],
-        [Perfil.Configuracao] = [ClasseDeCampo.Agregado, ClasseDeCampo.Configuracao],
         // corpo-bruto não sai pelo corte comum: só pelo fluxo de justificativa (RN44, spec 004).
         [Perfil.Engenharia] =
         [

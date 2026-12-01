@@ -29,7 +29,7 @@ Quando duas fontes se contradizem, vale a de número menor. Um afastamento consc
 ## LGPD
 | ID | Fonte | Versão | Usada em |
 |---|---|---|---|
-| <a id="f12"></a>F12 | [Lei nº 13.709/2018 (LGPD)](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm) | Texto compilado | Art. 6º (necessidade e segurança): Configuração sem dado de cliente e Atendimento sem detalhe técnico. Art. 13, § 4º (pseudonimização): documento e conta só em HMAC. Art. 37 (registro das operações): auditoria de busca e de acesso ao corpo bruto. Art. 46 (segurança): corpo bruto restrito |
+| <a id="f12"></a>F12 | [Lei nº 13.709/2018 (LGPD)](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm) | Texto compilado | Art. 6º (necessidade e segurança): Atendimento sem detalhe técnico e corte por campo em toda resposta. Art. 13, § 4º (pseudonimização): documento e conta só em HMAC. Art. 37 (registro das operações): auditoria de busca e de acesso ao corpo bruto. Art. 46 (segurança): corpo bruto restrito |
 
 ## Técnicas
 | ID | Fonte | Versão | Usada em |

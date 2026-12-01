@@ -61,8 +61,7 @@ public static class CatalogoDeTelas
 
         T("T30", "Saúde", "coletor", ver: ["obterSaudeDoColetor", "obterResumoDosFluxos"]),
         T("T31", "Fluxos com atenção", "coletor", ver: ["listarFluxosComAtencao"], fazer: ["reativarFluxos"]),
-        // A T34 também lê o resumo (obterResumoDosFluxos), mas a tela vale se alguma operação do "ver" vale para o perfil:
-        // com o resumo aqui, a Configuração ganharia a tela. Fica só a lista, que é da Engenharia, como na T31.
+        // A T34 também lê o resumo (obterResumoDosFluxos), mas a tela vale pela lista, que é da Engenharia, como na T31.
         T("T34", "Agenda da coleta", "coletor", ver: ["listarFluxosComAtencao"]),
         T("T32", "Configuração do Coletor", "coletor", ver: ["listarItensDeConfiguracao", ObterItem], alterar: [AlterarItem]),
         T("T33", "Instituições e endpoints", "coletor", ver: ["listarItensDeConfiguracao", ObterItem], alterar: ["criarItemDeConfiguracao", AlterarItem]),

@@ -94,11 +94,11 @@ Funcionalidade: Investigação pela Engenharia
     Quando ele abre o corpo bruto de novo
     Então ele deve ver "Seu acesso venceu. Registre um novo motivo."
 
-  # RN46
-  Cenário: Engenharia vê a configuração, sem alterar
+  # RN46, ADR-011
+  Cenário: Engenharia vê e altera a configuração
     Quando Igor abre a cota da coleta
     Então ele deve ver o valor atual e o histórico
-    E não deve ver o botão "Salvar"
+    E deve ver o botão "Editar"
 
   # RN47
   Cenário: Reativar fluxo do Coletor
