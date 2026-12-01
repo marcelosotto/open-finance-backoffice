@@ -138,11 +138,12 @@ Duas partes.
 | Campo do painel | Tipo | Regra |
 |---|---|---|
 | Nome * | Texto | Minúsculas, números e hífen; não muda depois de criado |
-| Transações por dia, valor mínimo e máximo, saldo inicial | Números | Mínimo não maior que o máximo |
+| Transações por dia, valor mínimo e máximo, saldo inicial | Números | Mínimo não maior que o máximo; no máximo 100 transações por dia |
 | Tipos de lançamento | Caixas de marcar (Pix, TED, boleto, cartão, depósito, saque, folha, tarifas, rendimento, outros) | — |
 | Produtos que o cliente pode ter | Caixas de marcar com os 12 produtos oficiais | Ao menos um |
 
-- Os prontos (cliente comum, sem movimento, alto volume) não mudam: "Copiar" cria um parecido para ajustar.
+- Os prontos (cliente comum, sem movimento, alto volume) não mudam: "Copiar" cria um parecido para ajustar. O alto volume tem 50 a 100 transações por dia.
+- O teto de 100 transações por dia vale para qualquer perfil, como no Simulador (spec 003, Q9): acima disso, poucas contas enchiam a base de transações do Coletor.
 - Os tipos de lançamento vão pelo código oficial de `transactionType`: PIX, TED, BOLETO, CARTAO, DEPOSITO, SAQUE, FOLHA_PAGAMENTO, TARIFA_SERVICOS_AVULSOS, RENDIMENTO_APLIC_FINANCEIRA e OUTROS.
 - Fonte: [S-01](../01-requisitos/apis-necessarias-dos-modulos.md#s-01) (`/admin/massa/perfis`).
 
