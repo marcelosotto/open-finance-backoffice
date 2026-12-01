@@ -267,6 +267,64 @@ public sealed class ResultadoTestes
         }
     }
 
+    // ---------- Resumo da coleta e situação curta da tabela da T02
+
+    [Fact]
+    public void Resumo_da_coleta_junta_os_fluxos_do_produto()
+    {
+        var r = DaColeta(
+            Coleta("credit-cards-accounts", "sucesso", fluxo: "faturas", horasAtras: 3, coberta: new DateOnly(2026, 11, 23)),
+            Coleta("credit-cards-accounts", "sucesso", horasAtras: 1, coberta: new DateOnly(2026, 11, 20)),
+            Coleta("loans", "sucesso", fluxo: "pagamentos"));
+        var cartao = Produto(r, "Banco Alfa", "Cartão de crédito");
+        Assert.Equal("Em dia", cartao.Situacao);
+        // A coleta mais recente e a menor data coberta: os dados todos chegam até ela.
+        Assert.Equal(new ColetaDoProduto(Agora.AddHours(-1), new DateOnly(2026, 11, 20), true, 0, null), cartao.Coleta);
+        Assert.Equal(new ColetaDoProduto(Agora.AddHours(-2), null, true, 0, null), Produto(r, "Banco Alfa", "Empréstimo").Coleta);
+    }
+
+    [Fact]
+    public void Resumo_da_falha_tem_as_falhas_seguidas_e_a_proxima_tentativa()
+    {
+        var r = DaColeta(
+            Coleta("credit-cards-accounts", "falha_transitoria", "503", fluxo: "faturas", falhas: 3, proximaEmHoras: 2, coberta: new DateOnly(2026, 11, 20)),
+            Coleta("credit-cards-accounts", "timeout", "timeout", falhas: 1, proximaEmHoras: 1),
+            Coleta("accounts", "aguardando_retry", "429", falhas: 1, proximaEmHoras: -1),
+            Coleta("loans", "falha_transitoria", "503", "em_quarentena", falhas: 5, proximaEmHoras: 1));
+        var cartao = Produto(r, "Banco Alfa", "Cartão de crédito");
+        Assert.Equal("Falhou 3 vezes seguidas", cartao.Situacao);
+        Assert.Equal(new ColetaDoProduto(Agora.AddHours(-2), new DateOnly(2026, 11, 20), false, 3, Agora.AddHours(1)), cartao.Coleta);
+        // A próxima tentativa que já passou não aparece; com uma falha só, a situação é a da cor.
+        var conta = Produto(r, "Banco Alfa", "Conta");
+        Assert.Equal(("Atenção", null), (conta.Situacao, conta.Coleta!.ProximaTentativa));
+        // Na quarentena, não há próxima tentativa.
+        var emprestimo = Produto(r, "Banco Alfa", "Empréstimo");
+        Assert.Equal(("Falhou 5 vezes seguidas", null), (emprestimo.Situacao, emprestimo.Coleta!.ProximaTentativa));
+    }
+
+    [Fact]
+    public void Situacao_curta_pela_cor_e_pela_coleta()
+    {
+        var r = Montar(
+            consentimentos:
+            [
+                Consentimento("AUTHORISED", Alfa, recursos: [Recurso("ACCOUNT")], fluxos: [Coleta("loans", "falha_no_envio")]),
+                Consentimento("REJECTED", Beta, "CUSTOMER_MANUALLY_REVOKED", "USER", [Recurso("ACCOUNT")]),
+            ],
+            chamadas: [Chamada("credit-cards-accounts", 200)]);
+        var conta = Produto(r, "Banco Alfa", "Conta");
+        Assert.Equal(("Autorizado", null), (conta.Situacao, conta.Coleta));
+        Assert.Equal(("Em dia", null), (Produto(r, "Banco Alfa", "Cartão de crédito").Situacao, Produto(r, "Banco Alfa", "Cartão de crédito").Coleta));
+        // A falha sem frase própria (FR-99) não tira o verde da autorização, mas a tabela diz que a coleta falhou.
+        var emprestimo = Produto(r, "Banco Alfa", "Empréstimo");
+        Assert.Equal((Cor.Verde, "Última coleta falhou", false), (emprestimo.Cor, emprestimo.Situacao, emprestimo.Coleta!.DeuCerto));
+        Assert.Equal("Com problema", Produto(r, "Banco Beta", "Conta").Situacao);
+
+        var semPcm = Montar(consentimentos: [Consentimento("AUTHORISED", Alfa, fluxos: [Coleta("accounts", "sucesso")])], semInformacao: ["pcm"]);
+        var cinza = Produto(semPcm, "Banco Alfa", "Conta");
+        Assert.Equal((Cor.Cinza, "Sem informação", true), (cinza.Cor, cinza.Situacao, cinza.Coleta!.DeuCerto));
+    }
+
     [Fact]
     public void Quarentena_mostra_a_parada_e_o_ultimo_erro()
     {

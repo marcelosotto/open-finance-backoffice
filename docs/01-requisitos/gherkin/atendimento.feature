@@ -90,6 +90,7 @@ Funcionalidade: Atendimento ao cliente
     Quando Bruna abre o resultado
     Então "Conta" do "Banco Alfa" deve estar verde
     E a linha do tempo deve ter a frase "Hoje às 07:00, buscamos as transações de Conta no Banco Alfa e deu tudo certo. Os dados estão atualizados até 23/11/2026."
+    E a tabela do "Banco Alfa" deve mostrar "Conta" como "Em dia", com a última coleta hoje às 07:00 e os dados até 23/11/2026
 
   # RN19, RN22, ADR-012
   Cenário: Última coleta com falha diz o erro, as falhas seguidas e a próxima tentativa
@@ -97,6 +98,7 @@ Funcionalidade: Atendimento ao cliente
     Quando Bruna abre o resultado
     Então "Cartão de crédito" do "Banco Beta" deve estar amarelo
     E a linha do tempo deve ter a frase "Hoje às 08:00, o Banco Beta estava com problema e não entregou os dados de Cartão de crédito. Já são 3 falhas seguidas. A próxima tentativa é hoje às 09:30."
+    E a tabela do "Banco Beta" deve mostrar "Cartão de crédito" como "Falhou 3 vezes seguidas", com a próxima tentativa hoje às 09:30
 
   # RN19, ADR-012
   Cenário: Coleta parada depois de várias falhas

@@ -72,7 +72,17 @@ public sealed record LimitesDoSemaforo(TimeSpan Janela, double SucessoMinimo, in
 
 public sealed record FraseDoResultado(string Codigo, string Texto, DateTimeOffset Quando, Cor? Cor, string Banco, string Produto);
 
-public sealed record ProdutoDoResultado(string Produto, string? Familia, Cor Cor, FraseDoResultado? Motivo);
+/// <summary>
+/// O produto no banco, com a situação curta da tabela da T02 e, quando o Coletor busca o produto, o resumo das coletas
+/// dele.
+/// </summary>
+public sealed record ProdutoDoResultado(string Produto, string? Familia, Cor Cor, FraseDoResultado? Motivo, string Situacao, ColetaDoProduto? Coleta = null);
+
+/// <summary>
+/// O resumo das coletas de um produto, juntando os fluxos dele: a coleta mais recente, a menor data coberta
+/// (até onde todos os dados chegam), se todas deram certo, a maior sequência de falhas e a próxima tentativa mais cedo.
+/// </summary>
+public sealed record ColetaDoProduto(DateTimeOffset UltimaColetaEm, DateOnly? DadosAte, bool DeuCerto, int FalhasSeguidas, DateTimeOffset? ProximaTentativa);
 
 public sealed record BancoDoResultado(string Banco, string OrganisationId, Cor Cor, IReadOnlyList<ProdutoDoResultado> Produtos);
 
@@ -112,7 +122,9 @@ public static class MontadorDoResultado
         string? Fluxo = null,
         DateOnly? DataCoberta = null,
         string? Complemento = null,
-        bool NaLinhaDoTempo = true)
+        bool NaLinhaDoTempo = true,
+        int FalhasSeguidas = 0,
+        DateTimeOffset? ProximaTentativa = null)
     {
         public Cor? CorDaFrase => CatalogoDeFrases.Frase(Codigo).Cor;
 
@@ -288,7 +300,9 @@ public static class MontadorDoResultado
         var codigo = sucesso ? (fluxo.DataCoberta is null ? "FR-29" : "FR-28") : CodigoDaColeta(desfecho, fluxo.UltimoCodigoDeErro);
         return new Fato(Direcao.Trouxe, banco, produto, fluxo.Familia, codigo, quando, DeEstado: true, AfetaCor: true,
             Tentativa: false, Sucesso: false, DoMqd: false, DaColeta: true, Fluxo: fluxo.Fluxo, DataCoberta: fluxo.DataCoberta,
-            Complemento: sucesso ? null : Complemento(fluxo, codigo, agora));
+            Complemento: sucesso ? null : Complemento(fluxo, codigo, agora),
+            FalhasSeguidas: sucesso ? 0 : fluxo.FalhasSeguidas,
+            ProximaTentativa: !sucesso && fluxo.Estado == "ativo" && fluxo.ProximoVencimento > agora ? fluxo.ProximoVencimento : null);
     }
 
     // Os desfechos e os códigos de erro do Coletor (DesfechoDaColeta e ExecucaoDaColeta, no repositório dele).
@@ -441,9 +455,10 @@ public static class MontadorDoResultado
         }
 
         var familia = fatos[0].Familia;
+        var coleta = Coleta(fatos);
         if (cor == Cor.Cinza)
         {
-            return new ProdutoDoResultado(produto, familia, cor, null);
+            return new ProdutoDoResultado(produto, familia, cor, null, Situacao(cor, null, coleta), coleta);
         }
 
         // O motivo é a frase do fato mais recente da cor do produto; na falta, a da falha mais recente.
@@ -456,8 +471,38 @@ public static class MontadorDoResultado
             motivo.Quando,
             motivo.CorDaFrase,
             banco,
-            produto));
+            produto), Situacao(cor, motivo.Codigo, coleta), coleta);
     }
+
+    private static ColetaDoProduto? Coleta(List<Fato> fatos)
+    {
+        var coletas = fatos.Where(f => f.DaColeta).ToList();
+        if (coletas.Count == 0)
+        {
+            return null;
+        }
+
+        var cobertas = coletas.Where(f => f.DataCoberta is not null).Select(f => f.DataCoberta!.Value).ToList();
+        var proximas = coletas.Where(f => f.ProximaTentativa is not null).Select(f => f.ProximaTentativa!.Value).ToList();
+        return new ColetaDoProduto(
+            coletas.Max(f => f.Quando),
+            cobertas.Count == 0 ? null : cobertas.Min(),
+            coletas.All(f => f.Codigo is "FR-28" or "FR-29"),
+            coletas.Max(f => f.FalhasSeguidas),
+            proximas.Count == 0 ? null : proximas.Min());
+    }
+
+    /// <summary>A situação curta da tabela da T02 (catálogo de frases, "Situação curta").</summary>
+    private static string Situacao(Cor cor, string? motivo, ColetaDoProduto? coleta) => (cor, coleta) switch
+    {
+        (Cor.Cinza, _) => "Sem informação",
+        (_, { DeuCerto: false, FalhasSeguidas: >= 2 }) => string.Create(CultureInfo.InvariantCulture, $"Falhou {coleta.FalhasSeguidas} vezes seguidas"),
+        (Cor.Verde, { DeuCerto: false }) => "Última coleta falhou",
+        (Cor.Verde, null) when motivo == "FR-02" => "Autorizado",
+        (Cor.Verde, _) => "Em dia",
+        (Cor.Amarelo, _) => "Atenção",
+        _ => "Com problema",
+    };
 
     private static List<FraseDoResultado> LinhaDoTempo(List<Fato> fatos, Func<string, string> nomes, DateTimeOffset agora) =>
         [.. fatos

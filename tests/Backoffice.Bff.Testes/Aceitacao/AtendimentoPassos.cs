@@ -295,6 +295,27 @@ public sealed partial class AtendimentoPassos(ContextoDaBusca c)
         Assert.Equal(cor, _produtoConferido["cor"]!.GetValue<string>());
     }
 
+    // Agora é 09:00 em Brasília (12:00 UTC): 07:00 é 10:00 UTC e 09:30 é 12:30 UTC.
+    [Then(@"a tabela do {string} deve mostrar {string} como {string}, com a última coleta hoje às 07:00 e os dados até 23\/11\/2026")]
+    public void EntaoATabelaMostraAColeta(string banco, string produto, string situacao)
+    {
+        var p = c.Produto(banco, produto);
+        Assert.Equal(situacao, p["situacao"]!.GetValue<string>());
+        Assert.Equal("2026-11-23T10:00:00.000Z", p["coleta"]!["ultimaColetaEm"]!.GetValue<string>());
+        Assert.Equal("2026-11-23", p["coleta"]!["dadosAte"]!.GetValue<string>());
+        Assert.True(p["coleta"]!["deuCerto"]!.GetValue<bool>());
+    }
+
+    [Then("a tabela do {string} deve mostrar {string} como {string}, com a próxima tentativa hoje às 09:30")]
+    public void EntaoATabelaMostraAFalha(string banco, string produto, string situacao)
+    {
+        var p = c.Produto(banco, produto);
+        Assert.Equal(situacao, p["situacao"]!.GetValue<string>());
+        Assert.False(p["coleta"]!["deuCerto"]!.GetValue<bool>());
+        Assert.Equal(3, p["coleta"]!["falhasSeguidas"]!.GetValue<int>());
+        Assert.Equal("2026-11-23T12:30:00.000Z", p["coleta"]!["proximaTentativa"]!.GetValue<string>());
+    }
+
     [Then("todos os produtos do {string} devem estar vermelhos")]
     public void EntaoTodosVermelhos(string banco)
     {

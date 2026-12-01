@@ -70,6 +70,19 @@ Exemplo: "Hoje às 08:00, o Banco Beta estava com problema e não entregou os da
 |---|---|---|---|
 | FR-99 | Fato sem frase no catálogo | Cinza | {quando}, aconteceu algo com os dados de {produto} no {banco} que a nossa equipe técnica precisa olhar. |
 
+## <a id="situacao-curta"></a>Situação curta (tabela da T02)
+A coluna "Situação" da tabela de cada banco na [T02](atendimento.md#t02). O BFF escolhe pela cor do produto e pelo resumo das coletas dele, na ordem abaixo; a primeira que vale ganha. A frase longa do motivo só aparece, abaixo do produto, quando ele não está verde.
+
+| Ordem | Quando | Situação |
+|---|---|---|
+| 1 | Produto cinza | Sem informação |
+| 2 | A última coleta de um fluxo falhou e há 2 ou mais falhas seguidas | Falhou {n} vezes seguidas |
+| 3 | Produto verde, mas a última coleta de um fluxo falhou sem frase que mude a cor (FR-99) | Última coleta falhou |
+| 4 | Produto verde só pela autorização (FR-02), sem coleta | Autorizado |
+| 5 | Produto verde | Em dia |
+| 6 | Produto amarelo | Atenção |
+| 7 | Produto vermelho | Com problema |
+
 ## O que dizer ao cliente
 Escolhido pela pior situação do caso ([RN25](../01-requisitos/regras-de-negocio.md#rn25)). Com mais de um banco com problema, acrescenta "Vimos também algo em mais {n} banco(s)".
 
