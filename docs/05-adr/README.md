@@ -15,6 +15,6 @@ Um afastamento da regra oficial do Open Finance Brasil só existe com ADR ([PR01
 | [009](ADR-009-gherkin-reqnroll.md) | Cenários Gherkin executados com Reqnroll | Proposto |
 | [010](ADR-010-telas-proprias-em-react.md) | Telas próprias em React, no formato do portal interno | Proposto (pedido do usuário) |
 | [011](ADR-011-configuracao-unificada-na-engenharia.md) | Configuração unificada na Engenharia: dois perfis | Aceito (pedido do produto) |
-| [012](ADR-012-resultado-da-coleta-pelo-coletor.md) | Resultado da coleta pelo Coletor enquanto o PCM não está ligado | Proposto (pedido do usuário) |
+| [012](ADR-012-resultado-da-coleta-pelo-coletor.md) | Resultado da coleta pelo Coletor enquanto o PCM não está ligado | Aceito (decisão do usuário) |
 
 Modelo: [template](template.md).

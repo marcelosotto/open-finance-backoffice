@@ -1,6 +1,6 @@
 # ADR-012: Resultado da coleta pelo Coletor enquanto o PCM não está ligado
 
-**Status:** Proposto (pedido do usuário)
+**Status:** Aceito (decisão do usuário)
 **Data:** 2026-12-01
 
 ## Contexto
