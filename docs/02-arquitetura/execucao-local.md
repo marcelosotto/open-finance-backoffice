@@ -11,6 +11,7 @@ O back-office roda 100% local com `docker compose` ([PR10](../00-visao-geral/pre
 | `mongo-bff` | MongoDB do BFF | — (só na rede do compose) |
 | `simulador` | Simulador, no papel dos outros bancos. As APIs Open Finance em 8080 e a administração em 8081, que o BFF chama pela rede do compose (`simulador:8081`) | `8080`, `127.0.0.1:8081` |
 | `mqd`, `pcm`, `coletor` | **Perfil `dubles`**: servidores falsos gerados do OpenAPI de cada módulo, com respostas de exemplo | — |
+| `mqd`, `pcm-local` | **Perfil `coletor`**: os dublês do MQD e do PCM ao lado do Coletor real. O `pcm-local` atende por `pcm` e responde à consulta de chamadas com a lista vazia (`dubles/respostas/pcm-local.json`), para a busca do Atendimento mostrar só o que o Coletor trouxe do cliente; o `pcm.json` do perfil `dubles` tem chamadas fixas de bancos fictícios | — |
 | `coletor-real` e `coletor-*` | **Perfil `coletor`**: o Coletor de verdade, montado do repositório `open-finance-coletor` ao lado deste, com MongoDB (replica set), Redis, ClickHouse, Redpanda, os ingestores falsos dos Validadores e o proxy falso. Ele coleta do **mesmo** `simulador` que o BFF usa e atende por `coletor` na rede do compose, no lugar do dublê. O MQD e o PCM seguem dublês | `127.0.0.1:8180` (API de operação) |
 
 ## Subir tudo com o Coletor real

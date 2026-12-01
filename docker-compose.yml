@@ -99,6 +99,8 @@ services:
 
   # Perfil "dubles": servidores falsos montados dos contratos publicados pelos módulos.
   # O MQD e o PCM ficam dublês também no perfil "coletor"; o dublê do Coletor só existe no "dubles".
+  # No "coletor", o dublê do PCM é o "pcm-local": as chamadas fixas do pcm.json são dos bancos fictícios
+  # do perfil "dubles" e apareceriam na busca de qualquer cliente real do Coletor.
   mqd:
     profiles: ["dubles", "coletor"]
     build:
@@ -110,12 +112,23 @@ services:
       Dubles__Respostas: /respostas/mqd.json
 
   pcm:
-    profiles: ["dubles", "coletor"]
+    profiles: ["dubles"]
     image: dubles-dos-modulos:local
     depends_on: [mqd]
     environment:
       Dubles__Contrato: /contratos/validador-pcm.yaml
       Dubles__Respostas: /respostas/pcm.json
+
+  pcm-local:
+    profiles: ["coletor"]
+    image: dubles-dos-modulos:local
+    depends_on: [mqd]
+    networks:
+      default:
+        aliases: [pcm]
+    environment:
+      Dubles__Contrato: /contratos/validador-pcm.yaml
+      Dubles__Respostas: /respostas/pcm-local.json
 
   coletor:
     profiles: ["dubles"]

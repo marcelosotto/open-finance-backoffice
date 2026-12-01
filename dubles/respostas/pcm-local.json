@@ -1,0 +1,37 @@
+{
+  "GET /api/v1/participantes": {
+    "status": 200,
+    "corpo": {
+      "itens": [
+        {
+          "organisationId": "a1a1a1a1-0000-4000-8000-000000000001",
+          "nome": "Banco Alfa",
+          "papeis": [
+            "DADOS"
+          ]
+        },
+        {
+          "organisationId": "b2b2b2b2-0000-4000-8000-000000000002",
+          "nome": "Banco Beta",
+          "papeis": [
+            "DADOS"
+          ]
+        },
+        {
+          "organisationId": "c3c3c3c3-0000-4000-8000-000000000003",
+          "nome": "Banco Gama",
+          "papeis": [
+            "DADOS"
+          ]
+        }
+      ]
+    }
+  },
+  "POST /api/v1/chamadas/consultas": {
+    "status": 200,
+    "corpo": {
+      "itens": [],
+      "proximoCursor": null
+    }
+  }
+}
