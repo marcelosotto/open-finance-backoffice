@@ -1,6 +1,6 @@
 # language: pt
 # Todos os perfis na T00; Engenharia e Configuração no detalhe da coleta e no Simulador
-# Telas: T00 (../../08-telas/situacao-da-plataforma.md), T30, T31 (../../08-telas/menus-dos-modulos.md), T40 a T42
+# Telas: T00 (../../08-telas/situacao-da-plataforma.md), T30, T31, T34 (../../08-telas/menus-dos-modulos.md), T40 a T42
 # Regras: PR04, PR06, PR12, RN14, RN19, RN40 · Frases: ../../08-telas/catalogo-de-frases.md#situacao-da-plataforma
 # Spec 003 situacao-e-coleta. Rascunho, à espera de aprovação.
 Funcionalidade: Situação da plataforma e detalhe da coleta
@@ -87,7 +87,16 @@ Funcionalidade: Situação da plataforma e detalhe da coleta
     Quando "igor.teste" com o perfil "engenharia" abre a saúde do Coletor
     Então a resposta deve trazer o atraso de 120 minutos do "Banco Lento"
     E a resposta deve trazer o alerta aberto do "Banco Lento"
-    E a resposta não deve ter "organisationId"
+
+  # T30: o organisationId junta a saúde e o resumo dos fluxos
+  Esquema do Cenário: A saúde traz o organisationId de cada transmissora
+    Quando "<usuario>" com o perfil "<perfil>" abre a saúde do Coletor
+    Então cada transmissora da saúde deve trazer o organisationId dela
+
+    Exemplos:
+      | usuario    | perfil       |
+      | igor.teste | engenharia   |
+      | caio.teste | configuracao |
 
   # T30, RN03 (RN81a do Coletor)
   Esquema do Cenário: A última releitura da lista de consentimentos
@@ -112,10 +121,78 @@ Funcionalidade: Situação da plataforma e detalhe da coleta
     Quando "igor.teste" com o perfil "engenharia" lista os fluxos "em_quarentena"
     Então a resposta deve ter 1 fluxo do "Banco Beta"
 
-  # T31
-  Cenário: Fluxos sem estado
+  # T31, T34
+  Cenário: Fluxos sem estado vêm em todos os estados
+    Dado que o Coletor tem um fluxo em cada estado
     Quando "igor.teste" com o perfil "engenharia" lista os fluxos ""
+    Então a resposta deve ter os fluxos "ativo, desligado, em_quarentena, bloqueado"
+
+  # T31, T34
+  Esquema do Cenário: Fluxos num estado só
+    Dado que o Coletor tem um fluxo em cada estado
+    Quando "igor.teste" com o perfil "engenharia" lista os fluxos "<estado>"
+    Então a resposta deve ter os fluxos "<estado>"
+
+    Exemplos:
+      | estado        |
+      | ativo         |
+      | desligado     |
+      | em_quarentena |
+      | bloqueado     |
+
+  # T31, T34
+  Esquema do Cenário: Filtro que não existe
+    Quando "igor.teste" com o perfil "engenharia" lista os fluxos pela consulta "<consulta>"
     Então a resposta da coleta deve ser 422
+    E o campo com erro deve ser "<campo>"
+
+    Exemplos:
+      | consulta       | campo     |
+      | estado=parado  | estado    |
+      | ordem=nome     | ordem     |
+      | atrasados=sim  | atrasados |
+
+  # T34
+  Cenário: A agenda repassa os filtros e a ordem ao Coletor
+    Quando "igor.teste" com o perfil "engenharia" lista os fluxos pela consulta "atrasados=true&consentId=urn:bancobeta:B7731&resourceId=r-beta-conta&ordem=proximaColeta&familia=contas&limite=50&cursor=c-2"
+    Então o Coletor deve receber "atrasados=true, consentId=urn:bancobeta:B7731, resourceId=r-beta-conta, ordem=proximaColeta, familia=contas, limite=50, cursor=c-2"
+    E o Coletor não deve receber "estado"
+
+  # T34
+  Cenário: Os campos da agenda em cada fluxo
+    Dado que o Coletor tem um fluxo em cada estado
+    E que o Banco Beta está cadastrado no Coletor
+    Quando "igor.teste" com o perfil "engenharia" lista os fluxos "ativo"
+    Então o fluxo ativo deve vir com o nome "Banco Beta", o organisationId e os campos da agenda
+
+  # T31, T34, RN03
+  Cenário: A Configuração não vê a lista de fluxos
+    Dado que o Coletor tem um fluxo em cada estado
+    Quando "caio.teste" com o perfil "configuracao" lista os fluxos ""
+    Então a resposta da coleta deve ser 403
+
+  # T30, T34
+  Esquema do Cenário: O resumo dos fluxos com o nome cadastrado
+    Dado que o Coletor tem o resumo dos fluxos do Banco Beta
+    E que o Banco Beta está cadastrado no Coletor
+    Quando "<usuario>" com o perfil "<perfil>" abre o resumo dos fluxos
+    Então o resumo deve trazer o "Banco Beta" com o organisationId, os números e as famílias
+
+    Exemplos:
+      | usuario    | perfil       |
+      | igor.teste | engenharia   |
+      | caio.teste | configuracao |
+
+  # T30, RN03
+  Cenário: Atendimento não vê o resumo dos fluxos
+    Dado que o Coletor tem o resumo dos fluxos do Banco Beta
+    Quando "bruna.teste" com o perfil "atendimento" abre o resumo dos fluxos
+    Então a resposta da coleta deve ser 403
+
+  # T30, PR12
+  Cenário: Coletor fora do ar no resumo dos fluxos
+    Quando "igor.teste" com o perfil "engenharia" abre o resumo dos fluxos
+    Então a resposta da coleta deve ser 503
 
   # T40, RN40
   Cenário: Bancos do Simulador para a Configuração

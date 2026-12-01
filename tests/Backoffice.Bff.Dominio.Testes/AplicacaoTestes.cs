@@ -174,6 +174,19 @@ public sealed class MontadorDeMenusTestes
     }
 
     [Fact]
+    public void Agenda_da_coleta_so_para_a_engenharia()
+    {
+        var montador = new MontadorDeMenus(Contrato, true);
+        string[] Coletor(Usuario usuario) =>
+            [.. montador.Montar(usuario).Single(m => m.Codigo == "coletor").Telas.Select(t => t.Codigo)];
+        Assert.Equal(["T30", "T31", "T34", "T32", "T33"], Coletor(Com(Perfil.Engenharia)));
+        Assert.Equal(["T30", "T32", "T33"], Coletor(Com(Perfil.Configuracao)));
+        var t34 = montador.Montar(Com(Perfil.Engenharia)).SelectMany(m => m.Telas).Single(t => t.Codigo == "T34");
+        Assert.Equal("Agenda da coleta", t34.Nome);
+        Assert.Equal(["ver"], t34.Acoes);
+    }
+
+    [Fact]
     public void Atendimento_so_tem_as_telas_dele()
     {
         var telas = new MontadorDeMenus(Contrato, true).Montar(Com(Perfil.Atendimento)).Single().Telas.Select(t => t.Codigo);

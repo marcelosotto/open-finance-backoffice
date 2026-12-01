@@ -69,8 +69,9 @@ Todo campo de resposta do BFF tem uma classe, marcada no contrato com `x-classe`
 ## Menu Coletor
 | Tela | Ação | Rota do BFF | Atendimento | Configuração | Engenharia |
 |---|---|---|---|---|---|
-| [T30 Saúde](../08-telas/menus-dos-modulos.md#t30) | Semáforo, transmissoras, captura, envio, instâncias | `GET /v1/coletor/saude` | — | Ver | Ver |
+| [T30 Saúde](../08-telas/menus-dos-modulos.md#t30) | Resumo, cartões, tabela por transmissora e detalhes técnicos | `GET /v1/coletor/saude`, `GET /v1/coletor/fluxos/resumo` | — | Ver | Ver |
 | [T31 Fluxos com atenção](../08-telas/menus-dos-modulos.md#t31) | Ver e reativar fluxos em quarentena ou bloqueados | `GET /v1/coletor/fluxos`, `POST /v1/coletor/fluxos/reativacoes` | — | — | Ver, Fazer |
+| [T34 Agenda da coleta](../08-telas/menus-dos-modulos.md#t34) | Ver quando cada fluxo vai ser coletado, com filtros | `GET /v1/coletor/fluxos`, `GET /v1/coletor/fluxos/resumo` | — | — | Ver |
 | [T32 Configuração do Coletor](../08-telas/configuracao.md#t32) | Cota da coleta, filtros da biblioteca, famílias, semáforo | `GET /v1/configuracao/itens/{chave}`, `PUT /v1/configuracao/itens/{chave}` | — | Ver, Alterar | Ver |
 | [T33 Instituições e endpoints](../08-telas/configuracao.md#t33) | URL base, QCA, referência do certificado e inativar (não há apagar) | `GET /v1/configuracao/itens/{chave}`, `PUT /v1/configuracao/itens/{chave}` | — | Ver, Alterar | Ver |
 

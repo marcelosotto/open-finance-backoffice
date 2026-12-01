@@ -856,20 +856,37 @@ paths:
     get:
       tags: [Coletor]
       operationId: listarFluxosComAtencao
-      summary: Fluxos em quarentena ou bloqueados (C-06)
+      summary: Fluxos do Coletor, num estado ou em todos (C-06); a T31 e a agenda da coleta (T34)
+      description: >-
+        Sem estado, vêm os fluxos em todos os estados. A transmissora vem pelo nome cadastrado e o organisationId vem
+        à parte. O cursor é o do Coletor e vale para os mesmos filtros e a mesma ordem.
       x-perfis: [engenharia]
-      x-rota-no-modulo: ['coletor GET /api/v1/fluxos']
+      x-rota-no-modulo: ['coletor GET /api/v1/fluxos', 'coletor GET /api/v1/transmissoras']
       parameters:
         - name: estado
           in: query
-          required: true
-          schema: { type: string, enum: [em_quarentena, bloqueado] }
+          schema: { type: string, enum: [ativo, desligado, em_quarentena, bloqueado] }
         - name: transmissora
           in: query
+          description: O organisationId da transmissora.
           schema: { type: string, format: uuid }
         - name: familia
           in: query
           schema: { type: string }
+        - name: atrasados
+          in: query
+          description: Só os ativos com a próxima coleta já vencida.
+          schema: { type: boolean }
+        - name: consentId
+          in: query
+          schema: { type: string }
+        - name: resourceId
+          in: query
+          schema: { type: string }
+        - name: ordem
+          in: query
+          description: Sem ordem, pelo fluxoId. Com proximaColeta, pela próxima coleta, da mais cedo para a mais tarde.
+          schema: { type: string, enum: [proximaColeta] }
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limite'
         - $ref: '#/components/parameters/CorrelationId'
@@ -885,6 +902,25 @@ paths:
                   proximoCursor: { type: [string, 'null'], x-classe: tecnico }
         '403': { $ref: '#/components/responses/SemPermissao' }
         '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+
+  /v1/coletor/fluxos/resumo:
+    get:
+      tags: [Coletor]
+      operationId: obterResumoDosFluxos
+      summary: Os números dos fluxos por transmissora e por família (C-05, C-06); a T30 e a agenda da coleta (T34)
+      description: Lido na hora, sem paginação. O nome é o cadastrado, como nos fluxos; o organisationId vem junto.
+      x-perfis: [configuracao, engenharia]
+      x-rota-no-modulo: ['coletor GET /api/v1/fluxos/resumo', 'coletor GET /api/v1/transmissoras']
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Resumo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResumoDosFluxos' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
         '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/coletor/fluxos/reativacoes:
@@ -2412,6 +2448,7 @@ components:
           items:
             type: object
             properties:
+              organisationId: { type: string, format: uuid, description: 'Junta a saúde e o resumo dos fluxos na T30.', x-classe: agregado }
               nome: { type: string, x-classe: agregado }
               cor: { $ref: '#/components/schemas/Cor', x-classe: agregado }
               vencidos: { type: integer, x-classe: agregado }
@@ -2525,15 +2562,69 @@ components:
       type: object
       properties:
         fluxoId: { type: string, x-classe: tecnico }
-        transmissora: { type: string, x-classe: tecnico }
+        transmissora: { type: string, description: 'O nome cadastrado; sem cadastro, o organisationId.', x-classe: tecnico }
+        organisationId: { type: string, format: uuid, x-classe: tecnico }
         consentId: { type: string, x-classe: tecnico }
         resourceId: { type: string, x-classe: tecnico }
         familia: { type: string, x-classe: tecnico }
-        estado: { type: string, enum: [ativo, bloqueado, em_quarentena], x-classe: tecnico }
-        falhasSeguidas: { type: integer, x-classe: tecnico }
-        ultimoDesfecho: { type: string, x-classe: tecnico }
-        ultimoCodigoDeErro: { type: [string, 'null'], x-classe: tecnico }
+        fluxo: { type: string, x-classe: tecnico }
+        estado: { type: string, enum: [ativo, desligado, bloqueado, em_quarentena], x-classe: tecnico }
+        motivo: { type: [string, 'null'], examples: [consentimento_revogado, fluxo_desligado], x-classe: tecnico }
+        periodicidade: { type: string, description: 'ISO 8601, como o Coletor grava.', examples: [P1D, P6D, P7D, P1M], x-classe: tecnico }
+        dataCoberta: { type: [string, 'null'], format: date, x-classe: tecnico }
         ultimaColetaEm: { type: [string, 'null'], format: date-time, x-classe: tecnico }
+        ultimoDesfecho: { type: [string, 'null'], x-classe: tecnico }
+        ultimoCodigoDeErro: { type: [string, 'null'], x-classe: tecnico }
+        falhasSeguidas: { type: integer, x-classe: tecnico }
+        proximoVencimento: { type: [string, 'null'], format: date-time, x-classe: tecnico }
+        atrasoMinutos: { type: integer, x-classe: tecnico }
+
+    ContagemDeFluxos:
+      type: object
+      properties:
+        total: { type: integer, x-classe: agregado }
+        ativos: { type: integer, x-classe: agregado }
+        desligados: { type: integer, x-classe: agregado }
+        emQuarentena: { type: integer, x-classe: agregado }
+        bloqueados: { type: integer, x-classe: agregado }
+        vencidos: { type: integer, description: 'Ativos com a próxima coleta vencida, como na saúde.', x-classe: agregado }
+
+    ResumoDosFluxos:
+      type: object
+      properties:
+        atualizadoEm: { type: string, format: date-time, x-classe: agregado }
+        totais: { $ref: '#/components/schemas/ContagemDeFluxos', x-classe: agregado }
+        itens:
+          type: array
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              organisationId: { type: string, format: uuid, x-classe: agregado }
+              nome: { type: string, description: 'O nome cadastrado; sem cadastro, o que o Coletor mandou.', x-classe: agregado }
+              ativa: { type: boolean, x-classe: agregado }
+              total: { type: integer, x-classe: agregado }
+              ativos: { type: integer, x-classe: agregado }
+              desligados: { type: integer, x-classe: agregado }
+              emQuarentena: { type: integer, x-classe: agregado }
+              bloqueados: { type: integer, x-classe: agregado }
+              vencidos: { type: integer, x-classe: agregado }
+              vencidoMaisAntigoEm: { type: [string, 'null'], format: date-time, x-classe: agregado }
+              atrasoMinutos: { type: integer, description: 'Minutos desde o vencido mais antigo; zero sem vencido.', x-classe: agregado }
+              ultimaColetaEm: { type: [string, 'null'], format: date-time, x-classe: agregado }
+              familias:
+                type: array
+                x-classe: agregado
+                items:
+                  type: object
+                  properties:
+                    familia: { type: string, x-classe: agregado }
+                    total: { type: integer, x-classe: agregado }
+                    ativos: { type: integer, x-classe: agregado }
+                    desligados: { type: integer, x-classe: agregado }
+                    emQuarentena: { type: integer, x-classe: agregado }
+                    bloqueados: { type: integer, x-classe: agregado }
+                    vencidos: { type: integer, x-classe: agregado }
 
     BancoSimulado:
       type: object

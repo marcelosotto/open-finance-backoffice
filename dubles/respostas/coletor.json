@@ -30,9 +30,28 @@
     "status": 200,
     "corpo": {
       "itens": [
-        { "fluxoId": "f-beta-1", "transmissora": "b2b2b2b2-0000-4000-8000-000000000002", "consentId": "urn:bancobeta:B7731", "resourceId": "r-beta-conta", "familia": "accounts", "fluxo": "contas-saldos", "estado": "em_quarentena", "dataCoberta": null, "ultimaColetaEm": "{{agora-1h}}", "ultimoDesfecho": "5xx", "ultimoCodigoDeErro": null, "falhasSeguidas": 6, "proximoVencimento": null, "atrasoMinutos": 30 }
+        { "fluxoId": "f-lento-1", "transmissora": "e5e5e5e5-0000-4000-8000-000000000005", "consentId": "urn:bancolento:L2204", "resourceId": "r-lento-conta", "familia": "contas", "fluxo": "transacoes", "estado": "ativo", "motivo": null, "periodicidade": "P1D", "dataCoberta": "2026-11-28", "ultimaColetaEm": "{{agora-26h}}", "ultimoDesfecho": "timeout", "ultimoCodigoDeErro": null, "falhasSeguidas": 2, "proximoVencimento": "{{agora-120m}}", "atrasoMinutos": 120 },
+        { "fluxoId": "f-alfa-1", "transmissora": "a1a1a1a1-0000-4000-8000-000000000001", "consentId": "urn:bancoalfa:C1DD33123", "resourceId": "r-alfa-cartao", "familia": "cartao", "fluxo": "faturas", "estado": "ativo", "motivo": null, "periodicidade": "P1M", "dataCoberta": "2026-11-01", "ultimaColetaEm": "{{agora-3d}}", "ultimoDesfecho": "sucesso", "ultimoCodigoDeErro": null, "falhasSeguidas": 0, "proximoVencimento": "{{agora+30m}}", "atrasoMinutos": 0 },
+        { "fluxoId": "f-alfa-2", "transmissora": "a1a1a1a1-0000-4000-8000-000000000001", "consentId": "urn:bancoalfa:C1DD33123", "resourceId": "r-alfa-conta", "familia": "contas", "fluxo": "transacoes", "estado": "ativo", "motivo": null, "periodicidade": "P1D", "dataCoberta": "2026-11-29", "ultimaColetaEm": "{{agora-1h}}", "ultimoDesfecho": "sucesso", "ultimoCodigoDeErro": null, "falhasSeguidas": 0, "proximoVencimento": "{{agora+2h}}", "atrasoMinutos": 0 },
+        { "fluxoId": "f-beta-1", "transmissora": "b2b2b2b2-0000-4000-8000-000000000002", "consentId": "urn:bancobeta:B7731", "resourceId": "r-beta-conta", "familia": "contas", "fluxo": "transacoes", "estado": "em_quarentena", "motivo": null, "periodicidade": "P1D", "dataCoberta": null, "ultimaColetaEm": "{{agora-1h}}", "ultimoDesfecho": "falha_transitoria", "ultimoCodigoDeErro": null, "falhasSeguidas": 6, "proximoVencimento": null, "atrasoMinutos": 30 },
+        { "fluxoId": "f-beta-2", "transmissora": "b2b2b2b2-0000-4000-8000-000000000002", "consentId": "urn:bancobeta:B7731", "resourceId": "r-beta-emprestimo", "familia": "emprestimo", "fluxo": "pagamentos", "estado": "desligado", "motivo": "fluxo_desligado", "periodicidade": "P7D", "dataCoberta": "2026-11-20", "ultimaColetaEm": "{{agora-3d}}", "ultimoDesfecho": "sucesso", "ultimoCodigoDeErro": null, "falhasSeguidas": 0, "proximoVencimento": null, "atrasoMinutos": 0 }
       ],
       "proximoCursor": null
+    }
+  },
+  "GET /api/v1/fluxos/resumo": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "{{agora}}",
+      "totais": { "total": 1940, "ativos": 1830, "desligados": 40, "emQuarentena": 5, "bloqueados": 65, "vencidos": 877 },
+      "itens": [
+        { "organisationId": "a1a1a1a1-0000-4000-8000-000000000001", "nome": "Banco Alfa", "ativa": true, "total": 980, "ativos": 960, "desligados": 18, "emQuarentena": 0, "bloqueados": 2, "vencidos": 12, "vencidoMaisAntigoEm": "{{agora-4m}}", "atrasoMinutos": 4, "ultimaColetaEm": "{{agora-1m}}",
+          "familias": [ { "familia": "contas", "total": 600, "ativos": 590, "desligados": 10, "emQuarentena": 0, "bloqueados": 0, "vencidos": 8 }, { "familia": "cartao", "total": 380, "ativos": 370, "desligados": 8, "emQuarentena": 0, "bloqueados": 2, "vencidos": 4 } ] },
+        { "organisationId": "e5e5e5e5-0000-4000-8000-000000000005", "nome": "Banco Lento", "ativa": true, "total": 860, "ativos": 840, "desligados": 20, "emQuarentena": 0, "bloqueados": 0, "vencidos": 840, "vencidoMaisAntigoEm": "{{agora-120m}}", "atrasoMinutos": 120, "ultimaColetaEm": "{{agora-2m}}",
+          "familias": [ { "familia": "contas", "total": 860, "ativos": 840, "desligados": 20, "emQuarentena": 0, "bloqueados": 0, "vencidos": 840 } ] },
+        { "organisationId": "b2b2b2b2-0000-4000-8000-000000000002", "nome": "Banco Beta", "ativa": true, "total": 100, "ativos": 30, "desligados": 2, "emQuarentena": 5, "bloqueados": 63, "vencidos": 25, "vencidoMaisAntigoEm": "{{agora-30m}}", "atrasoMinutos": 30, "ultimaColetaEm": "{{agora-1h}}",
+          "familias": [ { "familia": "contas", "total": 70, "ativos": 20, "desligados": 1, "emQuarentena": 5, "bloqueados": 44, "vencidos": 15 }, { "familia": "emprestimo", "total": 30, "ativos": 10, "desligados": 1, "emQuarentena": 0, "bloqueados": 19, "vencidos": 10 } ] }
+      ]
     }
   },
   "POST /api/v1/consentimentos/consultas": {
