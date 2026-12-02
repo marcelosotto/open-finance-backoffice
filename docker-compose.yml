@@ -298,6 +298,12 @@ services:
       # Idempotência e cota de amostras no Redis do Coletor, num banco e com prefixo próprios (spec 005 do MQD).
       Mqd__Redis__Conexao: coletor-redis:6379,defaultDatabase=1
       Mqd__Redis__Prefixo: "mqd:"
+      # Estado dos erros e alertas no MongoDB do Coletor, banco mqd (spec 006 do MQD). O tráfego local é do ambiente
+      # "local", e o ritmo longo dos alertas fica em 10 minutos para ver o resultado sem esperar uma hora.
+      Mqd__Mongo__Conexao: mongodb://coletor-mongodb:27017/?replicaSet=rs0&directConnection=true
+      Mqd__Mongo__Banco: mqd
+      Mqd__Indicadores__AmbienteDaPrevia: local
+      Mqd__Alertas__RitmoLongo: "00:10:00"
     mem_limit: 512m
     depends_on:
       coletor-redpanda:
@@ -313,9 +319,11 @@ services:
     image: open-finance-mqd:local
     environment:
       <<: *mqd-ambiente
-      Mqd__Papeis: worker
+      Mqd__Papeis: worker,avaliador
     mem_limit: 768m
     depends_on:
+      coletor-mongodb:
+        condition: service_healthy
       mqd-ingestor:
         condition: service_healthy
       coletor-clickhouse:
