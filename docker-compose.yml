@@ -98,11 +98,12 @@ services:
       retries: 12
 
   # Perfil "dubles": servidores falsos montados dos contratos publicados pelos módulos.
-  # O MQD e o PCM ficam dublês também no perfil "coletor"; o dublê do Coletor só existe no "dubles".
-  # No "coletor", o dublê do PCM é o "pcm-local": as chamadas fixas do pcm.json são dos bancos fictícios
-  # do perfil "dubles" e apareceriam na busca de qualquer cliente real do Coletor.
+  # O PCM fica dublê também no perfil "coletor"; os dublês do MQD e do Coletor só existem no "dubles".
+  # No "coletor", o MQD é o Validador MQD de verdade (mqd-ingestor, mqd-worker e mqd-api, mais abaixo), e o dublê do
+  # PCM é o "pcm-local": as chamadas fixas do pcm.json são dos bancos fictícios do perfil "dubles" e apareceriam na
+  # busca de qualquer cliente real do Coletor.
   mqd:
-    profiles: ["dubles", "coletor"]
+    profiles: ["dubles"]
     build:
       context: .
       dockerfile: tools/Backoffice.Dubles/Dockerfile
@@ -121,8 +122,10 @@ services:
 
   pcm-local:
     profiles: ["coletor"]
+    build:
+      context: .
+      dockerfile: tools/Backoffice.Dubles/Dockerfile
     image: dubles-dos-modulos:local
-    depends_on: [mqd]
     networks:
       default:
         aliases: [pcm]
@@ -155,7 +158,9 @@ services:
     environment:
       Coletor__Mongo__Conexao: mongodb://coletor-mongodb:27017/?replicaSet=rs0
       Coletor__Redis__Conexao: coletor-redis:6379
-      Coletor__Envio__Destinos__ValidadorMqd__Url: http://coletor-ingestor-mqd:8080
+      # O Validador MQD de verdade (spec 003 do open-finance-mqd), com o token fixo do ambiente local.
+      Coletor__Envio__Destinos__ValidadorMqd__Url: http://mqd-ingestor:8080
+      Coletor__Envio__Destinos__ValidadorMqd__Credencial: token-de-servico-local
       Coletor__Envio__Destinos__ValidadorPcm__Url: http://coletor-ingestor-pcm:8080
       Coletor__Gateway__Proxy__Url: http://coletor-proxy-falso:8080/proxy
       Coletor__Kafka__Servidores: coletor-redpanda:9092
@@ -273,8 +278,73 @@ services:
         condition: service_healthy
     restart: "no"
 
-  coletor-ingestor-mqd:
-    # Ingestor falso do Validador MQD, do repositório do Coletor: recebe os eventos que o Coletor envia.
+  # Perfil "coletor": o Validador MQD de verdade, montado do repositório dele ao lado deste (../open-finance-mqd), no
+  # lugar do ingestor falso do Coletor e do dublê "mqd". A mesma imagem sobe os três papéis. Reaproveita o Redpanda e o
+  # ClickHouse do Coletor, com os tópicos mqd.* e o banco mqd. Token e chaves são os fictícios do local.
+  mqd-ingestor:
+    profiles: ["coletor"]
+    build: ../open-finance-mqd
+    image: open-finance-mqd:local
+    environment: &mqd-ambiente
+      Mqd__Papeis: ingestor
+      Mqd__TokenDeServico: token-de-servico-local
+      Mqd__GravarPseudonimos: "true" # chave de implantação: ligada só no local, até o jurídico (PA04)
+      Mqd__Kafka__Servidores: coletor-redpanda:9092
+      Mqd__ClickHouse__Url: http://coletor-clickhouse:8123/
+      Mqd__ClickHouse__Usuario: coletor
+      Mqd__ClickHouse__Senha: coletor-local
+      Mqd__ClickHouse__Banco: mqd
+    mem_limit: 512m
+    depends_on:
+      coletor-redpanda:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "dotnet", "Mqd.Host.dll", "--verificar", "http://localhost:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mqd-worker:
+    profiles: ["coletor"]
+    image: open-finance-mqd:local
+    environment:
+      <<: *mqd-ambiente
+      Mqd__Papeis: worker
+    mem_limit: 768m
+    depends_on:
+      mqd-ingestor:
+        condition: service_healthy
+      coletor-clickhouse:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "dotnet", "Mqd.Host.dll", "--verificar", "http://localhost:8080/saude/vivo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mqd-api:
+    profiles: ["coletor"]
+    image: open-finance-mqd:local
+    networks:
+      default:
+        aliases: [mqd] # o BFF chama http://mqd:8080, sem mudar a configuração dele
+    ports:
+      - "127.0.0.1:8095:8080" # API do Validador MQD, para conferir à mão (Bearer token-de-servico-local)
+    environment:
+      <<: *mqd-ambiente
+      Mqd__Papeis: api
+    mem_limit: 512m
+    depends_on:
+      mqd-worker:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "dotnet", "Mqd.Host.dll", "--verificar", "http://localhost:8080/saude/vivo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  coletor-ingestor-pcm:
+    # Ingestor falso do Validador PCM, do repositório do Coletor: recebe os eventos que o Coletor envia.
     profiles: ["coletor"]
     build:
       context: ../open-finance-coletor
@@ -282,20 +352,8 @@ services:
     image: open-finance-coletor-ingestor-falso:local
     # --guardar-ate: o falso guarda cada evento recebido para inspeção; sem teto, guardava todos e chegou a 7 GB com
     # 30 mil clientes. A contagem por minuto não depende dessa lista e continua sem teto.
-    command: ["--destino", "mqd", "--porta", "8080", "--guardar-ate", "1000"]
-    mem_limit: 512m
-    healthcheck:
-      test: ["CMD", "dotnet", "OpenFinance.Coletor.IngestorFalso.dll", "--verificar", "http://localhost:8080/saude"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
-  coletor-ingestor-pcm:
-    profiles: ["coletor"]
-    image: open-finance-coletor-ingestor-falso:local
     command: ["--destino", "pcm", "--porta", "8080", "--guardar-ate", "1000"]
     mem_limit: 512m
-    depends_on: [coletor-ingestor-mqd]
     healthcheck:
       test: ["CMD", "dotnet", "OpenFinance.Coletor.IngestorFalso.dll", "--verificar", "http://localhost:8080/saude"]
       interval: 5s
