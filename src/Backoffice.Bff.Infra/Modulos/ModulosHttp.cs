@@ -114,6 +114,43 @@ public sealed class ModulosHttp(IHttpClientFactory clientes, OpcoesDosModulosHtt
         return nomes;
     }
 
+    public async Task<RespostaDosRegistros> Registros(string fluxoId, int limite, QuemPede quem, CancellationToken cancelamento)
+    {
+        ArgumentNullException.ThrowIfNull(fluxoId);
+        var caminho = string.Create(CultureInfo.InvariantCulture, $"/api/v1/fluxos/registros?id={Uri.EscapeDataString(fluxoId)}&limite={limite}");
+        var (status, json) = await Enviar(Coletor, HttpMethod.Get, caminho, null, quem, cancelamento).ConfigureAwait(false);
+        return status switch
+        {
+            HttpStatusCode.OK when LerRegistros(json) is { } registros => new RespostaDosRegistros.Prontos(registros),
+            HttpStatusCode.NotFound => new RespostaDosRegistros.FluxoInexistente(),
+            HttpStatusCode.ServiceUnavailable => new RespostaDosRegistros.BaseDesligada(),
+            _ => new RespostaDosRegistros.Indisponivel(),
+        };
+    }
+
+    /// <summary>A resposta de <c>GET /api/v1/fluxos/registros</c>; nula se o corpo não tiver a forma combinada.</summary>
+    private static RegistrosDoColetor? LerRegistros(JsonNode? json)
+    {
+        if (json is not JsonObject corpo || corpo["registros"] is not JsonArray registros)
+        {
+            return null;
+        }
+
+        try
+        {
+            return new RegistrosDoColetor(
+                Texto(corpo, "resourceId"),
+                Texto(corpo, "fluxo"),
+                Instante(corpo, "coletadoEm"),
+                corpo["total"]?.GetValue<int>() ?? registros.Count,
+                [.. registros.OfType<JsonObject>().Select(r => new RegistroGuardado(r["pagina"]?.GetValue<int>() ?? 0, r["registro"]?.DeepClone()))]);
+        }
+        catch (Exception erro) when (erro is FormatException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     private Task<(HttpStatusCode? Status, JsonNode? Json)> Enviar(string modulo, HttpMethod metodo, string caminho, JsonObject? corpo, QuemPede quem, CancellationToken cancelamento) =>
         _envio.Enviar(modulo, metodo, caminho, corpo, quem, cancelamento);
 
@@ -184,7 +221,7 @@ public sealed class ModulosHttp(IHttpClientFactory clientes, OpcoesDosModulosHtt
         Texto(c["rejection"], "rejectedBy"),
         Texto(c["rejection"]?["reason"], "code"),
         Instante(c, "atualizadoEm") ?? DateTimeOffset.MinValue,
-        [.. (c["recursos"] as JsonArray ?? []).OfType<JsonObject>().Select(r => new RecursoDoColetor(Texto(r, "type"), Texto(r, "status")))],
+        [.. (c["recursos"] as JsonArray ?? []).OfType<JsonObject>().Select(r => new RecursoDoColetor(Texto(r, "type"), Texto(r, "status"), Texto(r, "resourceId")))],
         [.. (c["fluxos"] as JsonArray ?? []).OfType<JsonObject>().Select(LerFluxo)]);
 
     private static FluxoDoColetor LerFluxo(JsonObject f) => new(
@@ -198,7 +235,9 @@ public sealed class ModulosHttp(IHttpClientFactory clientes, OpcoesDosModulosHtt
         f["falhasSeguidas"]?.GetValue<int>() ?? 0,
         Texto(f, "dataCoberta") is { } coberta ? DateOnly.ParseExact(coberta, "yyyy-MM-dd", CultureInfo.InvariantCulture) : null,
         Instante(f, "proximoVencimento"),
-        Texto(f, "motivo"));
+        Texto(f, "motivo"),
+        Texto(f, "fluxoId"),
+        Texto(f, "resourceId"));
 
     private static ChamadaMedida? LerChamada(JsonObject c) => Instante(c, "timestamp") is not { } quando ? null : new(
         Texto(c, "role"),

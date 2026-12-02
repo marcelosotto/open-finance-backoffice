@@ -16,5 +16,6 @@ Um afastamento da regra oficial do Open Finance Brasil só existe com ADR ([PR01
 | [010](ADR-010-telas-proprias-em-react.md) | Telas próprias em React, no formato do portal interno | Proposto (pedido do usuário) |
 | [011](ADR-011-configuracao-unificada-na-engenharia.md) | Configuração unificada na Engenharia: dois perfis | Aceito (pedido do produto) |
 | [012](ADR-012-resultado-da-coleta-pelo-coletor.md) | Resultado da coleta pelo Coletor enquanto o PCM não está ligado | Aceito (decisão do usuário) |
+| [013](ADR-013-payload-da-ultima-coleta-na-busca.md) | Payload da última coleta na busca do cliente | Aceito (decisão do dono do produto; pede a revisão da RN47 e do ADR-004 do Coletor) |
 
 Modelo: [template](template.md).

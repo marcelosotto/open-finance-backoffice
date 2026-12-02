@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Backoffice.Bff.Dominio.Busca;
 
 namespace Backoffice.Bff.Aplicacao.Busca;
@@ -46,6 +47,35 @@ public interface IModulosDaBusca
 
     /// <summary>Os nomes do cadastro de participantes (RN26); vazio se o PCM não responder.</summary>
     Task<IReadOnlyDictionary<string, string>> NomesDosBancos(QuemPede quem, CancellationToken cancelamento);
+
+    /// <summary>Os registros guardados da última coleta de um fluxo (<c>GET /api/v1/fluxos/registros</c> do Coletor, ADR-013).</summary>
+    Task<RespostaDosRegistros> Registros(string fluxoId, int limite, QuemPede quem, CancellationToken cancelamento);
+}
+
+/// <summary>Um registro guardado, como veio do banco, com a página da coleta em que veio.</summary>
+public sealed record RegistroGuardado(int Pagina, JsonNode? Registro);
+
+/// <summary>Os registros da última coleta de um fluxo, como o Coletor devolve.</summary>
+public sealed record RegistrosDoColetor(
+    string? ResourceId,
+    string? Fluxo,
+    DateTimeOffset? ColetadoEm,
+    int Total,
+    IReadOnlyList<RegistroGuardado> Registros);
+
+/// <summary>O que o Coletor respondeu ao pedido dos registros de um fluxo.</summary>
+public abstract record RespostaDosRegistros
+{
+    public sealed record Prontos(RegistrosDoColetor Registros) : RespostaDosRegistros;
+
+    /// <summary>404: o fluxo não existe no Coletor.</summary>
+    public sealed record FluxoInexistente : RespostaDosRegistros;
+
+    /// <summary>503: a base de transações está desligada neste ambiente (RN47 do Coletor).</summary>
+    public sealed record BaseDesligada : RespostaDosRegistros;
+
+    /// <summary>Fora do ar, demorou, corpo inválido ou outro erro.</summary>
+    public sealed record Indisponivel : RespostaDosRegistros;
 }
 
 /// <summary>A busca registrada por 24 horas (RN15).</summary>
@@ -62,7 +92,10 @@ public sealed record BuscaRegistrada(
     DateTimeOffset CriadaEm,
     DateTimeOffset ExpiraEm);
 
-/// <summary>Registro de acesso só de inserção (RN16).</summary>
+/// <summary>
+/// Registro de acesso só de inserção (RN16). <see cref="Acesso"/> diz o que foi visto: <c>busca</c>, o resultado, ou
+/// <c>registros</c>, o payload da última coleta de um fluxo (ADR-013), com o <see cref="FluxoId"/>.
+/// </summary>
 public sealed record RegistroDeAcesso(
     string Usuario,
     string Perfil,
@@ -70,7 +103,13 @@ public sealed record RegistroDeAcesso(
     IReadOnlyList<PseudonimoDaBusca> Pseudonimos,
     string BuscaId,
     int Resultados,
-    DateTimeOffset Em);
+    DateTimeOffset Em,
+    string Acesso = RegistroDeAcesso.DaBusca,
+    string? FluxoId = null)
+{
+    public const string DaBusca = "busca";
+    public const string DosRegistros = "registros";
+}
 
 public interface IRepositorioDaBusca
 {

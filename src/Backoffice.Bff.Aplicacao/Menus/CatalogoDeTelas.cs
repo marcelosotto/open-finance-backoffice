@@ -34,7 +34,7 @@ public static class CatalogoDeTelas
     public static IReadOnlyList<Tela> Telas { get; } =
     [
         T("T01", "Busca do cliente", "atendimento", fazer: ["buscarCliente"]),
-        T("T02", "Resultado do cliente", "atendimento", ver: ["obterBusca"]),
+        T("T02", "Resultado do cliente", "atendimento", ver: ["obterBusca", "obterRegistrosDoFluxo"]),
         T("T03", "Escalar para Engenharia", "atendimento", fazer: ["escalarParaEngenharia"]),
         T("T05", "Caso", "atendimento", ver: ["obterCaso"]),
         T("T06", "Chamadas da busca", "atendimento", ver: ["listarChamadasDaBusca"]),

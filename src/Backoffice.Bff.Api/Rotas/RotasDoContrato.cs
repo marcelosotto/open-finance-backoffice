@@ -26,6 +26,7 @@ internal static class RotasDoContrato
         ["obterEu"] = ObterEu,
         ["buscarCliente"] = RotasDaBusca.Buscar,
         ["obterBusca"] = RotasDaBusca.Reabrir,
+        ["obterRegistrosDoFluxo"] = RotasDaBusca.Registros,
         ["obterSituacaoDaPlataforma"] = RotasDaColeta.Situacao,
         ["obterSaudeDoColetor"] = RotasDaColeta.SaudeDoColetor,
         ["listarFluxosComAtencao"] = RotasDaColeta.Fluxos,
