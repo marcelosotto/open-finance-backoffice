@@ -280,7 +280,8 @@ services:
 
   # Perfil "coletor": o Validador MQD de verdade, montado do repositório dele ao lado deste (../open-finance-mqd), no
   # lugar do ingestor falso do Coletor e do dublê "mqd". A mesma imagem sobe os três papéis. Reaproveita o Redpanda e o
-  # ClickHouse do Coletor, com os tópicos mqd.* e o banco mqd. Token e chaves são os fictícios do local.
+  # ClickHouse do Coletor, com os tópicos mqd.* e o banco mqd, e o Redis do Coletor, no banco 1 com o prefixo mqd:.
+  # Token e chaves são os fictícios do local.
   mqd-ingestor:
     profiles: ["coletor"]
     build: ../open-finance-mqd
@@ -294,6 +295,9 @@ services:
       Mqd__ClickHouse__Usuario: coletor
       Mqd__ClickHouse__Senha: coletor-local
       Mqd__ClickHouse__Banco: mqd
+      # Idempotência e cota de amostras no Redis do Coletor, num banco e com prefixo próprios (spec 005 do MQD).
+      Mqd__Redis__Conexao: coletor-redis:6379,defaultDatabase=1
+      Mqd__Redis__Prefixo: "mqd:"
     mem_limit: 512m
     depends_on:
       coletor-redpanda:
@@ -315,6 +319,8 @@ services:
       mqd-ingestor:
         condition: service_healthy
       coletor-clickhouse:
+        condition: service_healthy
+      coletor-redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "dotnet", "Mqd.Host.dll", "--verificar", "http://localhost:8080/saude/vivo"]
