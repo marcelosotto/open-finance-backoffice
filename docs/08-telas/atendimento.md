@@ -95,6 +95,7 @@ Perfis: `atendimento` e `engenharia` ([matriz](../01-requisitos/matriz-de-permis
 | Tabela do banco | "Trouxe": Produto, Última coleta, Dados até e Situação. "Levou": Produto e Situação. A situação curta vem do BFF (`situacao`, [catálogo](catalogo-de-frases.md#situacao-curta)); a última coleta e os dados até vêm do resumo das coletas do produto (`coleta`), com "—" quando o Coletor não busca o produto. A cor só aparece no produto que não está verde | [RN19](../01-requisitos/regras-de-negocio.md#rn19), [RN24](../01-requisitos/regras-de-negocio.md#rn24) |
 | Frase do problema | Só no produto que não está verde: a frase do motivo (o pior fato, sem `{quando}`), numa linha abaixo do produto. No verde, a tabela já diz tudo | [RN22](../01-requisitos/regras-de-negocio.md#rn22) |
 | Sem coleta | O produto verde só autorizado, que o Coletor não busca (FR-02 e `coleta` nula), fica na tabela depois dos coletados, com "—" na última coleta e nos dados até e a situação "Sem coleta" em cinza, sem a cor do verde. O selo do banco avalia só os outros produtos; com todos sem coleta, o selo diz "Sem coleta" no lugar de "Tudo certo" | [RN19](../01-requisitos/regras-de-negocio.md#rn19) |
+| Detalhe do recurso | Clicar no produto abre os recursos dele (`recursos`: o `resourceId`, o tipo e o status) e, em cada recurso, os fluxos com o nome, a última coleta, se deu certo e os dados até. O fluxo com `temPayload` abre o payload da última coleta (`GET /v1/atendimento/buscas/{buscaId}/registros?fluxoId=`), com a quantidade guardada (`total`) e a mostrada (`mostrados`), um registro por item, como veio do banco | [RN25a](../01-requisitos/regras-de-negocio.md#rn25a), [ADR-013](../05-adr/ADR-013-payload-da-ultima-coleta-na-busca.md) |
 | O que dizer | Texto `OD-nn` com botão "Copiar" | [RN25](../01-requisitos/regras-de-negocio.md#rn25) |
 | O que aconteceu | Até 50 frases, do mais novo para o mais antigo; "Ver mais" | [RN23](../01-requisitos/regras-de-negocio.md#rn23) |
 | Botões | "Nova busca" e "Escalar para Engenharia" | [RN28](../01-requisitos/regras-de-negocio.md#rn28) |
@@ -113,12 +114,14 @@ O resumo das coletas junta os fluxos do produto: a coleta mais recente, a menor 
 
 Exemplo da frase da última coleta, no Banco Timeout: "✓ Conta — Buscamos as transações de Conta no Banco Timeout e deu tudo certo. Os dados estão atualizados até 01/12/2026." Com falha: "! Cartão de crédito — O Banco Beta estava com problema e não entregou os dados de Cartão de crédito. Já são 3 falhas seguidas. A próxima tentativa é hoje às 09:30."
 
-O PCM e o MQD só entram na busca pelo que já mostravam. O ClickHouse do Coletor, que guarda as transações para a Engenharia, não entra nesta tela.
+O PCM e o MQD só entram na busca pelo que já mostravam. A base de transações do Coletor entra só no detalhe do recurso, pelo payload da última coleta de um fluxo da busca ([ADR-013](../05-adr/ADR-013-payload-da-ultima-coleta-na-busca.md)).
 
 **Estados:**
 - **Nada encontrado:** "Não encontramos nada do Open Finance para este cliente nos últimos 30 dias." + texto OD-10 + botão "Buscar por outro dado".
 - **Parcial:** faixa amarela "Parte das informações está indisponível agora. O que aparece abaixo pode estar incompleto." Itens afetados em cinza ([RN14](../01-requisitos/regras-de-negocio.md#rn14)).
 - **Busca vencida:** "Esta busca venceu. Faça a busca de novo."
+- **Payload indisponível neste ambiente:** "O dado bruto não está disponível neste ambiente." (base de transações do Coletor desligada; em produção, até o jurídico responder a Q12 do Coletor). O resto do resultado continua na tela.
+- **Fluxo sem registros:** o fluxo que não é de lista (saldos, limites, dados) vem com `temPayload` falso e não abre o payload; um fluxo de lista sem coleta guardada mostra a lista vazia.
 
 ## <a id="t03"></a>T03 — Escalar para Engenharia
 Janela sobre o resultado.

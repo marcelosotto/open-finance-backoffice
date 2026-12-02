@@ -18,9 +18,9 @@ public sealed class ExtensoesDoContratoTestes
     private static readonly ContratoDoBff Contrato = LeitorDoContrato.LerEmbutido();
 
     [Fact]
-    public void Le_as_69_operacoes_do_contrato()
+    public void Le_as_70_operacoes_do_contrato()
     {
-        Assert.Equal(69, Contrato.Operacoes.Count);
+        Assert.Equal(70, Contrato.Operacoes.Count);
         var eu = Contrato.PorOperationId["obterEu"];
         Assert.True(eu.SemCorte);
         Assert.Equal(Perfis.Todos, eu.Perfis.Order());

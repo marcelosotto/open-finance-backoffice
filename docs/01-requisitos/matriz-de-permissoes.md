@@ -33,6 +33,7 @@ Todo campo de resposta do BFF tem uma classe, marcada no contrato com `x-classe`
 |---|---|---|---|---|
 | [T01 Busca do cliente](../08-telas/atendimento.md#t01) | Buscar por CPF/CNPJ, consentimento, protocolo ou conta | `POST /v1/atendimento/buscas` | Fazer | Fazer |
 | [T02 Resultado do cliente](../08-telas/atendimento.md#t02) | Ver semáforo, linha do tempo e "o que dizer ao cliente" | `GET /v1/atendimento/buscas/{buscaId}` | Ver | Ver |
+| [T02 Resultado do cliente](../08-telas/atendimento.md#t02) | Ver os recursos do produto e o payload da última coleta de um fluxo ([ADR-013](../05-adr/ADR-013-payload-da-ultima-coleta-na-busca.md)) | `GET /v1/atendimento/buscas/{buscaId}/registros` | Ver | Ver |
 | [T03 Escalar para Engenharia](../08-telas/atendimento.md#t03) | Guardar o caso e receber o código e o texto para copiar | `POST /v1/atendimento/buscas/{buscaId}/escalacoes` | Fazer | Fazer |
 
 ## Detalhe da Engenharia

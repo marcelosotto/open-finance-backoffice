@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Backoffice.Bff.Api.Erros;
 using Backoffice.Bff.Api.Identidade;
@@ -36,7 +37,24 @@ internal sealed record SecaoDto(string Direcao, IReadOnlyList<BancoDto> Bancos);
 
 internal sealed record BancoDto(string Banco, string OrganisationId, string Cor, IReadOnlyList<ProdutoDto> Produtos);
 
-internal sealed record ProdutoDto(string Produto, string? Familia, string Cor, FraseDto? Motivo, string Situacao, ColetaDto? Coleta);
+internal sealed record ProdutoDto(string Produto, string? Familia, string Cor, FraseDto? Motivo, string Situacao, ColetaDto? Coleta, IReadOnlyList<RecursoDto> Recursos);
+
+internal sealed record RecursoDto(string ResourceId, string? Tipo, string? Status, IReadOnlyList<FluxoDoRecursoDto> Fluxos);
+
+internal sealed record FluxoDoRecursoDto(string FluxoId, string Fluxo, string Nome, string? UltimaColetaEm, bool? DeuCerto, string? DadosAte, bool TemPayload);
+
+/// <summary>A resposta <c>RegistrosDoFluxo</c> do contrato: o payload da última coleta (ADR-013).</summary>
+internal sealed record RegistrosDoFluxoDto(
+    string FluxoId,
+    string? ResourceId,
+    string Fluxo,
+    string Nome,
+    string? ColetadoEm,
+    int Total,
+    int Mostrados,
+    IReadOnlyList<RegistroDto> Registros);
+
+internal sealed record RegistroDto(int Pagina, JsonNode? Registro);
 
 internal sealed record ColetaDto(string UltimaColetaEm, string? DadosAte, bool DeuCerto, int FalhasSeguidas, string? ProximaTentativa);
 
@@ -52,7 +70,10 @@ internal sealed record OQueDizerDto(string Codigo, string Texto);
 
 internal sealed record AvisoDto(string Modulo, string Texto);
 
-/// <summary><c>POST /v1/atendimento/buscas</c> e <c>GET /v1/atendimento/buscas/{buscaId}</c> (UC02, UC03).</summary>
+/// <summary>
+/// <c>POST /v1/atendimento/buscas</c>, <c>GET /v1/atendimento/buscas/{buscaId}</c> (UC02, UC03) e
+/// <c>GET /v1/atendimento/buscas/{buscaId}/registros</c> (ADR-013).
+/// </summary>
 internal static class RotasDaBusca
 {
     public const string TextoDoAviso = "Parte das informações está indisponível agora.";
@@ -93,6 +114,44 @@ internal static class RotasDaBusca
         return Responder(contexto, await busca.Reabrir(buscaId, Quem(contexto), contexto.RequestAborted).ConfigureAwait(false));
     }
 
+    /// <summary><c>GET /v1/atendimento/buscas/{buscaId}/registros</c>: o payload da última coleta de um fluxo da busca (ADR-013).</summary>
+    public static async Task<object> Registros(HttpContext contexto)
+    {
+        var buscaId = contexto.GetRouteValue("buscaId")?.ToString() ?? string.Empty;
+        var consulta = contexto.Request.Query;
+        string? fluxoId = consulta["fluxoId"];
+        string? textoDoLimite = consulta["limite"];
+        int? limite = null;
+        if (!string.IsNullOrEmpty(textoDoLimite))
+        {
+            // Um limite que não é número cai na mesma frase do limite fora da faixa.
+            limite = int.TryParse(textoDoLimite, NumberStyles.None, CultureInfo.InvariantCulture, out var valor) ? valor : 0;
+        }
+
+        var busca = contexto.RequestServices.GetRequiredService<BuscaDoCliente>();
+        var desfecho = await busca.Registros(buscaId, fluxoId, limite, Quem(contexto), contexto.RequestAborted).ConfigureAwait(false);
+        return desfecho switch
+        {
+            DesfechoDosRegistros.Prontos pronto => new RespostaDoBff(Dto(pronto.Registros)),
+            DesfechoDosRegistros.Invalido invalido => Problemas.Invalido(contexto, "Confira o fluxo e o limite.",
+                invalido.Erros.Select(e => new ErroDoProblema(e.Campo, e.Mensagem))),
+            DesfechoDosRegistros.Vencida => Problemas.BuscaVencida(contexto),
+            DesfechoDosRegistros.NaoEncontrado => Problemas.NaoEncontrado(contexto),
+            DesfechoDosRegistros.SemDadoBruto => Problemas.SemDadoBruto(contexto),
+            _ => Problemas.ModuloIndisponivel(contexto),
+        };
+    }
+
+    private static RegistrosDoFluxoDto Dto(RegistrosDaBusca r) => new(
+        r.FluxoId,
+        r.ResourceId,
+        r.Fluxo,
+        r.Nome,
+        r.ColetadoEm is { } coletadoEm ? Data(coletadoEm) : null,
+        r.Total,
+        r.Registros.Count,
+        [.. r.Registros.Select(g => new RegistroDto(g.Pagina, g.Registro))]);
+
     private static QuemPede Quem(HttpContext contexto)
     {
         var usuario = ServicoDeIdentidade.Atual(contexto)!;
@@ -118,7 +177,8 @@ internal static class RotasDaBusca
         [.. r.Resultado.Secoes.Select(s => new SecaoDto(
             s.Direcao == Direcao.Trouxe ? "trouxe" : "levou",
             [.. s.Bancos.Select(b => new BancoDto(b.Banco, b.OrganisationId, CorDto(b.Cor)!, [.. b.Produtos.Select(p =>
-                new ProdutoDto(p.Produto, p.Familia, CorDto(p.Cor)!, p.Motivo is null ? null : Frase(p.Motivo), p.Situacao, Coleta(p.Coleta)))]))]))],
+                new ProdutoDto(p.Produto, p.Familia, CorDto(p.Cor)!, p.Motivo is null ? null : Frase(p.Motivo), p.Situacao, Coleta(p.Coleta),
+                    [.. p.Recursos.Select(Recurso)]))]))]))],
         [.. r.Resultado.LinhaDoTempo.Select(Frase)],
         r.Resultado.TemMais,
         new OQueDizerDto(r.Resultado.OQueDizer.Codigo, r.Resultado.OQueDizer.Texto),
@@ -131,6 +191,15 @@ internal static class RotasDaBusca
         c.DeuCerto,
         c.FalhasSeguidas,
         c.ProximaTentativa is { } proxima ? Data(proxima) : null);
+
+    private static RecursoDto Recurso(RecursoDoProduto r) => new(r.ResourceId, r.Tipo, r.Status, [.. r.Fluxos.Select(f => new FluxoDoRecursoDto(
+        f.FluxoId,
+        f.Fluxo,
+        f.Nome,
+        f.UltimaColetaEm is { } ultima ? Data(ultima) : null,
+        f.DeuCerto,
+        f.DadosAte?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        f.TemPayload))]);
 
     private static FraseDto Frase(FraseDoResultado f) => new(f.Codigo, f.Texto, Data(f.Quando), CorDto(f.Cor), f.Banco, f.Produto);
 

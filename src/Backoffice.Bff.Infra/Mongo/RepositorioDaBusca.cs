@@ -68,17 +68,23 @@ public sealed class RepositorioDaBusca(IMongoDatabase banco) : IRepositorioDaBus
     {
         ArgumentNullException.ThrowIfNull(acesso);
         await CriarIndices(cancelamento).ConfigureAwait(false);
-        await banco.GetCollection<BsonDocument>(Acessos).InsertOneAsync(new BsonDocument
+        var documento = new BsonDocument
         {
             ["usuario"] = acesso.Usuario,
             ["perfil"] = acesso.Perfil,
-            ["tipo"] = "busca",
+            ["tipo"] = acesso.Acesso,
             ["tipoDeCriterio"] = Criterios.Codigo(acesso.Tipo),
             ["pseudonimos"] = Pseudonimos(acesso.Pseudonimos),
             ["buscaId"] = acesso.BuscaId,
             ["resultados"] = acesso.Resultados,
             ["em"] = acesso.Em.UtcDateTime,
-        }, cancellationToken: cancelamento).ConfigureAwait(false);
+        };
+        if (acesso.FluxoId is not null)
+        {
+            documento["fluxoId"] = acesso.FluxoId;
+        }
+
+        await banco.GetCollection<BsonDocument>(Acessos).InsertOneAsync(documento, cancellationToken: cancelamento).ConfigureAwait(false);
     }
 
     public async Task<(int Quantidade, DateTimeOffset? MaisAntiga)> BuscasDesde(string usuario, DateTimeOffset desde, CancellationToken cancelamento)

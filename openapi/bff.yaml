@@ -152,6 +152,52 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
         '404': { $ref: '#/components/responses/BuscaVencida' }
 
+  /v1/atendimento/buscas/{buscaId}/registros:
+    get:
+      tags: [Atendimento]
+      operationId: obterRegistrosDoFluxo
+      summary: Payload da última coleta de um fluxo de um recurso da busca (T02, ADR-013)
+      description: |
+        Reabre a busca registrada (as mesmas regras de `GET /v1/atendimento/buscas/{buscaId}`) e confere no Coletor,
+        pelos critérios guardados, que o `fluxoId` é de um consentimento da busca (na busca por conta, do produto
+        Conta). Fora dela, 404: assim não se lê o payload de um cliente que não foi buscado. Depois pede ao Coletor
+        os registros guardados da última coleta e registra o acesso (RN16, com `resultados` = `total`).
+        Só os fluxos de lista (`transacoes`, `faturas`, `pagamentos`, `eventos`) têm registros; os outros vêm com
+        `registros: []`. Onde a base de transações do Coletor está desligada (produção, até o jurídico responder a
+        Q12 do Coletor), 503 com "O dado bruto não está disponível neste ambiente.". O BFF não escreve o payload em log.
+      x-perfis: [atendimento, engenharia]
+      x-rota-no-modulo: ['coletor POST /api/v1/consentimentos/consultas', 'pcm POST /api/v1/chamadas/consultas', 'coletor GET /api/v1/fluxos/registros']
+      parameters:
+        - $ref: '#/components/parameters/BuscaId'
+        - name: fluxoId
+          in: query
+          required: true
+          description: O `fluxoId` de um fluxo de `recursos[].fluxos[]` do resultado da busca.
+          schema: { type: string, examples: ['org:cartao:hml-p-r100x0:faturas'] }
+        - name: limite
+          in: query
+          description: Quantos registros trazer, do mais novo para o mais antigo da última coleta.
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Os registros da última coleta do fluxo, como vieram do banco
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistrosDoFluxo' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404':
+          description: '"Esta busca venceu. Faça a busca de novo." (RN15), ou o fluxo não é da busca ("Não encontramos o que você pediu.")'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '503':
+          description: 'Base de transações desligada: "O dado bruto não está disponível neste ambiente." (`urn:backoffice:sem-dado-bruto`). Coletor fora do ar: o módulo indisponível (`urn:backoffice:modulo-indisponivel`).'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+
   /v1/atendimento/buscas/{buscaId}/escalacoes:
     post:
       tags: [Atendimento]
@@ -2139,6 +2185,33 @@ components:
                               deuCerto: { type: boolean, description: A última coleta de todos os fluxos deu certo, x-classe: cliente }
                               falhasSeguidas: { type: integer, minimum: 0, description: A maior sequência de falhas entre os fluxos, x-classe: cliente }
                               proximaTentativa: { type: [string, 'null'], format: date-time, description: A próxima tentativa mais cedo de um fluxo que falhou, x-classe: cliente }
+                          recursos:
+                            type: array
+                            description: |
+                              Os recursos do produto no banco (ADR-013): os `resourceId` distintos dos fluxos da família do produto
+                              nos consentimentos do banco, por `resourceId`, com o tipo e o status de `recursos[]` do mesmo
+                              consentimento. Sempre presente; vazio no produto só autorizado ("Sem coleta") e na seção "levou".
+                            x-classe: cliente
+                            items:
+                              type: object
+                              properties:
+                                resourceId: { type: string, examples: [hml-p-r100x0], x-classe: cliente }
+                                tipo: { type: [string, 'null'], examples: [CREDIT_CARD_ACCOUNT], description: O type do recurso no consentimento, se o Coletor mandar, x-classe: cliente }
+                                status: { type: [string, 'null'], examples: [AVAILABLE], x-classe: cliente }
+                                fluxos:
+                                  type: array
+                                  description: Os fluxos do recurso, na ordem do catálogo (transações, faturas, pagamentos, eventos, saldos, limites, dados, parcelas, garantias, recursos) e, depois, pelo código.
+                                  x-classe: cliente
+                                  items:
+                                    type: object
+                                    properties:
+                                      fluxoId: { type: string, examples: ['org:cartao:hml-p-r100x0:faturas'], x-classe: cliente }
+                                      fluxo: { type: string, examples: [faturas], description: O código do fluxo no Coletor, x-classe: cliente }
+                                      nome: { type: string, examples: [Faturas], description: O nome do fluxo para a tela; um código desconhecido vem como veio, x-classe: cliente }
+                                      ultimaColetaEm: { type: [string, 'null'], format: date-time, x-classe: cliente }
+                                      deuCerto: { type: [boolean, 'null'], description: A última coleta do fluxo deu certo; nulo se nunca coletou, x-classe: cliente }
+                                      dadosAte: { type: [string, 'null'], format: date, x-classe: cliente }
+                                      temPayload: { type: boolean, description: 'Verdadeiro só para transacoes, faturas, pagamentos e eventos: os fluxos com registros guardados', x-classe: cliente }
         linhaDoTempo: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/Frase' }, x-classe: cliente }
         temMais: { type: boolean, x-classe: cliente }
         oQueDizer:
@@ -2149,6 +2222,26 @@ components:
             texto: { type: string, x-classe: cliente }
         versaoDoCatalogo: { type: string, x-classe: cliente }
         avisos: { type: array, items: { $ref: '#/components/schemas/Aviso' }, x-classe: cliente }
+
+    RegistrosDoFluxo:
+      type: object
+      description: O payload da última coleta de um fluxo (ADR-013). `mostrados` é o tamanho de `registros`, até o `limite`.
+      properties:
+        fluxoId: { type: string, examples: ['org:cartao:hml-p-r100x0:faturas'], x-classe: cliente }
+        resourceId: { type: string, examples: [hml-p-r100x0], x-classe: cliente }
+        fluxo: { type: string, examples: [faturas], x-classe: cliente }
+        nome: { type: string, examples: [Faturas], x-classe: cliente }
+        coletadoEm: { type: [string, 'null'], format: date-time, description: Quando a última coleta guardou os registros; nulo sem registro, x-classe: cliente }
+        total: { type: integer, minimum: 0, description: Quantos registros a última coleta guardou, x-classe: cliente }
+        mostrados: { type: integer, minimum: 0, x-classe: cliente }
+        registros:
+          type: array
+          x-classe: cliente
+          items:
+            type: object
+            properties:
+              pagina: { type: integer, minimum: 1, description: A página da coleta em que o registro veio, x-classe: cliente }
+              registro: { type: object, description: O objeto JSON como veio do banco, x-classe: cliente }
 
     NovaEscalacao:
       type: object

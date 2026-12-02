@@ -21,7 +21,8 @@ public sealed record ConsentimentoDoColetor(
     IReadOnlyList<RecursoDoColetor> Recursos,
     IReadOnlyList<FluxoDoColetor> Fluxos);
 
-public sealed record RecursoDoColetor(string? Tipo, string? Status);
+/// <summary>Um recurso do consentimento (C-04): o <c>type</c> e o <c>status</c> oficiais e o <c>resourceId</c>.</summary>
+public sealed record RecursoDoColetor(string? Tipo, string? Status, string? ResourceId = null);
 
 /// <summary>
 /// Um fluxo do consentimento, com o resultado da última coleta (C-04). <see cref="Familia"/> já vem com o nome oficial
@@ -39,7 +40,9 @@ public sealed record FluxoDoColetor(
     int FalhasSeguidas = 0,
     DateOnly? DataCoberta = null,
     DateTimeOffset? ProximoVencimento = null,
-    string? Motivo = null);
+    string? Motivo = null,
+    string? FluxoId = null,
+    string? ResourceId = null);
 
 /// <summary>Uma chamada medida pelo Validador PCM (P-02).</summary>
 public sealed record ChamadaMedida(
@@ -76,7 +79,11 @@ public sealed record FraseDoResultado(string Codigo, string Texto, DateTimeOffse
 /// O produto no banco, com a situação curta da tabela da T02 e, quando o Coletor busca o produto, o resumo das coletas
 /// dele.
 /// </summary>
-public sealed record ProdutoDoResultado(string Produto, string? Familia, Cor Cor, FraseDoResultado? Motivo, string Situacao, ColetaDoProduto? Coleta = null);
+public sealed record ProdutoDoResultado(string Produto, string? Familia, Cor Cor, FraseDoResultado? Motivo, string Situacao, ColetaDoProduto? Coleta = null)
+{
+    /// <summary>Os recursos do produto no banco, com os fluxos de cada um (T02, detalhe do recurso). Vazio sem fluxo no Coletor.</summary>
+    public IReadOnlyList<RecursoDoProduto> Recursos { get; init; } = [];
+}
 
 /// <summary>
 /// O resumo das coletas de um produto, juntando os fluxos dele: a coleta mais recente, a menor data coberta
@@ -145,7 +152,8 @@ public static class MontadorDoResultado
             .OrderBy(g => g.Key)
             .Select(direcao => new SecaoDoResultado(direcao.Key, [.. direcao
                 .GroupBy(f => f.OrganisationId)
-                .Select(banco => MontarBanco(banco.Key, nomes(banco.Key), [.. banco], agora, limites, faltaModulo))
+                .Select(banco => MontarBanco(banco.Key, nomes(banco.Key), [.. banco], agora, limites, faltaModulo,
+                    direcao.Key == Direcao.Trouxe ? [.. dados.Consentimentos.Where(c => c.OrganisationId == banco.Key)] : []))
                 .OrderByDescending(b => b.Cor)
                 .ThenBy(b => b.Banco, StringComparer.Ordinal)]))
             .ToList();
@@ -422,11 +430,12 @@ public static class MontadorDoResultado
 
     private static readonly HashSet<string> AmarelosDiretos = new(StringComparer.Ordinal) { "FR-12", "FR-13", "FR-14", "FR-42", "FR-43" };
 
-    private static BancoDoResultado MontarBanco(string organisationId, string nome, List<Fato> fatos, DateTimeOffset agora, LimitesDoSemaforo limites, bool faltaModulo)
+    private static BancoDoResultado MontarBanco(string organisationId, string nome, List<Fato> fatos, DateTimeOffset agora, LimitesDoSemaforo limites,
+        bool faltaModulo, List<ConsentimentoDoColetor> consentimentos)
     {
         var produtos = fatos
             .GroupBy(f => f.Produto)
-            .Select(p => MontarProduto(p.Key, nome, [.. p], agora, limites, faltaModulo))
+            .Select(p => MontarProduto(p.Key, nome, [.. p], agora, limites, faltaModulo) with { Recursos = RecursosDoProduto.Montar(p.Key, consentimentos) })
             .OrderBy(p => p.Produto, StringComparer.Ordinal)
             .ToList();
         return new BancoDoResultado(nome, organisationId, produtos.Max(p => p.Cor), produtos);

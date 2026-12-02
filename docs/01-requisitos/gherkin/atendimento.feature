@@ -114,6 +114,53 @@ Funcionalidade: Atendimento ao cliente
     Quando Bruna abre o resultado
     Então a linha do tempo deve ter uma só frase que diz que "demorou demais para responder"
 
+  # T02, RN16, ADR-013
+  Cenário: Recursos do produto e o payload da última coleta
+    Dado que a última coleta das faturas do cartão "hml-p-r100x0" no Banco Alfa guardou 3 registros
+    Quando Bruna abre o resultado
+    Então o "Cartão de crédito" do "Banco Alfa" deve mostrar o recurso "hml-p-r100x0" com o fluxo "Faturas", que tem payload
+    Quando Bruna abre o payload das faturas do recurso "hml-p-r100x0"
+    Então ela deve ver os 3 registros da última coleta, como vieram do banco
+    E deve ficar registrado o acesso ao payload das faturas, com 3 resultados
+    E nenhum log do BFF deve conter o payload
+
+  # ADR-013: só o payload de um fluxo da busca
+  Cenário: Payload de um fluxo que não é da busca
+    Dado que a última coleta das faturas do cartão "hml-p-r100x0" no Banco Alfa guardou 3 registros
+    Quando Bruna abre o resultado
+    E Bruna pede o payload de um fluxo que não é desta busca
+    Então a resposta deve ser 404 com "Não encontramos o que você pediu."
+    E o BFF não deve ter pedido os registros ao Coletor
+
+  # ADR-013, RN15
+  Cenário: Payload de uma busca vencida
+    Dado que a última coleta das faturas do cartão "hml-p-r100x0" no Banco Alfa guardou 3 registros
+    E uma busca registrada há 25 horas, sem escalar
+    Quando Bruna abre o payload das faturas do recurso "hml-p-r100x0"
+    Então a resposta deve ser 404 com "Esta busca venceu. Faça a busca de novo."
+
+  # ADR-013, RN47 do Coletor: a base de transações fica desligada em produção até o jurídico responder
+  Cenário: Base de transações desligada
+    Dado que a última coleta das faturas do cartão "hml-p-r100x0" no Banco Alfa guardou 3 registros
+    E que a base de transações do Coletor está desligada
+    Quando Bruna abre o resultado
+    E Bruna abre o payload das faturas do recurso "hml-p-r100x0"
+    Então a resposta deve ser 503 com "O dado bruto não está disponível neste ambiente."
+
+  # ADR-013, RN14
+  Cenário: Coletor não responde ao pedido do payload
+    Dado que a última coleta das faturas do cartão "hml-p-r100x0" no Banco Alfa guardou 3 registros
+    E que o Coletor falha ao devolver os registros
+    Quando Bruna abre o resultado
+    E Bruna abre o payload das faturas do recurso "hml-p-r100x0"
+    Então a resposta deve ser 503 com "Não conseguimos carregar esta tela agora. Tente de novo em alguns minutos."
+
+  # ADR-013
+  Cenário: Pedido do payload com limite fora da faixa
+    Quando Bruna abre o resultado
+    E Bruna pede o payload com o limite 500
+    Então a resposta deve ser 422 com "Confira o fluxo e o limite."
+
   # RN18
   Cenário: Dados que o cliente levou para outro banco
     Dado que o Banco Gama buscou na instituição os dados de conta do cliente

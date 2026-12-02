@@ -11,7 +11,7 @@ Fontes: a documentação de cada módulo, nos commits de [M01 a M04](../00-visao
 |---|---|---|---|
 | Validador MQD | `openapi/validador-mqd.yaml` (commits `6e03070` e `92de47d`) | [M-01](#m-01) a [M-15](#m-15): **aceitos, com ajustes** | Grava `documentHash`, `accountHash`, `hmacKeyVersion`, `consentId` e a posição no log em `validacoes`, atrás de chave de implantação até o jurídico. Corpo mascarado e bruto pelo `fapiInteractionId` |
 | Validador PCM | `openapi/validador-pcm.yaml` (commit `30ca249`) | [P-01](#p-01) a [P-10](#p-10): **aceitos, com ajustes** | Grava `account_hash`, `family` e `source` em `eventos_medicao`, com índice em `document_hash`, `account_hash` e `consent_id` |
-| Coletor | `openapi/coletor-operacao.yaml` (commit `34658d4`) | [C-01](#c-01) a [C-10](#c-10): **aceitos, com ajustes** | `accountHash` no contrato de envio 0.5.0 (só Contas). Pacote `OpenFinance.Coletor.Pseudonimo`. `rejection` no consentimento, referência do certificado e `ativa` nas transmissoras. Alertas nos três níveis |
+| Coletor | `openapi/coletor-operacao.yaml` (commit `34658d4`) | [C-01](#c-01) a [C-10](#c-10): **aceitos, com ajustes**; [C-11](#c-11) pedido | `accountHash` no contrato de envio 0.5.0 (só Contas). Pacote `OpenFinance.Coletor.Pseudonimo`. `rejection` no consentimento, referência do certificado e `ativa` nas transmissoras. Alertas nos três níveis |
 | Simulador | Administração na porta 8081, pronta (specs 001 a 010) | [S-01](#s-01) a [S-08](#s-08) | Nada obrigatório no local. Para homologação: aceitar só o BFF na administração, OpenAPI 3.1 e `If-Match` |
 
 ## <a id="respostas-dos-modulos"></a>Respostas dos módulos
@@ -109,6 +109,7 @@ Base: API de operação do Coletor (C2 dele), sobre o MongoDB (`consentimentos`,
 | <a id="c-08"></a>C-08 | **Instituições e endpoints da coleta:** `GET /api/v1/transmissoras`, `GET /api/v1/transmissoras/{organisationId}`, `POST /api/v1/transmissoras` e `PATCH /api/v1/transmissoras/{organisationId}` (com `If-Match`): `nome`, `urlBase`, `qca`, `referenciaDoCertificado` e `ativa`. **Não há `DELETE`:** tirar da coleta é `ativa = false`. Referência de certificado que não existe no cofre responde 422. | `TRANSMISSORA` | T33 |
 | <a id="c-09"></a>C-09 | **Alertas nos três níveis da plataforma.** **Resposta:** aceito; crítica → vermelho, alta → amarelo, média → informativo. Os destinos ficam na seção `destinos-de-alerta` de `GET` e `PUT /api/v1/configuracao/{secao}`, só com referências. | Guia de operação dele | T50 |
 | <a id="c-10"></a>C-10 | `GET /api/v1/alertas?estado=&nivel=&cursor=`. | Guia de operação dele | T30 |
+| <a id="c-11"></a>C-11 | **Pedido novo (detalhe do recurso, [ADR-013](../05-adr/ADR-013-payload-da-ultima-coleta-na-busca.md)):** `GET /api/v1/fluxos/registros?id={fluxoId}&limite={n}` (limite 1 a 200, padrão 50), com a autenticação e os cabeçalhos das outras rotas de `/api/v1`. Resposta: `fluxoId`, `transmissora`, `familia`, `fluxo`, `resourceId`, `coletadoEm`, `correlationId`, `total` e `registros[] { pagina, registro }`, com o registro como veio do banco. Só os fluxos de lista (`transacoes`, `faturas`, `pagamentos`, `eventos`) têm registros; os outros respondem 200 com `registros: []`. 404 fluxo inexistente; 503 base de transações desligada; 400 limite inválido. Na consulta C-04, o BFF passa a usar também o `resourceId` dos recursos e o `fluxoId` e o `resourceId` dos fluxos. | Base de transações (RN47 e ADR-004 dele, em revisão; Q12 dele) | T02 |
 
 ## Simulador
 Base: administração na porta 8081 (specs 001 a 010 dele), sem login, com o autor em `x-sim-autor` e erros em `{ "erros": [...] }`.
@@ -128,6 +129,7 @@ Base: administração na porta 8081 (specs 001 a 010 dele), sem login, com o aut
 | Tela ou fluxo do BFF | MQD | PCM | Coletor | Simulador |
 |---|---|---|---|---|
 | Busca do Atendimento e semáforo ([sequência 01](../03-design/sequencia/01-busca-do-atendimento.md)) | M-01, M-03, M-08 | P-01, P-02, P-08 | C-01 a C-04 | — |
+| Detalhe do recurso na T02 ([ADR-013](../05-adr/ADR-013-payload-da-ultima-coleta-na-busca.md)) | — | P-02 (só na busca pelo protocolo) | C-04, C-11 | — |
 | Detalhe da Engenharia | M-04 | P-03 | C-04 | — |
 | Corpo mascarado e bruto ([sequência 04](../03-design/sequencia/04-ver-corpo-bruto.md)) | M-02, M-05, M-06 | — | — | — |
 | Mudança auditada ([sequência 03](../03-design/sequencia/03-mudanca-auditada.md)) | M-12, M-13 | P-09 | C-07 a C-09 | S-01, S-03, S-05, S-07, S-08 |

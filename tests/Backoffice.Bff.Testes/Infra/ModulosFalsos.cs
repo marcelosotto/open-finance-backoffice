@@ -43,6 +43,15 @@ public sealed class ModulosFalsos
     /// <summary>O resumo dos fluxos por transmissora (C-05, C-06); nulo, o Coletor responde 503.</summary>
     public JsonObject? ResumoDosFluxos { get; set; }
 
+    /// <summary>Os registros guardados da última coleta, por <c>fluxoId</c> (<c>GET /api/v1/fluxos/registros</c>).</summary>
+    public Dictionary<string, JsonObject> Registros { get; } = [];
+
+    /// <summary>A base de transações do Coletor está desligada: 503 aos registros.</summary>
+    public bool BaseDeTransacoesDesligada { get; set; }
+
+    /// <summary>O Coletor responde 500 aos registros.</summary>
+    public bool RegistrosFalham { get; set; }
+
     /// <summary>O Coletor responde 503 à reativação de fluxos.</summary>
     public bool ReativacaoFora { get; set; }
 
@@ -149,6 +158,7 @@ public sealed class ModulosFalsos
                 // Como o Coletor: sem estado, todos; consentId e resourceId por igualdade.
                 ("coletor", "/api/v1/fluxos") => Pagina([.. modulos.Fluxos.Where(f =>
                     FiltrosDosFluxos.All(campo => consulta[campo] is not { } valor || f[campo]?.ToString() == valor))]),
+                ("coletor", "/api/v1/fluxos/registros") => RegistrosDoFluxo(consulta["id"], consulta["limite"]),
                 ("coletor", "/api/v1/fluxos/resumo") when modulos.ResumoDosFluxos is { } resumo => Resposta(HttpStatusCode.OK, (JsonObject)resumo.DeepClone()),
                 ("coletor", "/api/v1/fluxos/resumo") => Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }),
                 ("simulador", _) when modulos.SimuladorFora => Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }),
@@ -241,6 +251,30 @@ public sealed class ModulosFalsos
 
             itens[chave] = (valor, atual.Versao + 1);
             return ComVersao(HttpStatusCode.OK, valor, atual.Versao + 1);
+        }
+
+        /// <summary>Como o Coletor: 503 com a base de transações desligada, 404 sem o fluxo e até <c>limite</c> registros.</summary>
+        private HttpResponseMessage RegistrosDoFluxo(string? fluxoId, string? limite)
+        {
+            if (modulos.RegistrosFalham)
+            {
+                return Resposta(HttpStatusCode.InternalServerError, new JsonObject { ["status"] = 500 });
+            }
+
+            if (modulos.BaseDeTransacoesDesligada)
+            {
+                return Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 });
+            }
+
+            if (fluxoId is null || !modulos.Registros.TryGetValue(fluxoId, out var guardados))
+            {
+                return Resposta(HttpStatusCode.NotFound, new JsonObject { ["status"] = 404 });
+            }
+
+            var resposta = (JsonObject)guardados.DeepClone();
+            var quantos = int.Parse(limite ?? "50", System.Globalization.CultureInfo.InvariantCulture);
+            resposta["registros"] = new JsonArray([.. resposta["registros"]!.AsArray().Take(quantos).Select(r => r!.DeepClone())]);
+            return Resposta(HttpStatusCode.OK, resposta);
         }
 
         /// <summary>Como o Coletor (C-06): só reativa o que está em quarentena ou bloqueado; o resultado vem por fluxo.</summary>

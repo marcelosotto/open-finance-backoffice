@@ -28,6 +28,34 @@ public abstract record DesfechoDaBusca
     public sealed record Vencida : DesfechoDaBusca;
 }
 
+/// <summary>O payload da última coleta de um fluxo da busca (T02, ADR-013); <c>mostrados</c> é o tamanho de <see cref="Registros"/>.</summary>
+public sealed record RegistrosDaBusca(
+    string FluxoId,
+    string? ResourceId,
+    string Fluxo,
+    string Nome,
+    DateTimeOffset? ColetadoEm,
+    int Total,
+    IReadOnlyList<RegistroGuardado> Registros);
+
+/// <summary>Desfechos possíveis do pedido do payload de um fluxo da busca.</summary>
+public abstract record DesfechoDosRegistros
+{
+    public sealed record Prontos(RegistrosDaBusca Registros) : DesfechoDosRegistros;
+
+    public sealed record Invalido(IReadOnlyList<ErroDeCampo> Erros) : DesfechoDosRegistros;
+
+    public sealed record Vencida : DesfechoDosRegistros;
+
+    /// <summary>O fluxo não é de um consentimento da busca, ou não existe no Coletor.</summary>
+    public sealed record NaoEncontrado : DesfechoDosRegistros;
+
+    /// <summary>A base de transações do Coletor está desligada neste ambiente.</summary>
+    public sealed record SemDadoBruto : DesfechoDosRegistros;
+
+    public sealed record ModuloIndisponivel : DesfechoDosRegistros;
+}
+
 /// <summary>
 /// A busca do Atendimento (UC02, UC03, sequência 01): confere o critério, calcula o HMAC, consulta os módulos
 /// em paralelo, monta o resultado e registra a busca e o acesso.
@@ -42,6 +70,9 @@ public sealed class BuscaDoCliente(
     public const string ModuloColetor = "coletor";
     public const string ModuloPcm = "pcm";
     public const string ModuloMqd = "mqd";
+
+    public const int LimitePadraoDeRegistros = 50;
+    public const int LimiteMaximoDeRegistros = 200;
 
     private static readonly int[] Periodos = [7, 30, 90];
 
@@ -115,6 +146,104 @@ public sealed class BuscaDoCliente(
         }
 
         return new DesfechoDaBusca.Pronto(await Consultar(busca, agora, quem, cancelamento).ConfigureAwait(false));
+    }
+
+    /// <summary>
+    /// O payload da última coleta de um fluxo da busca (T02, ADR-013). Reabre a busca como <see cref="Reabrir"/>, confere
+    /// no Coletor que o fluxo é de um consentimento dela (e, na busca por conta, do produto Conta), pede os registros e
+    /// registra o acesso (RN16). O payload não vai para log.
+    /// </summary>
+    public async Task<DesfechoDosRegistros> Registros(string buscaId, string? fluxoId, int? limite, QuemPede quem, CancellationToken cancelamento)
+    {
+        ArgumentNullException.ThrowIfNull(quem);
+        var erros = new List<ErroDeCampo>();
+        if (string.IsNullOrWhiteSpace(fluxoId))
+        {
+            erros.Add(new("fluxoId", "Escolha um fluxo do recurso."));
+        }
+
+        if (limite is < 1 or > LimiteMaximoDeRegistros)
+        {
+            erros.Add(new("limite", $"Escolha de 1 a {LimiteMaximoDeRegistros} registros."));
+        }
+
+        if (erros.Count > 0)
+        {
+            return new DesfechoDosRegistros.Invalido(erros);
+        }
+
+        var agora = relogio.GetUtcNow();
+        var busca = await repositorio.Ler(buscaId, cancelamento).ConfigureAwait(false);
+        if (busca is null || busca.ExpiraEm <= agora)
+        {
+            return new DesfechoDosRegistros.Vencida();
+        }
+
+        var consentimentos = await ConsentimentosDaBusca(busca, agora, quem, cancelamento).ConfigureAwait(false);
+        if (consentimentos.Itens is not { } itens)
+        {
+            return new DesfechoDosRegistros.ModuloIndisponivel();
+        }
+
+        var fluxo = itens
+            .SelectMany(c => c.Fluxos)
+            .FirstOrDefault(f => f.FluxoId == fluxoId && (busca.Tipo != TipoDeCriterio.Conta || Produtos.DaFamilia(f.Familia) == Produtos.Conta));
+        if (fluxo is null)
+        {
+            return new DesfechoDosRegistros.NaoEncontrado();
+        }
+
+        var resposta = await modulos.Registros(fluxoId!, limite ?? LimitePadraoDeRegistros, quem, cancelamento).ConfigureAwait(false);
+        if (resposta is not RespostaDosRegistros.Prontos { Registros: var registros })
+        {
+            return resposta switch
+            {
+                RespostaDosRegistros.FluxoInexistente => new DesfechoDosRegistros.NaoEncontrado(),
+                RespostaDosRegistros.BaseDesligada => new DesfechoDosRegistros.SemDadoBruto(),
+                _ => new DesfechoDosRegistros.ModuloIndisponivel(),
+            };
+        }
+
+        await repositorio.RegistrarAcesso(new RegistroDeAcesso(
+            quem.Usuario,
+            quem.Perfil,
+            busca.Tipo,
+            [.. busca.DocumentHashes, .. busca.AccountHashes],
+            busca.BuscaId,
+            registros.Total,
+            agora,
+            RegistroDeAcesso.DosRegistros,
+            fluxoId), cancelamento).ConfigureAwait(false);
+        var codigo = registros.Fluxo ?? fluxo.Fluxo ?? string.Empty;
+        return new DesfechoDosRegistros.Prontos(new RegistrosDaBusca(
+            fluxoId!,
+            registros.ResourceId ?? fluxo.ResourceId,
+            codigo,
+            FluxosDoColetor.Nome(codigo),
+            registros.ColetadoEm,
+            registros.Total,
+            registros.Registros));
+    }
+
+    /// <summary>Os consentimentos da busca no Coletor; pelo protocolo, pelo <c>consentId</c> da chamada no PCM (sequência 01).</summary>
+    private async Task<RespostaDoModulo<ConsentimentoDoColetor>> ConsentimentosDaBusca(BuscaRegistrada busca, DateTimeOffset agora, QuemPede quem, CancellationToken cancelamento)
+    {
+        var criterio = new CriterioParaOsModulos(busca.DocumentHashes, busca.AccountHashes, busca.ConsentId, busca.FapiInteractionId);
+        if (busca.Tipo != TipoDeCriterio.Protocolo)
+        {
+            return await modulos.Consentimentos(criterio, quem, cancelamento).ConfigureAwait(false);
+        }
+
+        var chamadas = await modulos.Chamadas(criterio, agora.AddDays(-busca.PeriodoDias), agora, quem, cancelamento).ConfigureAwait(false);
+        if (chamadas.Itens is not { } itens)
+        {
+            return RespostaDoModulo.SemInformacao<ConsentimentoDoColetor>();
+        }
+
+        var consentId = itens.Select(c => c.ConsentId).FirstOrDefault(c => c is not null);
+        return consentId is null
+            ? new RespostaDoModulo<ConsentimentoDoColetor>([])
+            : await modulos.Consentimentos(new CriterioParaOsModulos([], [], consentId, null), quem, cancelamento).ConfigureAwait(false);
     }
 
     private async Task<ResultadoDoCliente> Consultar(BuscaRegistrada busca, DateTimeOffset agora, QuemPede quem, CancellationToken cancelamento)

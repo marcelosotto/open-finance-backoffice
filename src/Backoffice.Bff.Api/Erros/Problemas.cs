@@ -72,6 +72,10 @@ internal static class Problemas
     public static IResult ModuloIndisponivel(HttpContext contexto) => Criar(contexto, 503,
         "urn:backoffice:modulo-indisponivel", "Não conseguimos carregar esta tela agora. Tente de novo em alguns minutos.");
 
+    /// <summary>503 do payload da última coleta onde a base de transações do Coletor está desligada (ADR-013).</summary>
+    public static IResult SemDadoBruto(HttpContext contexto) => Criar(contexto, 503,
+        "urn:backoffice:sem-dado-bruto", "O dado bruto não está disponível neste ambiente.");
+
     /// <summary>404 das rotas do Simulador onde ele não existe (RN40).</summary>
     public static IResult SimuladorAusente(HttpContext contexto) => Criar(contexto, 404,
         "urn:backoffice:simulador-ausente", "O Simulador não existe neste ambiente.");
