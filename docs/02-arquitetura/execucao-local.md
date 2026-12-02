@@ -27,7 +27,7 @@ Depois, uma vez, a carga de dados ([`tools/carga-local.sh`](../../tools/carga-lo
 bash tools/carga-local.sh
 ```
 
-Ela cria quatro bancos simulados fictícios com perfis diferentes (Banco Alfa `estavel`, Banco Gama `lento`, Banco Beta `instavel`, Banco Delta `timeout`), um lote de 300 clientes com 2 consentimentos cada nesses bancos e o nome de cada banco no cadastro de transmissoras do Coletor (sem nome, a tela mostraria o `organisationId`). Pode rodar de novo: o que existe só é conferido; `CARGA_MAIS=1` cria outro lote e `CARGA_CLIENTES` muda o tamanho.
+Ela cria quatro bancos simulados fictícios com perfis diferentes (Banco Alfa `estavel`, Banco Gama `lento`, Banco Beta `instavel`, Banco Delta `timeout`), um lote de 300 clientes com 2 consentimentos cada nesses bancos e o nome de cada banco no cadastro de transmissoras do Coletor (sem nome, a tela mostraria o `organisationId`). Os bancos oferecem os 12 produtos do Simulador, e 60% dos clientes têm todos eles (perfil `carteira-completa`). A carga também liga no Coletor os fluxos de todas as famílias, quando a configuração gravada tem só parte deles: uma configuração de antes da API de operação 0.5.0 do Coletor tem só os 4 fluxos de Conta, Cartão e Empréstimo. Pode rodar de novo: o que existe só é conferido; `CARGA_MAIS=1` cria outro lote e `CARGA_CLIENTES` muda o tamanho.
 
 O Coletor relê a lista de consentimentos a cada minuto enquanto a base dele está vazia e, depois, de hora em hora. Em poucos minutos o portal (`http://localhost:5173`, perfil `engenharia`) mostra a coleta no **T00** (situação) e no **T30** (saúde do Coletor), banco a banco. Para ver a coleta reagir, mude o perfil de um banco no **T41** (Simulador) ou ligue uma anomalia: o Coletor sente na rodada seguinte.
 

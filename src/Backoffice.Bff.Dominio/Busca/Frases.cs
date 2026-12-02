@@ -64,6 +64,15 @@ public static class Produtos
         ["contas"] = "accounts",
         ["cartao"] = "credit-cards-accounts",
         ["emprestimo"] = "loans",
+        ["financiamento"] = "financings",
+        ["adiantamento_a_depositantes"] = "unarranged-accounts-overdraft",
+        ["direitos_creditorios"] = "invoice-financings",
+        ["cambio"] = "exchanges",
+        ["renda_fixa_bancaria"] = "bank-fixed-incomes",
+        ["renda_fixa_credito"] = "credit-fixed-incomes",
+        ["renda_variavel"] = "variable-incomes",
+        ["tesouro_direto"] = "treasure-titles",
+        ["fundos"] = "funds",
     };
 
     /// <summary>O nome oficial da família de um fluxo do Coletor; um nome que já é oficial, ou desconhecido, fica como veio.</summary>
@@ -212,6 +221,7 @@ public static class CatalogoDeFrases
         "transacoes" => "as transações",
         "faturas" => "as faturas",
         "pagamentos" => "os pagamentos",
+        "eventos" => "os eventos",
         _ => "os dados",
     };
 

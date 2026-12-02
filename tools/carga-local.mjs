@@ -2,8 +2,10 @@
 // a administração do Simulador e a API de operação do Coletor. Nenhum código dos módulos é mudado.
 //
 //   1. Cria bancos simulados fictícios, cada um com um perfil de comportamento do catálogo do Simulador.
-//   2. Cria um lote de clientes com consentimentos nesses bancos (o Coletor lê a lista e começa a coletar).
-//   3. Dá a cada banco um nome no cadastro de transmissoras do Coletor (sem nome, a tela mostra o organisationId).
+//   2. Cria um lote de clientes com consentimentos nesses bancos (o Coletor lê a lista e começa a coletar). Os bancos
+//      oferecem os 12 produtos, e a maior parte dos clientes tem todos eles (perfil "carteira-completa").
+//   3. Liga no Coletor os fluxos de todas as famílias, quando a configuração gravada tem só parte deles.
+//   4. Dá a cada banco um nome no cadastro de transmissoras do Coletor (sem nome, a tela mostra o organisationId).
 //
 // Pode rodar de novo: banco e transmissora que já existem só são conferidos; o lote só é criado se ainda não
 // há clientes (ou com CARGA_MAIS=1). Roda pelo tools/carga-local.sh, dentro da rede do compose.
@@ -53,6 +55,40 @@ const doColetor = (metodo, caminho, opcoes = {}) =>
     },
   });
 
+// Os 12 produtos do Simulador: com eles, o Coletor tem o que coletar em todas as famílias da API de Recursos.
+const PRODUTOS = [
+  'contas', 'cartoes', 'emprestimos', 'financiamentos', 'adiantamentos', 'direitos-creditorios',
+  'investimentos', 'cambio', 'fundos', 'renda-variavel', 'renda-fixa-credito', 'tesouro-direto',
+];
+
+// O perfil de dados do cliente com todos os produtos; o resto como o "cliente-comum" do Simulador.
+const CARTEIRA_COMPLETA = {
+  transacoesMin: 0,
+  transacoesMax: 4,
+  valorMin: 10,
+  valorMax: 2000,
+  saldoInicial: 5000,
+  tiposDeLancamento: ['PIX', 'TED', 'BOLETO', 'CARTAO'],
+  produtos: PRODUTOS,
+};
+
+// A tabela de fluxos do Coletor (API de operação 0.5.0), com a periodicidade padrão de cada um.
+const FLUXOS = [
+  ['contas', 'transacoes', 'P1D'],
+  ['cartao', 'transacoes', 'P6D'],
+  ['cartao', 'faturas', 'P1M'],
+  ['emprestimo', 'pagamentos', 'P7D'],
+  ['financiamento', 'pagamentos', 'P7D'],
+  ['adiantamento_a_depositantes', 'pagamentos', 'P7D'],
+  ['direitos_creditorios', 'pagamentos', 'P7D'],
+  ['cambio', 'eventos', 'P7D'],
+  ['renda_fixa_bancaria', 'transacoes', 'P2D'],
+  ['renda_fixa_credito', 'transacoes', 'P2D'],
+  ['renda_variavel', 'transacoes', 'P6D'],
+  ['tesouro_direto', 'transacoes', 'P2D'],
+  ['fundos', 'transacoes', 'P2D'],
+].map(([familia, fluxo, periodicidade]) => ({ familia, fluxo, periodicidade }));
+
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function bancos() {
@@ -63,14 +99,19 @@ async function bancos() {
     if (!achado) {
       achado = (
         await doSimulador('POST', '/admin/instituicoes', {
-          corpo: { nome: banco.nome, perfil: banco.perfil, publico: 'ambos', marca: banco.nome, produtos: ['contas', 'cartoes', 'emprestimos'] },
+          corpo: { nome: banco.nome, perfil: banco.perfil, publico: 'ambos', marca: banco.nome, produtos: PRODUTOS },
         })
       ).json;
       console.log(`  banco criado: ${banco.nome} (${banco.perfil})`);
     } else {
       console.log(`  banco já existe: ${banco.nome} (${achado.perfil})`);
     }
-    const detalhe = (await doSimulador('GET', `/admin/instituicoes/${achado.endereco}`)).json;
+    let detalhe = (await doSimulador('GET', `/admin/instituicoes/${achado.endereco}`)).json;
+    const faltam = PRODUTOS.filter((p) => !(detalhe.produtos ?? []).includes(p));
+    if (faltam.length > 0) {
+      detalhe = (await doSimulador('PATCH', `/admin/instituicoes/${achado.endereco}`, { corpo: { produtos: PRODUTOS } })).json;
+      console.log(`  ${banco.nome} passa a oferecer também: ${faltam.join(', ')}`);
+    }
     prontos.push({ ...banco, endereco: detalhe.endereco, organisationId: detalhe.organisationId });
   }
   return prontos;
@@ -82,9 +123,10 @@ async function lote(prontos) {
     console.log(`  já há ${resumo.clientes} clientes e ${resumo.consentimentos} consentimentos; lote pulado (CARGA_MAIS=1 cria outro)`);
     return;
   }
+  await doSimulador('PUT', '/admin/massa/perfis/carteira-completa', { corpo: CARTEIRA_COMPLETA });
   const distribuicao = {
     bancos: Object.fromEntries(prontos.map((b) => [b.endereco, b.peso])),
-    perfis: { 'cliente-comum': 85, 'sem-movimento': 15 },
+    perfis: { 'carteira-completa': 60, 'cliente-comum': 25, 'sem-movimento': 15 },
     pjPct: 10,
   };
   const criado = (
@@ -102,6 +144,23 @@ async function lote(prontos) {
     await esperar(1000);
   }
   console.log('  o lote segue em andamento; o Coletor pega o que já estiver pronto');
+}
+
+// Uma configuração de fluxos gravada antes da API 0.5.0 continua com os 4 fluxos antigos; os que faltam entram aqui,
+// sem mudar a periodicidade dos que já estão ligados.
+async function fluxos() {
+  const atual = await doColetor('GET', '/api/v1/configuracao/fluxos');
+  const ligados = atual.json.ligados ?? [];
+  const faltam = FLUXOS.filter((f) => !ligados.some((l) => l.familia === f.familia && l.fluxo === f.fluxo));
+  if (faltam.length === 0) {
+    console.log(`  os ${ligados.length} fluxos já estão ligados`);
+    return;
+  }
+  await doColetor('PUT', '/api/v1/configuracao/fluxos', {
+    corpo: { ...atual.json, ligados: [...ligados, ...faltam] },
+    cabecalhos: { 'If-Match': atual.etag },
+  });
+  console.log(`  fluxos ligados: ${faltam.map((f) => `${f.familia} · ${f.fluxo}`).join(', ')}`);
 }
 
 async function transmissoras(prontos) {
@@ -131,6 +190,8 @@ console.log('== Bancos simulados');
 const prontos = await bancos();
 console.log('== Clientes e consentimentos');
 await lote(prontos);
+console.log('== Fluxos da coleta no Coletor');
+await fluxos();
 console.log('== Nomes das transmissoras no Coletor');
 await transmissoras(prontos);
 console.log('== Carga pronta. O Coletor relê a lista de consentimentos sozinho; a coleta aparece no T00 e no T30 em poucos minutos.');
