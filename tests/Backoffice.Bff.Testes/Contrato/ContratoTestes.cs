@@ -204,6 +204,24 @@ public sealed class DubleTestes
         Assert.Contains("Banco Alfa", await nomes.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
+    // ADR-012: os fluxos da consulta trazem o resultado da coleta, com sucesso, falha e quarentena.
+    [Fact]
+    public async Task Coletor_devolve_o_resultado_da_coleta_na_consulta()
+    {
+        await using var fabrica = new FabricaDoDuble("coletor-operacao.yaml", "coletor.json");
+        var cliente = fabrica.CreateClient();
+        using var corpo = new StringContent("{}", System.Text.Encoding.UTF8, "application/json");
+        using var resposta = await cliente.PostAsync(new Uri("/api/v1/consentimentos/consultas", UriKind.Relative), corpo, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+        var fluxos = JsonNode.Parse(await resposta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!["itens"]!.AsArray()
+            .SelectMany(c => c!["fluxos"]!.AsArray()).ToList();
+        Assert.Contains(fluxos, f => f!["ultimoDesfecho"]!.GetValue<string>() == "sucesso" && f["dataCoberta"] is not null);
+        Assert.Contains(fluxos, f => f!["ultimoCodigoDeErro"]?.GetValue<string>() == "503" && f["falhasSeguidas"]!.GetValue<int>() >= 2);
+        Assert.Contains(fluxos, f => f!["estado"]!.GetValue<string>() == "em_quarentena");
+        Assert.Contains(fluxos, f => f!["ultimoDesfecho"]!.GetValue<string>() == "timeout");
+        Assert.All(fluxos, f => Assert.DoesNotContain("{{", f!["ultimaColetaEm"]!.GetValue<string>(), StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("coletor-operacao.yaml", "/api/v1/saude")]
     [InlineData("coletor-operacao.yaml", "/api/v1/fluxos/resumo")]

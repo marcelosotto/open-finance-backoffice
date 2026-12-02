@@ -57,6 +57,28 @@ public static class Produtos
     public static string? DaFamilia(string? familia) =>
         familia is not null && PorFamilia.TryGetValue(familia, out var nome) ? nome : null;
 
+    // As famílias com o nome da API de operação do Coletor (Familias, no repositório dele) para o nome oficial. O fluxo
+    // "recursos" fica de fora: ele lê a API de Recursos e não é um produto da tela.
+    private static readonly Dictionary<string, string> FamiliaOficialDoFluxo = new(StringComparer.Ordinal)
+    {
+        ["contas"] = "accounts",
+        ["cartao"] = "credit-cards-accounts",
+        ["emprestimo"] = "loans",
+        ["financiamento"] = "financings",
+        ["adiantamento_a_depositantes"] = "unarranged-accounts-overdraft",
+        ["direitos_creditorios"] = "invoice-financings",
+        ["cambio"] = "exchanges",
+        ["renda_fixa_bancaria"] = "bank-fixed-incomes",
+        ["renda_fixa_credito"] = "credit-fixed-incomes",
+        ["renda_variavel"] = "variable-incomes",
+        ["tesouro_direto"] = "treasure-titles",
+        ["fundos"] = "funds",
+    };
+
+    /// <summary>O nome oficial da família de um fluxo do Coletor; um nome que já é oficial, ou desconhecido, fica como veio.</summary>
+    public static string? FamiliaDoFluxo(string? familia) =>
+        familia is not null && FamiliaOficialDoFluxo.TryGetValue(familia, out var oficial) ? oficial : familia;
+
     /// <summary>A família de um tipo de recurso, ou nula.</summary>
     public static string? FamiliaDoRecurso(string? tipo) =>
         tipo is not null && FamiliaPorTipoDeRecurso.TryGetValue(tipo, out var familia) ? familia : null;
@@ -70,7 +92,7 @@ public static class Quando
     /// <summary>O dia de Brasília de um instante.</summary>
     public static DateOnly Dia(DateTimeOffset instante) => DateOnly.FromDateTime(instante.ToOffset(Brasilia).DateTime);
 
-    /// <summary>"Hoje às 10:15", "Ontem às 10:15" ou "20/11 às 14:02".</summary>
+    /// <summary>"Hoje às 10:15", "Ontem às 10:15", "Amanhã às 06:05" ou "20/11 às 14:02".</summary>
     public static string ComHora(DateTimeOffset instante, DateTimeOffset agora) =>
         $"{NomeDoDia(instante, agora, "{0:dd/MM}")} às {instante.ToOffset(Brasilia).ToString("HH:mm", CultureInfo.InvariantCulture)}";
 
@@ -87,8 +109,14 @@ public static class Quando
             return "Hoje";
         }
 
-        return dia == hoje.AddDays(-1)
-            ? "Ontem"
+        if (dia == hoje.AddDays(-1))
+        {
+            return "Ontem";
+        }
+
+        // Só a próxima tentativa da coleta cai no futuro.
+        return dia == hoje.AddDays(1)
+            ? "Amanhã"
             : string.Format(CultureInfo.InvariantCulture, formato, dia.ToDateTime(TimeOnly.MinValue));
     }
 }
@@ -96,10 +124,10 @@ public static class Quando
 /// <summary>Uma frase do catálogo (ADR-008).</summary>
 public sealed record ModeloDeFrase(string Codigo, Cor? Cor, string Texto);
 
-/// <summary>O catálogo de frases, versão <c>2026.11-rascunho</c> (docs/08-telas/catalogo-de-frases.md).</summary>
+/// <summary>O catálogo de frases, versão <c>2026.12-rascunho</c> (docs/08-telas/catalogo-de-frases.md).</summary>
 public static class CatalogoDeFrases
 {
-    public const string Versao = "2026.11-rascunho";
+    public const string Versao = "2026.12-rascunho";
 
     private static readonly Dictionary<string, ModeloDeFrase> Frases = new ModeloDeFrase[]
     {
@@ -129,6 +157,8 @@ public static class CatalogoDeFrases
         new("FR-24", Cor.Vermelho, "{quando}, paramos de buscar os dados de {produto} no {banco} depois de várias falhas seguidas. A nossa equipe técnica vai olhar."),
         new("FR-25", Cor.Vermelho, "{quando}, paramos de buscar os dados de {produto} no {banco}, porque a autorização não estava valendo."),
         new("FR-27", Cor.Amarelo, "{quando}, a atualização dos dados de {produto} do {banco} está atrasada."),
+        new("FR-28", Cor.Verde, "{quando}, buscamos {dados} de {produto} no {banco} e deu tudo certo. Os dados estão atualizados até {dataCoberta}."),
+        new("FR-29", Cor.Verde, "{quando}, buscamos {dados} de {produto} no {banco} e deu tudo certo."),
         new("FR-40", Cor.Verde, "{quando}, o {banco} buscou aqui os dados de {produto} do cliente {quantidade} vezes, e entregamos tudo certo."),
         new("FR-41", Cor.Amarelo, "{quando}, o nosso sistema teve um problema ao entregar os dados de {produto} ao {banco}."),
         new("FR-42", Cor.Amarelo, "{quando}, pedimos ao {banco} que esperasse um pouco, porque recebemos pedidos demais ao mesmo tempo."),
@@ -185,14 +215,27 @@ public static class CatalogoDeFrases
 
     public static ModeloDeFrase Frase(string codigo) => Frases[codigo];
 
+    /// <summary>O <c>{dados}</c> das frases da coleta: o que o fluxo do Coletor busca.</summary>
+    public static string DadosDoFluxo(string? fluxo) => fluxo switch
+    {
+        "transacoes" => "as transações",
+        "faturas" => "as faturas",
+        "pagamentos" => "os pagamentos",
+        "eventos" => "os eventos",
+        _ => "os dados",
+    };
+
     /// <summary>O OD de uma frase amarela ou vermelha; sem situação própria, OD-09.</summary>
     public static string SituacaoDe(string codigoDaFrase) =>
         SituacaoDaFrase.TryGetValue(codigoDaFrase, out var od) ? od : "OD-09";
 
     /// <summary>Preenche os marcadores. <paramref name="quando"/> nulo tira o "{quando}, " (motivo do produto, T02).</summary>
-    public static string Preencher(string codigo, string? quando, string banco, string produto, int quantidade = 1, string? quem = null)
+    public static string Preencher(string codigo, string? quando, string banco, string produto, int quantidade = 1, string? quem = null,
+        string? fluxo = null, DateOnly? dataCoberta = null)
     {
         var texto = Frases[codigo].Texto
+            .Replace("{dados}", DadosDoFluxo(fluxo), StringComparison.Ordinal)
+            .Replace("{dataCoberta}", dataCoberta?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{banco}", banco, StringComparison.Ordinal)
             .Replace("{produto}", produto, StringComparison.Ordinal)
             // "1 vez", não "1 vezes" (linguagem simples, RNF10).

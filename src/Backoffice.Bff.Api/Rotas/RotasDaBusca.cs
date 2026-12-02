@@ -36,7 +36,9 @@ internal sealed record SecaoDto(string Direcao, IReadOnlyList<BancoDto> Bancos);
 
 internal sealed record BancoDto(string Banco, string OrganisationId, string Cor, IReadOnlyList<ProdutoDto> Produtos);
 
-internal sealed record ProdutoDto(string Produto, string? Familia, string Cor, FraseDto? Motivo);
+internal sealed record ProdutoDto(string Produto, string? Familia, string Cor, FraseDto? Motivo, string Situacao, ColetaDto? Coleta);
+
+internal sealed record ColetaDto(string UltimaColetaEm, string? DadosAte, bool DeuCerto, int FalhasSeguidas, string? ProximaTentativa);
 
 internal sealed record FraseDto(
     string Codigo,
@@ -116,12 +118,19 @@ internal static class RotasDaBusca
         [.. r.Resultado.Secoes.Select(s => new SecaoDto(
             s.Direcao == Direcao.Trouxe ? "trouxe" : "levou",
             [.. s.Bancos.Select(b => new BancoDto(b.Banco, b.OrganisationId, CorDto(b.Cor)!, [.. b.Produtos.Select(p =>
-                new ProdutoDto(p.Produto, p.Familia, CorDto(p.Cor)!, p.Motivo is null ? null : Frase(p.Motivo)))]))]))],
+                new ProdutoDto(p.Produto, p.Familia, CorDto(p.Cor)!, p.Motivo is null ? null : Frase(p.Motivo), p.Situacao, Coleta(p.Coleta)))]))]))],
         [.. r.Resultado.LinhaDoTempo.Select(Frase)],
         r.Resultado.TemMais,
         new OQueDizerDto(r.Resultado.OQueDizer.Codigo, r.Resultado.OQueDizer.Texto),
         CatalogoDeFrases.Versao,
         [.. r.ModulosSemInformacao.Select(m => new AvisoDto(m, TextoDoAviso))]);
+
+    private static ColetaDto? Coleta(ColetaDoProduto? c) => c is null ? null : new(
+        Data(c.UltimaColetaEm),
+        c.DadosAte?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        c.DeuCerto,
+        c.FalhasSeguidas,
+        c.ProximaTentativa is { } proxima ? Data(proxima) : null);
 
     private static FraseDto Frase(FraseDoResultado f) => new(f.Codigo, f.Texto, Data(f.Quando), CorDto(f.Cor), f.Banco, f.Produto);
 

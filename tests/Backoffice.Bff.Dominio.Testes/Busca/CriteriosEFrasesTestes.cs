@@ -119,6 +119,39 @@ public sealed class FrasesTestes
     }
 
     [Fact]
+    public void Amanha_para_a_proxima_tentativa() =>
+        Assert.Equal("Amanhã às 06:05", Quando.ComHora(new DateTimeOffset(2026, 11, 24, 9, 5, 0, TimeSpan.Zero), Agora));
+
+    [Theory]
+    [InlineData("contas", "accounts")]
+    [InlineData("cartao", "credit-cards-accounts")]
+    [InlineData("emprestimo", "loans")]
+    [InlineData("financiamento", "financings")]
+    [InlineData("adiantamento_a_depositantes", "unarranged-accounts-overdraft")]
+    [InlineData("direitos_creditorios", "invoice-financings")]
+    [InlineData("cambio", "exchanges")]
+    [InlineData("renda_fixa_bancaria", "bank-fixed-incomes")]
+    [InlineData("renda_fixa_credito", "credit-fixed-incomes")]
+    [InlineData("renda_variavel", "variable-incomes")]
+    [InlineData("tesouro_direto", "treasure-titles")]
+    [InlineData("fundos", "funds")]
+    [InlineData("recursos", "recursos")]
+    [InlineData("accounts", "accounts")]
+    [InlineData(null, null)]
+    public void Familia_do_fluxo_do_coletor_vira_o_nome_oficial(string? doColetor, string? oficial) =>
+        Assert.Equal(oficial, Produtos.FamiliaDoFluxo(doColetor));
+
+    [Theory]
+    [InlineData("transacoes", "as transações")]
+    [InlineData("faturas", "as faturas")]
+    [InlineData("pagamentos", "os pagamentos")]
+    [InlineData("eventos", "os eventos")]
+    [InlineData("recursos", "os dados")]
+    [InlineData(null, "os dados")]
+    public void Dados_de_cada_fluxo(string? fluxo, string dados) =>
+        Assert.Equal(dados, CatalogoDeFrases.DadosDoFluxo(fluxo));
+
+    [Fact]
     public void Produtos_pela_familia_e_pelo_recurso()
     {
         Assert.Equal("Cartão de crédito", Produtos.DaFamilia("credit-cards-accounts"));
@@ -148,7 +181,7 @@ public sealed class FrasesTestes
         Assert.Contains("encerrada por o banco,", CatalogoDeFrases.Preencher("FR-07", "Hoje", "Banco Beta", "Conta"), StringComparison.Ordinal);
         Assert.Equal(Cor.Amarelo, CatalogoDeFrases.Frase("FR-12").Cor);
         Assert.Null(CatalogoDeFrases.Frase("FR-22").Cor);
-        Assert.Equal("2026.11-rascunho", CatalogoDeFrases.Versao);
+        Assert.Equal("2026.12-rascunho", CatalogoDeFrases.Versao);
     }
 
     [Fact]

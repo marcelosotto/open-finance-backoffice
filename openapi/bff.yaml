@@ -2124,6 +2124,21 @@ components:
                           familia: { type: string, examples: [credit-cards-accounts], x-classe: tecnico }
                           cor: { $ref: '#/components/schemas/Cor', x-classe: cliente }
                           motivo: { $ref: '#/components/schemas/Frase', x-classe: cliente }
+                          situacao:
+                            type: string
+                            examples: [Em dia, Falhou 3 vezes seguidas]
+                            description: Situação curta da tabela da T02 (catálogo de frases, "Situação curta")
+                            x-classe: cliente
+                          coleta:
+                            type: [object, 'null']
+                            description: Resumo das coletas do produto pelo Coletor, juntando os fluxos dele. Nulo quando o Coletor não busca o produto.
+                            x-classe: cliente
+                            properties:
+                              ultimaColetaEm: { type: string, format: date-time, description: A coleta mais recente entre os fluxos, x-classe: cliente }
+                              dadosAte: { type: [string, 'null'], format: date, description: A menor data coberta entre os fluxos, x-classe: cliente }
+                              deuCerto: { type: boolean, description: A última coleta de todos os fluxos deu certo, x-classe: cliente }
+                              falhasSeguidas: { type: integer, minimum: 0, description: A maior sequência de falhas entre os fluxos, x-classe: cliente }
+                              proximaTentativa: { type: [string, 'null'], format: date-time, description: A próxima tentativa mais cedo de um fluxo que falhou, x-classe: cliente }
         linhaDoTempo: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/Frase' }, x-classe: cliente }
         temMais: { type: boolean, x-classe: cliente }
         oQueDizer:

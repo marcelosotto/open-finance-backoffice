@@ -185,8 +185,20 @@ public sealed class ModulosHttp(IHttpClientFactory clientes, OpcoesDosModulosHtt
         Texto(c["rejection"]?["reason"], "code"),
         Instante(c, "atualizadoEm") ?? DateTimeOffset.MinValue,
         [.. (c["recursos"] as JsonArray ?? []).OfType<JsonObject>().Select(r => new RecursoDoColetor(Texto(r, "type"), Texto(r, "status")))],
-        [.. (c["fluxos"] as JsonArray ?? []).OfType<JsonObject>().Select(f => new FluxoDoColetor(
-            Texto(f, "familia"), Texto(f, "estado"), Instante(f, "ultimaColetaEm"), f["atrasoMinutos"]?.GetValue<int>() ?? 0))]);
+        [.. (c["fluxos"] as JsonArray ?? []).OfType<JsonObject>().Select(LerFluxo)]);
+
+    private static FluxoDoColetor LerFluxo(JsonObject f) => new(
+        Produtos.FamiliaDoFluxo(Texto(f, "familia")),
+        Texto(f, "estado"),
+        Instante(f, "ultimaColetaEm"),
+        f["atrasoMinutos"]?.GetValue<int>() ?? 0,
+        Texto(f, "fluxo"),
+        Texto(f, "ultimoDesfecho"),
+        Texto(f, "ultimoCodigoDeErro"),
+        f["falhasSeguidas"]?.GetValue<int>() ?? 0,
+        Texto(f, "dataCoberta") is { } coberta ? DateOnly.ParseExact(coberta, "yyyy-MM-dd", CultureInfo.InvariantCulture) : null,
+        Instante(f, "proximoVencimento"),
+        Texto(f, "motivo"));
 
     private static ChamadaMedida? LerChamada(JsonObject c) => Instante(c, "timestamp") is not { } quando ? null : new(
         Texto(c, "role"),
