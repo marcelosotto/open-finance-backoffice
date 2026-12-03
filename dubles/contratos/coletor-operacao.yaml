@@ -151,8 +151,8 @@ paths:
           schema: { type: boolean }
         - name: ordem
           in: query
-          description: Sem ordem, por fluxoId. Outro valor responde 422 com o campo ordem.
-          schema: { type: string, enum: [proximaColeta] }
+          description: Sem ordem, por fluxoId. ultimaFalha (0.7.0) vem da última falha mais nova para a mais velha, com o fluxo sem falha guardada no fim. Outro valor responde 422 com o campo ordem.
+          schema: { type: string, enum: [proximaColeta, ultimaFalha] }
         - $ref: '#/components/parameters/Limite'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -245,7 +245,7 @@ paths:
       operationId: resumirErros
       summary: As coletas sem sucesso por transmissora, endpoint, desfecho e código, em ordem de impacto (RN95)
       description: |
-        Conta as coletas terminadas na janela. Com horas=1, os últimos 60 minutos cheios, como a saúde; com mais, as horas
+        Conta as coletas terminadas na janela. Com horas=1, os mesmos 60 minutos da saúde (os 59 cheios e o corrente); com mais, as horas
         cheias e a hora corrente. comFalha conta os desfechos que contam falha (o "com erro" da saúde); semSucesso conta todos
         os desfechos diferentes de sucesso. Os itens vêm por ocorrencias decrescente. fluxosAfetados é lido na hora: os
         fluxos que estão agora com o mesmo ultimoDesfecho e ultimoCodigoDeErro na transmissora, família e fluxo.

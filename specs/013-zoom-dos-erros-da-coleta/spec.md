@@ -58,7 +58,7 @@ O Atendimento não vê o zoom nem as rotas (403). Janela fora de 1 a 48 h, 422 e
   `GET /api/v1/erros` do Coletor e devolver cada item com `organisationId` e `transmissora` pelo nome cadastrado.
 - **FR-002**: `GET /v1/coletor/erros/evolucao` (`obterEvolucaoDosErros`) DEVE repassar `transmissora`, `familia`,
   `fluxo`, `endpoint`, `desfecho`, `codigo` e `horas` a `GET /api/v1/erros/evolucao`.
-- **FR-003**: `GET /v1/coletor/fluxos` DEVE repassar `fluxo`, `desfecho`, `codigo` e `comFalha` e devolver
+- **FR-003**: `GET /v1/coletor/fluxos` DEVE repassar `fluxo`, `desfecho`, `codigo`, `comFalha` e `ordem=ultimaFalha` (a falha mais recente primeiro) e devolver
   `ultimoCorrelationId`, `ultimaFalhaEm` e `faltamParaQuarentena`.
 - **FR-004**: `GET /v1/coletor/fluxos/falha?fluxoId=` (`obterUltimaFalhaDoFluxo`) DEVE repassar
   `GET /api/v1/fluxos/falha?id=`, com a transmissora pelo nome e o `organisationId` à parte; 400 sem `fluxoId`; 404 do

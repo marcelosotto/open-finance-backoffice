@@ -1038,8 +1038,11 @@ paths:
           schema: { type: boolean }
         - name: ordem
           in: query
-          description: Sem ordem, pelo fluxoId. Com proximaColeta, pela próxima coleta, da mais cedo para a mais tarde.
-          schema: { type: string, enum: [proximaColeta] }
+          description: >-
+            Sem ordem, pelo fluxoId. Com proximaColeta, pela próxima coleta, da mais cedo para a mais tarde. Com
+            ultimaFalha (spec 013, o zoom dos erros), da última falha mais nova para a mais velha, com o fluxo sem falha
+            guardada no fim.
+          schema: { type: string, enum: [proximaColeta, ultimaFalha] }
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limite'
         - $ref: '#/components/parameters/CorrelationId'

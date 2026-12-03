@@ -52,8 +52,8 @@ Funcionalidade: Zoom dos erros da coleta
 
   # T30, T34
   Cenário: A lista dos fluxos repassa os filtros novos ao Coletor
-    Quando "igor.teste" com o perfil "engenharia" lista os fluxos pela consulta "transmissora=b2b2b2b2-0000-4000-8000-000000000002&fluxo=transacoes&desfecho=falha_transitoria&codigo=500&comFalha=true"
-    Então o Coletor deve receber "transmissora=b2b2b2b2-0000-4000-8000-000000000002, fluxo=transacoes, desfecho=falha_transitoria, codigo=500, comFalha=true"
+    Quando "igor.teste" com o perfil "engenharia" lista os fluxos pela consulta "transmissora=b2b2b2b2-0000-4000-8000-000000000002&fluxo=transacoes&desfecho=falha_transitoria&codigo=500&comFalha=true&ordem=ultimaFalha"
+    Então o Coletor deve receber "transmissora=b2b2b2b2-0000-4000-8000-000000000002, fluxo=transacoes, desfecho=falha_transitoria, codigo=500, comFalha=true, ordem=ultimaFalha"
 
   # T30, T34
   Cenário: Só os fluxos com falha, com os campos novos

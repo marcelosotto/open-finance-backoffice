@@ -123,10 +123,10 @@ internal static class RotasDaColeta
         }
 
         var ordem = consulta["ordem"].ToString();
-        if (ordem.Length > 0 && ordem != "proximaColeta")
+        if (ordem.Length > 0 && ordem is not ("proximaColeta" or "ultimaFalha"))
         {
             return Problemas.Invalido(contexto, "Escolha a ordem da lista.",
-                [new ErroDoProblema("ordem", "Use proximaColeta.")]);
+                [new ErroDoProblema("ordem", "Use proximaColeta ou ultimaFalha.")]);
         }
 
         var caminho = ComFiltros("/api/v1/fluxos", consulta, FiltrosDosFluxos);
