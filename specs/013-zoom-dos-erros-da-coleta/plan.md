@@ -21,7 +21,7 @@ openapi/bff.yaml                                       as três rotas, os filtro
 src/Backoffice.Bff.Api/Rotas/RotasDaColeta.cs          os manipuladores, a janela de 1 a 48 h e os filtros novos
 src/Backoffice.Bff.Api/Rotas/RotasDoContrato.cs        as operações novas
 src/Backoffice.Bff.Api/Erros/Problemas.cs              o 400 de parâmetro obrigatório
-src/Backoffice.Bff.Aplicacao/Menus/CatalogoDeTelas.cs  a T30 com os erros e a T35
+src/Backoffice.Bff.Aplicacao/Menus/CatalogoDeTelas.cs  a T30 com os erros e a evolução (o zoom fica dentro dela)
 dubles/contratos/coletor-operacao.yaml                 cópia do contrato 0.7.0 do Coletor
 tests/…/Aceitacao/ZoomDosErrosPassos.cs                zoom-dos-erros.feature; Coletor falso com os erros e a falha
 ```

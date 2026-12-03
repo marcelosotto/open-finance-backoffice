@@ -15,22 +15,22 @@ using Backoffice.Bff.Infra.Modulos;
 namespace Backoffice.Bff.Api.Rotas;
 
 /// <summary>
-/// A T00 (<c>GET /v1/situacao</c>) e as leituras da coleta e do Simulador: T30, T31, T34, T35 e T40 a T42 (specs 003 e 013).
+/// A T00 (<c>GET /v1/situacao</c>) e as leituras da coleta e do Simulador: T30 (com o zoom dos erros), T31, T34 e T40 a T42 (specs 003 e 013).
 /// As leituras repassam o JSON do módulo; o corte por campo tira o que o contrato não traz ou o perfil não vê.
 /// </summary>
 internal static class RotasDaColeta
 {
     private static readonly HashSet<string> EstadosDosFluxos = new(StringComparer.Ordinal) { "ativo", "desligado", "em_quarentena", "bloqueado" };
 
-    /// <summary>O que a T31, a T34 e a T35 repassam ao Coletor, na ordem em que sai na consulta.</summary>
+    /// <summary>O que a T31, a T34 e o zoom dos erros da T30 repassam ao Coletor, na ordem em que sai na consulta.</summary>
     private static readonly string[] FiltrosDosFluxos =
         ["estado", "transmissora", "familia", "consentId", "resourceId", "atrasados", "ordem", "cursor", "limite",
          "fluxo", "desfecho", "codigo", "comFalha"];
 
-    /// <summary>O que a T35 repassa ao resumo dos erros do Coletor (spec 013).</summary>
+    /// <summary>O que o zoom dos erros da T30 repassa ao resumo dos erros do Coletor (spec 013).</summary>
     private static readonly string[] FiltrosDosErros = ["transmissora", "horas"];
 
-    /// <summary>O que a T35 repassa à evolução dos erros do Coletor (spec 013).</summary>
+    /// <summary>O que o zoom dos erros da T30 repassa à evolução dos erros do Coletor (spec 013).</summary>
     private static readonly string[] FiltrosDaEvolucao = ["transmissora", "familia", "fluxo", "endpoint", "desfecho", "codigo", "horas"];
 
     public static async Task<object> Situacao(HttpContext contexto)
@@ -187,7 +187,7 @@ internal static class RotasDaColeta
     }
 
     /// <summary>
-    /// T30 e T35: as coletas sem sucesso por transmissora, endpoint, desfecho e código (spec 013). Em cada item, o
+    /// T30, zoom dos erros: as coletas sem sucesso por transmissora, endpoint, desfecho e código (spec 013). Em cada item, o
     /// <c>transmissora</c> do Coletor vira o <c>organisationId</c>, e a transmissora passa a ser o nome cadastrado.
     /// </summary>
     public static async Task<object> ErrosDaColeta(HttpContext contexto)
@@ -222,7 +222,7 @@ internal static class RotasDaColeta
         return new RespostaDoBff(corpo);
     }
 
-    /// <summary>T30 e T35: as coletas e as ocorrências de um erro por hora (spec 013). Os filtros vão como vieram.</summary>
+    /// <summary>T30, zoom dos erros: as coletas e as ocorrências de um erro por hora (spec 013). Os filtros vão como vieram.</summary>
     public static async Task<object> EvolucaoDosErros(HttpContext contexto)
     {
         if (HorasInvalidas(contexto) is { } invalido)
@@ -237,7 +237,7 @@ internal static class RotasDaColeta
         return status == HttpStatusCode.OK && json is JsonObject corpo ? new RespostaDoBff(corpo) : RecusaOuIndisponivel(contexto, status, json);
     }
 
-    /// <summary>T35, nível 4: a última falha guardada no fluxo, com a chamada (spec 013); o nome cadastrado e o id.</summary>
+    /// <summary>T30, nível 4 do zoom dos erros (só para quem vê a T34): a última falha guardada no fluxo, com a chamada (spec 013); o nome cadastrado e o id.</summary>
     public static async Task<object> UltimaFalhaDoFluxo(HttpContext contexto)
     {
         var fluxoId = contexto.Request.Query["fluxoId"].ToString();

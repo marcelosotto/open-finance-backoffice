@@ -59,13 +59,13 @@ public static class CatalogoDeTelas
         T("T25", "Regras e metas do PCM", "pcm", ver: [ObterItem], alterar: [AlterarItem]),
         T("T26", "Reprocessar", "pcm", fazer: ["listarReprocessamentosPcm", "pedirReprocessamentoPcm", "obterReprocessamentoPcm"]),
 
+        // O zoom dos erros fica dentro da T30 (spec 013, decisão do usuário em 03/12/2026): os níveis 1 e 2 são
+        // obterErrosDaColeta e obterEvolucaoDosErros; os níveis 3 e 4 (listarFluxosComAtencao e obterUltimaFalhaDoFluxo)
+        // seguem só para quem vê a T34, hoje a Engenharia.
         T("T30", "Saúde", "coletor", ver: ["obterSaudeDoColetor", "obterResumoDosFluxos", "obterErrosDaColeta", "obterEvolucaoDosErros"]),
         T("T31", "Fluxos com atenção", "coletor", ver: ["listarFluxosComAtencao"], fazer: ["reativarFluxos"]),
         // A T34 também lê o resumo (obterResumoDosFluxos), mas a tela vale pela lista, que é da Engenharia, como na T31.
         T("T34", "Agenda da coleta", "coletor", ver: ["listarFluxosComAtencao"]),
-        // A T35 também abre os fluxos (listarFluxosComAtencao) e a última falha (obterUltimaFalhaDoFluxo) nos níveis 3 e 4,
-        // que aparecem só para quem chama essas operações.
-        T("T35", "Erros da coleta", "coletor", ver: ["obterErrosDaColeta", "obterEvolucaoDosErros"]),
         T("T32", "Configuração do Coletor", "coletor", ver: ["listarItensDeConfiguracao", ObterItem], alterar: [AlterarItem]),
         T("T33", "Instituições e endpoints", "coletor", ver: ["listarItensDeConfiguracao", ObterItem], alterar: ["criarItemDeConfiguracao", AlterarItem]),
 

@@ -1080,7 +1080,7 @@ paths:
     get:
       tags: [Coletor]
       operationId: obterUltimaFalhaDoFluxo
-      summary: A última falha guardada no fluxo, com a chamada que falhou (spec 013); o nível 4 da T35
+      summary: A última falha guardada no fluxo, com a chamada que falhou (spec 013); o nível 4 do zoom dos erros na T30
       description: >-
         A última coleta sem sucesso do fluxo, como o Coletor guarda (a falha seguinte sobrescreve a anterior). A
         transmissora vem pelo nome cadastrado e o organisationId vem à parte. Sem chamada (sem cota, consentimento
@@ -1110,7 +1110,7 @@ paths:
     get:
       tags: [Coletor]
       operationId: obterErrosDaColeta
-      summary: As coletas sem sucesso por transmissora, endpoint, desfecho e código, do maior impacto para o menor (spec 013); a T30 e a T35
+      summary: As coletas sem sucesso por transmissora, endpoint, desfecho e código, do maior impacto para o menor (spec 013); o zoom dos erros na T30
       description: >-
         Repassa o resumo dos erros do Coletor. Com horas=1, os últimos 60 minutos cheios, como a saúde; com mais, as
         horas cheias e a hora corrente. Em cada item, a transmissora vem pelo nome cadastrado e o organisationId vem à
@@ -1139,7 +1139,7 @@ paths:
     get:
       tags: [Coletor]
       operationId: obterEvolucaoDosErros
-      summary: As coletas e as ocorrências de um erro por hora, com o começo do problema (spec 013); a T30 e a T35
+      summary: As coletas e as ocorrências de um erro por hora, com o começo do problema (spec 013); o zoom dos erros na T30
       description: >-
         Uma linha por hora, da mais velha para a mais nova; a última é a hora corrente. coletas e comFalha usam os
         filtros de transmissora, família, fluxo e endpoint; ocorrencias usa também desfecho e código. Os filtros vão ao

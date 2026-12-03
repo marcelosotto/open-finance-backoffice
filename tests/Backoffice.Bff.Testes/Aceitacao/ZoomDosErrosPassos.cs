@@ -4,7 +4,7 @@ using Reqnroll;
 
 namespace Backoffice.Bff.Testes.Aceitacao;
 
-/// <summary>Passos de zoom-dos-erros.feature (T30, T34, T35; spec 013).</summary>
+/// <summary>Passos de zoom-dos-erros.feature (T30 com o zoom dos erros, T34; spec 013).</summary>
 [Binding]
 public sealed class ZoomDosErrosPassos(ContextoDaBusca c)
 {
