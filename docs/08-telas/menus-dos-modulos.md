@@ -22,14 +22,27 @@ Legenda de perfis: **E** = Engenharia. Até 01/12/2026, os painéis agregados ta
 ```
 Fonte: [M-07](../01-requisitos/apis-necessarias-dos-modulos.md#m-07) e `GET /api/v1/indicadores/saude` ([M-14](../01-requisitos/apis-necessarias-dos-modulos.md#m-14)), pelo BFF em `GET /v1/mqd/saude`. FC sem as métricas do cliente oficial aparece como "não informado". Vazio: "Ainda não há respostas validadas neste mês."
 
+### <a id="seletor-de-periodo"></a>Seletor de período (T11, T12 com o zoom e T13)
+No padrão do CloudWatch e do Dynatrace (spec 011 do BFF, spec 012 do portal):
+- **Atalhos até agora:** últimos 5, 15 e 30 minutos, última 1, 3, 6 e 24 horas, últimos 7 e 30 dias. A tela abre na **última 1 hora**, para a massa de teste recente aparecer sem o passado.
+- **Calendário**, no horário de Brasília: hoje, ontem, este mês e mês passado.
+- **Intervalo de data e hora** (De, Até, Aplicar, Cancelar), de até 90 dias.
+- **◀ ▶** andam um período do mesmo tamanho; ▶ só quando o período termina antes de agora.
+- **Atualização automática:** desligada, a cada 10 s, 1 min ou 5 min, sem apagar os dados enquanto a janela anda.
+- A janela consultada aparece escrita em Brasília ("De 03/12 às 12:05 a 03/12 às 13:05").
+- O período vai no endereço: o atalho como `periodo=1h` (recalculado a cada vez) e o intervalo fixo com `de` e `ate`. O último escolhido fica guardado na aba para as outras telas do MQD. Links antigos com `mes` abrem o mês inteiro.
+- O BFF recebe sempre `de` e `ate` e devolve 422 a um período incompleto, invertido ou de mais de 90 dias.
+
+A T10 (prévia do IQD) continua mensal: o indicador oficial é medido por mês.
+
 ### <a id="t11"></a>T11 — Conformidade por endpoint (E)
-Tabela por endpoint e versão, `role` `SERVER`: recebidas, validadas, IC, cobertura, conformidade ampliada, semáforo e "amostra insuficiente". Gráfico por hora nas últimas 24 h. Fonte: [M-08](../01-requisitos/apis-necessarias-dos-modulos.md#m-08).
+Tabela por endpoint e versão, `role` `SERVER`: recebidas, validadas, IC, cobertura, conformidade ampliada, semáforo e "amostra insuficiente", no período do [seletor](#seletor-de-periodo). A série sai por minuto até 1 hora, por hora até 3 dias e por dia acima disso; "Por" troca entre as resoluções que cabem na janela (por minuto até 6 horas, por hora até 31 dias). Fonte: [M-08](../01-requisitos/apis-necessarias-dos-modulos.md#m-08).
 
 ### <a id="t12"></a>T12 — Outras instituições (E)
-Uma linha por transmissora (`role` `CLIENT`): IC, cobertura, erros abertos e semáforo. "Uso interno, com a evidência pronta para levar ao banco." Fonte: [M-09](../01-requisitos/apis-necessarias-dos-modulos.md#m-09).
+Uma linha por transmissora (`role` `CLIENT`) no período do [seletor](#seletor-de-periodo): IC, cobertura, erros abertos e semáforo. "Uso interno, com a evidência pronta para levar ao banco." O zoom de cada banco (banco, endpoint e erro) usa o mesmo período, que segue no endereço. Fonte: [M-09](../01-requisitos/apis-necessarias-dos-modulos.md#m-09).
 
 ### <a id="t13"></a>T13 — Erros (E)
-Lista de erros por `role`, instituição, endpoint, campo e tipo, com estado (`novo`, `ativo`, `resolvido`, `reaberto`), primeira e última vez. Abrir mostra o esperado, o valor mascarado, a primeira evidência e até 50 `fapiInteractionId` por hora, cada um com link para o [T07](engenharia.md#t07). Fonte: [M-10](../01-requisitos/apis-necessarias-dos-modulos.md#m-10). Vazio: "Nenhum erro aberto com esses filtros."
+Lista de erros por `role`, instituição, endpoint, campo e tipo, com estado (`novo`, `ativo`, `resolvido`, `reaberto`), primeira e última vez, no período do [seletor](#seletor-de-periodo). Abrir conta o erro só no período e mostra o esperado, o valor mascarado, a primeira evidência e até 50 `fapiInteractionId` por hora, cada um com link para o [T07](engenharia.md#t07). Fonte: [M-10](../01-requisitos/apis-necessarias-dos-modulos.md#m-10). Vazio: "Nenhum erro aberto com esses filtros."
 
 ### <a id="t14"></a>T14 — Alertas (E)
 Alertas por nível (informativo, amarelo, vermelho) e estado (aberto, reconhecido, encerrado). "Reconhecer" pede motivo ([RN47](../01-requisitos/regras-de-negocio.md#rn47)). Fonte: [M-11](../01-requisitos/apis-necessarias-dos-modulos.md#m-11).
