@@ -27,7 +27,7 @@ public static partial class PedidosDoMqd
 
     public static readonly IReadOnlySet<string> NiveisDoAlerta = new HashSet<string>(StringComparer.Ordinal) { "informativo", "amarelo", "vermelho" };
 
-    public static readonly IReadOnlySet<string> Granularidades = new HashSet<string>(StringComparer.Ordinal) { "hora", "dia" };
+    public static readonly IReadOnlySet<string> Granularidades = new HashSet<string>(StringComparer.Ordinal) { "minuto", "hora", "dia" };
 
     public static readonly IReadOnlySet<string> Agrupamentos = new HashSet<string>(StringComparer.Ordinal) { "familia", "endpoint" };
 
@@ -42,6 +42,46 @@ public static partial class PedidosDoMqd
     /// <summary>O mês em AAAA-MM, de 01 a 12; vazio vale (o MQD usa o mês corrente).</summary>
     public static bool MesValido(string? mes) =>
         string.IsNullOrEmpty(mes) || (Mes().IsMatch(mes) && int.Parse(mes[5..], CultureInfo.InvariantCulture) is >= 1 and <= 12);
+
+    /// <summary>A maior janela que o Validador MQD aceita nas consultas.</summary>
+    public static readonly TimeSpan JanelaMaxima = TimeSpan.FromDays(90);
+
+    /// <summary>
+    /// O período das consultas (spec 011, seletor de período): vazio vale (o MQD usa o padrão da rota); senão, <c>de</c> e
+    /// <c>ate</c> juntos, em data e hora, com o fim depois do início e até 90 dias.
+    /// </summary>
+    public static IReadOnlyList<ErroDoValor> ConferirPeriodo(string? de, string? ate)
+    {
+        if (string.IsNullOrEmpty(de) && string.IsNullOrEmpty(ate))
+        {
+            return [];
+        }
+
+        var erros = new List<ErroDoValor>();
+        var inicio = Instante(de);
+        if (inicio is null)
+        {
+            erros.Add(new("de", "Informe o início do período em data e hora."));
+        }
+
+        if (Instante(ate) is not { } fim)
+        {
+            erros.Add(new("ate", "Informe o fim do período em data e hora."));
+        }
+        else if (inicio is { } comeco)
+        {
+            if (fim <= comeco)
+            {
+                erros.Add(new("ate", "O fim do período precisa ser depois do início."));
+            }
+            else if (fim - comeco > JanelaMaxima)
+            {
+                erros.Add(new("ate", "Escolha um período de até 90 dias."));
+            }
+        }
+
+        return erros;
+    }
 
     /// <summary>Um filtro de valores fechados: vazio vale; senão, um dos permitidos.</summary>
     public static bool FiltroValido(string? valor, IReadOnlySet<string> permitidos)

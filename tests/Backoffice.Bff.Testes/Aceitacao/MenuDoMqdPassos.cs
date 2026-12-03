@@ -277,6 +277,20 @@ public sealed class MenuDoMqdPassos(ContextoDaBusca c)
     public Task QuandoAbreOsErrosDoBanco(string organisationId) =>
         Igor(HttpMethod.Get, $"/v1/mqd/erros?role=CLIENT&contraparte={organisationId}&ordem=impacto&{Dezembro}");
 
+    [When("Igor abre as instituições de {string} a {string}")]
+    public Task QuandoAbreAsInstituicoesNoPeriodo(string de, string ate) =>
+        Igor(HttpMethod.Get, $"/v1/mqd/instituicoes?de={Uri.EscapeDataString(de)}&ate={Uri.EscapeDataString(ate)}");
+
+    [When("Igor abre o erro {string} de {string} a {string}")]
+    public Task QuandoAbreOErroNoPeriodo(string chave, string de, string ate) =>
+        Igor(HttpMethod.Get, $"/v1/mqd/erros/{chave}?de={Uri.EscapeDataString(de)}&ate={Uri.EscapeDataString(ate)}");
+
+    [When("Igor abre a conformidade por {string}")]
+    public Task QuandoAbreAConformidadePor(string granularidade) => Igor(HttpMethod.Get, $"/v1/mqd/conformidade?granularidade={granularidade}");
+
+    [Then("nenhuma consulta deve chegar ao Validador MQD")]
+    public void EntaoNenhumaConsulta() => Assert.DoesNotContain(c.Modulos.Pedidos, p => p.Modulo == "mqd");
+
     [When("Igor abre os alertas abertos do banco {string}")]
     public Task QuandoAbreOsAlertasDoBanco(string organisationId) => Igor(HttpMethod.Get, $"/v1/mqd/alertas?estado=aberto&contraparte={organisationId}");
 

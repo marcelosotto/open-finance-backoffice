@@ -7,7 +7,7 @@ responde cada operação com o exemplo dela ou com um exemplo montado do esquema
 | Arquivo | Módulo | Origem | Commit |
 |---|---|---|---|
 | `coletor-operacao.yaml` | Coletor | `openapi/coletor-operacao.yaml` | `945acd0` (0.4.0) |
-| `validador-mqd.yaml` | Validador MQD | `openapi/validador-mqd.yaml` | `d8f35a4` |
+| `validador-mqd.yaml` | Validador MQD | `openapi/validador-mqd.yaml` | `5fe0229` |
 | `validador-pcm.yaml` | Validador PCM | `openapi/validador-pcm.yaml` | `30ca249` |
 
 Para atualizar: copiar o arquivo do repositório do módulo e trocar o commit nesta tabela. Os

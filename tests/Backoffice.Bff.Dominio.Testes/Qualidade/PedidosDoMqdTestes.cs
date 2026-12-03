@@ -15,6 +15,26 @@ public sealed class PedidosDoMqdTestes
     [InlineData("dezembro", false)]
     public void Mes_em_ano_e_mes(string? mes, bool valido) => Assert.Equal(valido, PedidosDoMqd.MesValido(mes));
 
+    [Theory]
+    [InlineData(null, null, "")]
+    [InlineData("", "", "")]
+    [InlineData("2026-12-03T15:00:00.000Z", "2026-12-03T16:00:00.000Z", "")]
+    [InlineData("2026-12-03T15:00:00.000Z", null, "ate")]
+    [InlineData(null, "2026-12-03T16:00:00.000Z", "de")]
+    [InlineData("ontem", "hoje", "de,ate")]
+    [InlineData("2026-12-03T16:00:00.000Z", "2026-12-03T16:00:00.000Z", "ate")]
+    [InlineData("2026-01-01T00:00:00.000Z", "2026-12-03T00:00:00.000Z", "ate")]
+    public void Periodo_do_seletor(string? de, string? ate, string campos) =>
+        Assert.Equal(campos, string.Join(',', PedidosDoMqd.ConferirPeriodo(de, ate).Select(e => e.Campo)));
+
+    [Fact]
+    public void Mensagens_do_periodo()
+    {
+        Assert.Equal("O fim do período precisa ser depois do início.", PedidosDoMqd.ConferirPeriodo("2026-12-03T16:00:00Z", "2026-12-03T15:00:00Z")[0].Mensagem);
+        Assert.Equal("Escolha um período de até 90 dias.", PedidosDoMqd.ConferirPeriodo("2026-01-01T00:00:00Z", "2026-12-03T00:00:00Z")[0].Mensagem);
+        Assert.True(PedidosDoMqd.FiltroValido("minuto", PedidosDoMqd.Granularidades));
+    }
+
     [Fact]
     public void Filtro_vazio_ou_permitido()
     {

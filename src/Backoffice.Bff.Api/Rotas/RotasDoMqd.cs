@@ -77,7 +77,8 @@ internal static class RotasDoMqd
         var consulta = contexto.Request.Query;
         var erros = new List<ErroDoProblema>();
         Filtro(erros, "role", consulta["role"], PedidosDoMqd.Roles, "Use CLIENT ou SERVER.");
-        Filtro(erros, "granularidade", consulta["granularidade"], PedidosDoMqd.Granularidades, "Use hora ou dia.");
+        Filtro(erros, "granularidade", consulta["granularidade"], PedidosDoMqd.Granularidades, "Use minuto, hora ou dia.");
+        Periodo(erros, contexto);
         Filtro(erros, "agrupar", consulta["agrupar"], PedidosDoMqd.Agrupamentos, "Use familia ou endpoint.");
         if (erros.Count > 0)
         {
@@ -90,8 +91,15 @@ internal static class RotasDoMqd
         return Ler(contexto, $"/api/v1/indicadores/conformidade?role={role}{(resto.Length > 0 ? "&" + resto.TrimStart('?', '&') : "")}", nomes: true);
     }
 
-    private static Task<object> Instituicoes(HttpContext contexto) =>
-        Conferido(contexto, Mes(contexto)) ?? Ler(contexto, $"/api/v1/instituicoes?role=CLIENT{Consulta(contexto, ("mes", "mes")).Replace('?', '&')}", nomes: true);
+    /// <summary>T12: o mês, ou o período do seletor (<c>de</c> e <c>ate</c>), que tem prioridade.</summary>
+    private static Task<object> Instituicoes(HttpContext contexto)
+    {
+        var erros = new List<ErroDoProblema>();
+        Periodo(erros, contexto);
+        return erros.Count > 0
+            ? Task.FromResult<object>(Problemas.Invalido(contexto, erros[0].Mensagem, erros))
+            : Conferido(contexto, Mes(contexto)) ?? Ler(contexto, $"/api/v1/instituicoes?role=CLIENT{Consulta(contexto, ("mes", "mes"), ("de", "de"), ("ate", "ate")).Replace('?', '&')}", nomes: true);
+    }
 
     private static Task<object> Erros(HttpContext contexto)
     {
@@ -100,13 +108,21 @@ internal static class RotasDoMqd
         Filtro(erros, "estado", consulta["estado"], PedidosDoMqd.EstadosDoErro, "Use novo, ativo, resolvido ou reaberto.");
         Filtro(erros, "role", consulta["role"], PedidosDoMqd.Roles, "Use CLIENT ou SERVER.");
         Filtro(erros, "ordem", consulta["ordem"], PedidosDoMqd.OrdensDosErros, "Use recentes ou impacto.");
+        Periodo(erros, contexto);
         return erros.Count > 0
             ? Task.FromResult<object>(Problemas.Invalido(contexto, "Confira os filtros dos erros.", erros))
             : Ler(contexto, $"/api/v1/erros{Consulta(contexto, ("estado", "estado"), ("role", "role"), ("contraparte", "contraparte"), ("endpoint", "endpoint"), ("de", "de"), ("ate", "ate"), ("ordem", "ordem"), ("cursor", "cursor"), ("limite", "limite"))}", nomes: true);
     }
 
-    private static Task<object> Erro(HttpContext contexto) =>
-        Ler(contexto, $"/api/v1/erros/{Uri.EscapeDataString(Rota(contexto, "chave"))}", nomes: true);
+    /// <summary>T13: com o período do seletor, o erro contado só nele.</summary>
+    private static Task<object> Erro(HttpContext contexto)
+    {
+        var erros = new List<ErroDoProblema>();
+        Periodo(erros, contexto);
+        return erros.Count > 0
+            ? Task.FromResult<object>(Problemas.Invalido(contexto, erros[0].Mensagem, erros))
+            : Ler(contexto, $"/api/v1/erros/{Uri.EscapeDataString(Rota(contexto, "chave"))}{Consulta(contexto, ("de", "de"), ("ate", "ate"))}", nomes: true);
+    }
 
     private static Task<object> Alertas(HttpContext contexto)
     {
@@ -293,6 +309,9 @@ internal static class RotasDoMqd
             : Task.FromResult<object>(Problemas.Invalido(contexto, "Escolha o mês.", [new ErroDoProblema("mes", "Use AAAA-MM.")]));
 
     private static string? Mes(HttpContext contexto) => contexto.Request.Query["mes"].ToString();
+
+    private static void Periodo(List<ErroDoProblema> erros, HttpContext contexto) =>
+        erros.AddRange(PedidosDoMqd.ConferirPeriodo(contexto.Request.Query["de"].ToString(), contexto.Request.Query["ate"].ToString()).Select(e => new ErroDoProblema(e.Campo, e.Mensagem)));
 
     private static void Filtro(List<ErroDoProblema> erros, string nome, string? valor, IReadOnlySet<string> permitidos, string mensagem)
     {

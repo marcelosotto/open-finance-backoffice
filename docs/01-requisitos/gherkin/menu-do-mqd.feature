@@ -115,3 +115,24 @@ Funcionalidade: Menu MQD no BFF
   Cenário: Corpo que já saiu da retenção
     Quando Igor abre o corpo da interação "aaaaaaaa-0000-4000-8000-000000000009" no papel "CLIENT"
     Então ele deve receber 410
+
+  # Spec 011 (seletor de período): o período curto vai ao Validador MQD
+  Cenário: Instituições na última hora
+    Quando Igor abre as instituições de "2026-12-03T15:00:00.000Z" a "2026-12-03T16:00:00.000Z"
+    Então o Validador MQD deve receber "de=2026-12-03T15%3A00%3A00.000Z" e "ate=2026-12-03T16%3A00%3A00.000Z"
+
+  # Spec 011 (seletor de período)
+  Cenário: O erro contado só no período
+    Quando Igor abre o erro "Q0xJRU5U" de "2026-12-03T15:00:00.000Z" a "2026-12-03T16:00:00.000Z"
+    Então o Validador MQD deve receber "/api/v1/erros/Q0xJRU5U?de=2026-12-03T15%3A00%3A00.000Z" e "ate=2026-12-03T16%3A00%3A00.000Z"
+
+  # Spec 011 (seletor de período)
+  Cenário: A série por minuto para a janela curta
+    Quando Igor abre a conformidade por "minuto"
+    Então o Validador MQD deve receber "granularidade=minuto" e "role=SERVER"
+
+  # Spec 011 (seletor de período)
+  Cenário: Período com o fim antes do início
+    Quando Igor abre as instituições de "2026-12-03T16:00:00.000Z" a "2026-12-03T15:00:00.000Z"
+    Então ele deve receber 422
+    E nenhuma consulta deve chegar ao Validador MQD
