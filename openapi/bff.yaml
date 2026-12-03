@@ -307,10 +307,14 @@ paths:
       tags: [Engenharia]
       operationId: obterCorpoMascarado
       summary: Corpo da resposta mascarado pelo Validador MQD (RN43)
+      description: Com o fapiInteractionId nos dois papéis, o Validador MQD pede o `role` (409).
       x-perfis: [engenharia]
       x-rota-no-modulo: ['mqd GET /api/v1/respostas/{fapiInteractionId}/corpo']
       parameters:
         - $ref: '#/components/parameters/FapiInteractionId'
+        - name: role
+          in: query
+          schema: { $ref: '#/components/schemas/Role' }
         - $ref: '#/components/parameters/CorrelationId'
       responses:
         '200':
@@ -322,7 +326,10 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CorpoMascarado' }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
         '410': { $ref: '#/components/responses/CorpoIndisponivel' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/engenharia/chamadas/{fapiInteractionId}/acessos-ao-corpo-bruto:
     post:
@@ -448,16 +455,21 @@ paths:
         - name: granularidade
           in: query
           schema: { type: string, enum: [hora, dia] }
+        - name: agrupar
+          in: query
+          description: Uma linha por família ou por endpoint no período inteiro, em vez da série por hora ou dia (spec 010).
+          schema: { type: string, enum: [familia, endpoint] }
         - $ref: '#/components/parameters/CorrelationId'
       responses:
         '200':
-          description: Conformidade por período
+          description: Conformidade por período, ou por família ou endpoint
           content:
             application/json:
               schema:
                 type: object
                 properties:
                   itens: { type: array, items: { $ref: '#/components/schemas/ConformidadeMqd' }, x-classe: agregado }
+                  limiares: { $ref: '#/components/schemas/LimiaresMqd', x-classe: agregado }
         '403': { $ref: '#/components/responses/SemPermissao' }
         '422': { $ref: '#/components/responses/Invalido' }
         '503': { $ref: '#/components/responses/ModuloIndisponivel' }
@@ -484,6 +496,7 @@ paths:
                 type: object
                 properties:
                   itens: { type: array, items: { $ref: '#/components/schemas/ConformidadeMqd' }, x-classe: tecnico }
+                  limiares: { $ref: '#/components/schemas/LimiaresMqd', x-classe: agregado }
         '403': { $ref: '#/components/responses/SemPermissao' }
         '422': { $ref: '#/components/responses/Invalido' }
         '503': { $ref: '#/components/responses/ModuloIndisponivel' }
@@ -508,6 +521,12 @@ paths:
         - name: endpoint
           in: query
           schema: { type: string, maxLength: 300 }
+        - $ref: '#/components/parameters/De'
+        - $ref: '#/components/parameters/Ate'
+        - name: ordem
+          in: query
+          description: recentes (padrão) ou impacto, com os erros que mais respostas tiraram da nota primeiro.
+          schema: { type: string, enum: [recentes, impacto] }
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limite'
         - $ref: '#/components/parameters/CorrelationId'
@@ -562,6 +581,9 @@ paths:
         - name: nivel
           in: query
           schema: { $ref: '#/components/schemas/NivelDeAlerta' }
+        - name: contraparte
+          in: query
+          schema: { type: string, maxLength: 100 }
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limite'
         - $ref: '#/components/parameters/CorrelationId'
@@ -2430,8 +2452,23 @@ components:
       type: object
       properties:
         fapiInteractionId: { type: string, format: uuid, x-classe: tecnico }
-        corpo: { type: object, description: Máscara do Validador MQD (RN43), x-classe: corpo }
+        role: { $ref: '#/components/schemas/Role', x-classe: tecnico }
+        origem: { type: string, description: "amostra (guardada) ou log (lida do log e mascarada em memória)", x-classe: tecnico }
+        mascarado: { type: boolean, x-classe: tecnico }
+        destaques: { type: array, description: Os caminhos com erro na resposta, items: { type: string }, x-classe: tecnico }
+        corpo: { type: [object, array, string], description: Máscara do Validador MQD (RN43), x-classe: corpo }
         disponivelAte: { type: string, format: date-time, x-classe: tecnico }
+
+    LimiaresMqd:
+      type: object
+      description: Os limiares do semáforo e da amostra do Validador MQD (RN55 e RN56 dele).
+      x-classe: agregado
+      properties:
+        verde: { type: number, x-classe: agregado }
+        amarelo: { type: number, x-classe: agregado }
+        oficial: { type: number, x-classe: agregado }
+        coberturaMinima: { type: number, x-classe: agregado }
+        validadasMinimas: { type: integer, x-classe: agregado }
 
     NovaJustificativa:
       type: object

@@ -29,6 +29,10 @@ public static partial class PedidosDoMqd
 
     public static readonly IReadOnlySet<string> Granularidades = new HashSet<string>(StringComparer.Ordinal) { "hora", "dia" };
 
+    public static readonly IReadOnlySet<string> Agrupamentos = new HashSet<string>(StringComparer.Ordinal) { "familia", "endpoint" };
+
+    public static readonly IReadOnlySet<string> OrdensDosErros = new HashSet<string>(StringComparer.Ordinal) { "recentes", "impacto" };
+
     public static readonly IReadOnlySet<string> TiposDeRetorno = new HashSet<string>(StringComparer.Ordinal) { "tickets", "iqd" };
 
     /// <summary>O motivo de uma ação de operação no MQD: de 10 a 500 caracteres.</summary>

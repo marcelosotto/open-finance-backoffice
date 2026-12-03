@@ -207,6 +207,7 @@ paths:
         - $ref: '#/components/parameters/De'
         - $ref: '#/components/parameters/Ate'
         - { name: granularidade, in: query, schema: { type: string, enum: [hora, dia], default: hora } }
+        - { name: agrupar, in: query, description: 'Uma linha por família ou por endpoint no período inteiro, em vez da série (spec 012).', schema: { type: string, enum: [family, endpoint] } }
         - $ref: '#/components/parameters/CorrelationId'
         - $ref: '#/components/parameters/Usuario'
         - $ref: '#/components/parameters/Perfil'
@@ -219,6 +220,7 @@ paths:
                 type: object
                 properties:
                   itens: { type: array, items: { $ref: '#/components/schemas/Conformidade' } }
+                  limiares: { $ref: '#/components/schemas/Limiares' }
 
   /api/v1/indicadores/saude:
     get:
@@ -257,6 +259,7 @@ paths:
                 type: object
                 properties:
                   itens: { type: array, items: { $ref: '#/components/schemas/Conformidade' } }
+                  limiares: { $ref: '#/components/schemas/Limiares' }
 
   /api/v1/endpoints-nao-suportados:
     get:
@@ -298,6 +301,9 @@ paths:
         - $ref: '#/components/parameters/RoleOpcional'
         - { name: contraparte, in: query, schema: { type: string, format: uuid } }
         - { name: endpoint, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/De'
+        - $ref: '#/components/parameters/Ate'
+        - { name: ordem, in: query, description: 'recentes (padrão) ou impacto: os erros que mais respostas tiraram da nota primeiro (spec 012).', schema: { type: string, enum: [recentes, impacto] } }
         - $ref: '#/components/parameters/Limite'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/CorrelationId'
@@ -331,6 +337,30 @@ paths:
               schema: { $ref: '#/components/schemas/ErroDeQualidade' }
         '404': { $ref: '#/components/responses/Problema' }
 
+  /api/v1/evidencias:
+    get:
+      tags: [Erros e alertas]
+      operationId: exportarEvidencia
+      summary: Evidência da família no período, como anexo (UC13, RN74)
+      description: |
+        A série diária do IC no recorte da prévia (RN15), os erros do papel SERVER da família com ocorrência no período,
+        a primeira evidência, a data da correção e os tickets ligados (vazios até o retorno oficial, com aviso). Só sai o
+        valor já mascarado na gravação (RN42). Janela de até 92 dias.
+      parameters:
+        - { name: family, in: query, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/De'
+        - $ref: '#/components/parameters/Ate'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/Usuario'
+        - $ref: '#/components/parameters/Perfil'
+      responses:
+        '200':
+          description: 'Evidência, com `Content-Disposition: attachment`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Evidencia' }
+        '400': { $ref: '#/components/responses/Problema' }
+
   /api/v1/alertas:
     get:
       tags: [Erros e alertas]
@@ -339,6 +369,7 @@ paths:
       parameters:
         - { name: estado, in: query, schema: { type: string, enum: [aberto, reconhecido, encerrado] } }
         - { name: nivel, in: query, schema: { type: string, enum: [informativo, amarelo, vermelho] } }
+        - { name: contraparte, in: query, schema: { type: string, format: uuid } }
         - $ref: '#/components/parameters/Limite'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/CorrelationId'
@@ -501,7 +532,15 @@ paths:
         - $ref: '#/components/parameters/Usuario'
         - $ref: '#/components/parameters/Perfil'
       responses:
-        '200': { description: Página de retornos }
+        '200':
+          description: Página de retornos, do mais recente ao mais antigo, sem o arquivo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/RetornoOficial' } }
+                  proximoCursor: { type: [string, 'null'] }
     post:
       tags: [Operação]
       operationId: carregarRetornoOficial
@@ -522,8 +561,83 @@ paths:
                 arquivo: { type: string, contentMediaType: application/octet-stream }
                 tipo: { type: string, enum: [tickets, iqd] }
       responses:
-        '201': { description: Arquivo aceito e guardado }
+        '201':
+          description: Arquivo aceito e guardado como veio, com o resumo (tickets ligados ou a conciliação do mês)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RetornoOficial' }
+        '409': { $ref: '#/components/responses/Problema' }
+        '415': { $ref: '#/components/responses/Problema' }
         '422': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/retornos-oficiais/{id}/arquivo:
+    get:
+      tags: [Operação]
+      operationId: obterArquivoDoRetorno
+      summary: O arquivo como veio, com o SHA-256 em X-Sha256 (RN70)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/Usuario'
+        - $ref: '#/components/parameters/Perfil'
+      responses:
+        '200':
+          description: Os bytes originais
+          content:
+            application/octet-stream:
+              schema: { type: string, contentMediaType: application/octet-stream }
+        '404': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/retornos-oficiais/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Operação]
+      operationId: editarRetorno
+      summary: Não existe; o retorno é imutável (RN70)
+      responses:
+        '405': { $ref: '#/components/responses/Problema' }
+    delete:
+      tags: [Operação]
+      operationId: apagarRetorno
+      summary: Não existe; o retorno é imutável (RN70)
+      responses:
+        '405': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/conciliacoes/{mes}:
+    parameters:
+      - { name: mes, in: path, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}$' } }
+    get:
+      tags: [Operação]
+      operationId: obterConciliacao
+      summary: A conciliação do mês e os itens abertos (UC10, RN72)
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/Usuario'
+        - $ref: '#/components/parameters/Perfil'
+      responses:
+        '200':
+          description: Conciliação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conciliacao' }
+        '404': { $ref: '#/components/responses/Problema' }
+    post:
+      tags: [Operação]
+      operationId: conciliar
+      summary: Roda a conciliação de novo com o IQD oficial já registrado; itens abertos não se repetem
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/Usuario'
+        - $ref: '#/components/parameters/Perfil'
+        - $ref: '#/components/parameters/Motivo'
+      responses:
+        '200':
+          description: Conciliação nova
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conciliacao' }
+        '404': { $ref: '#/components/responses/Problema' }
 
   /api/v1/reprocessamentos:
     post:
@@ -549,7 +663,11 @@ paths:
                 ate: { type: string, format: date-time }
                 reguaId: { type: string }
       responses:
-        '202': { description: Pedido aceito; acompanhar pelo id }
+        '202':
+          description: Pedido aceito, pendente; acompanhar pelo id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reprocessamento' }
         '422': { $ref: '#/components/responses/Problema' }
   /api/v1/reprocessamentos/{id}:
     get:
@@ -562,7 +680,11 @@ paths:
         - $ref: '#/components/parameters/Usuario'
         - $ref: '#/components/parameters/Perfil'
       responses:
-        '200': { description: Situação, período, régua e offset }
+        '200':
+          description: Situação, período, régua, progresso e IC por endpoint antes e depois
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reprocessamento' }
         '404': { $ref: '#/components/responses/Problema' }
 
 components:
@@ -699,7 +821,11 @@ components:
                 commitSpecs: { type: string }
                 schemaHash: { type: string }
                 versaoSpec: { type: string }
-            corpoDisponivelAte: { type: [string, 'null'], format: date-time, description: Fim da retenção do log (RN44) }
+            corpoDisponivelAte: { type: [string, 'null'], format: date-time, description: Fim da maior retenção entre a amostra e o log (RN44); nulo depois }
+            avisos:
+              type: array
+              description: '"amostra expirada" numa resposta inválida sem corpo disponível (UC08)'
+              items: { type: string }
             erros:
               type: array
               items:
@@ -721,6 +847,11 @@ components:
         origem: { type: string, enum: [amostra, log], description: De onde o corpo veio }
         mascarado: { type: boolean }
         disponivelAte: { type: string, format: date-time }
+        role: { $ref: '#/components/schemas/Role' }
+        destaques:
+          type: array
+          description: Os caminhos de exemplo (JSON Pointer) dos erros da resposta, para realçar (RN25)
+          items: { type: string }
         corpo: { description: O JSON da resposta }
 
     PreviaIqd:
@@ -742,6 +873,16 @@ components:
               iqf: { type: [number, 'null'] }
               ia: { type: [number, 'null'] }
               classificacao: { type: [string, 'null'] }
+
+    Limiares:
+      type: object
+      description: Os limiares do semáforo e da amostra (RN55, RN56).
+      properties:
+        verde: { type: number }
+        amarelo: { type: number }
+        oficial: { type: number }
+        coberturaMinima: { type: number }
+        validadasMinimas: { type: integer }
 
     Conformidade:
       type: object
@@ -790,6 +931,17 @@ components:
         primeiraVez: { type: string, format: date-time }
         ultimaVez: { type: string, format: date-time }
         primeiraEvidencia: { type: string, format: uuid, description: fapiInteractionId da primeira ocorrência }
+        family: { type: string, description: Só no detalhe }
+        esperado: { type: string, description: Só no detalhe }
+        valorMascarado: { type: string, description: Só no detalhe }
+        caminhoExemplo: { type: string, description: Só no detalhe }
+        corrigidoEm: { type: [string, 'null'], format: date-time, description: Quando o avaliador deu o erro por resolvido }
+        respostas: { type: integer }
+        ocorrencias: { type: integer }
+        instituicoesAfetadas:
+          type: array
+          description: Só no detalhe; as contrapartes com o mesmo papel, endpoint, origem, campo e tipo
+          items: { type: string, format: uuid }
         interacoesPorHora:
           type: array
           description: Só no detalhe; até 50 por hora (RN29)
@@ -798,6 +950,26 @@ components:
             properties:
               hora: { type: string, format: date-time }
               fapiInteractionIds: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+
+    Evidencia:
+      type: object
+      properties:
+        family: { type: string }
+        de: { type: string, format: date-time }
+        ate: { type: string, format: date-time }
+        geradoEm: { type: string, format: date-time }
+        serieDoIc:
+          type: array
+          items:
+            type: object
+            properties:
+              dia: { type: string, format: date-time }
+              validadas: { type: integer }
+              invalidasSchema: { type: integer }
+              ic: { type: [number, 'null'] }
+        erros: { type: array, items: { $ref: '#/components/schemas/ErroDeQualidade' } }
+        tickets: { type: array, items: { type: object, additionalProperties: true }, description: Os tickets do retorno oficial ligados aos erros (RN71) }
+        avisos: { type: array, items: { type: string } }
 
     Alerta:
       type: object
@@ -813,6 +985,71 @@ components:
         atualizadoEm: { type: string, format: date-time }
         evidencia: { type: object, additionalProperties: true, description: RN68 }
         versao: { type: string, description: ETag do alerta }
+
+    RetornoOficial:
+      type: object
+      properties:
+        id: { type: string }
+        tipo: { type: string, enum: [tickets, iqd] }
+        periodo: { type: string, description: 'O mês do IQD (AAAA-MM) ou as datas de emissão dos tickets' }
+        sha256: { type: string }
+        nomeDoArquivo: { type: string }
+        tamanho: { type: integer }
+        linhas: { type: integer }
+        registradoPor: { type: string }
+        em: { type: string, format: date-time }
+        resumo: { type: [object, 'null'], additionalProperties: true, description: Só na carga }
+
+    Conciliacao:
+      type: object
+      properties:
+        mes: { type: string }
+        em: { type: string, format: date-time }
+        iqdOficial: { type: number }
+        iqdPrevia: { type: [number, 'null'] }
+        familias:
+          type: array
+          items:
+            type: object
+            properties:
+              family: { type: string }
+              icOficial: { type: number }
+              icPrevia: { type: [number, 'null'] }
+              diferencaDeIcEmPontos: { type: [number, 'null'], description: '(prévia − oficial) × 100' }
+              iqfOficial: { type: number }
+              iqfPrevia: { type: [number, 'null'] }
+              pedeCalibragem: { type: boolean, description: Acima de 1 ponto ou sem prévia (RN72, PA10) }
+        itens:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              tipo: { type: string, enum: [calibragem, investigacao] }
+              mes: { type: string }
+              family: { type: [string, 'null'] }
+              ticket: { type: [string, 'null'] }
+              motivo: { type: string }
+              situacao: { type: string }
+              em: { type: string, format: date-time }
+
+    Reprocessamento:
+      type: object
+      properties:
+        id: { type: string }
+        estado: { type: string, enum: [pendente, em_andamento, concluido, falhou] }
+        de: { type: string, format: date-time }
+        ate: { type: string, format: date-time }
+        reguaId: { type: string }
+        pedidoEm: { type: string, format: date-time }
+        usuario: { type: string }
+        iniciadoEm: { type: [string, 'null'], format: date-time }
+        concluidoEm: { type: [string, 'null'], format: date-time }
+        lidas: { type: integer, description: Eventos lidos do log }
+        gravadas: { type: integer, description: Respostas do período gravadas com a régua nova }
+        icAntes: { type: [object, 'null'], additionalProperties: { type: [number, 'null'] }, description: IC por endpoint no início }
+        icDepois: { type: [object, 'null'], additionalProperties: { type: [number, 'null'] }, description: IC por endpoint no fim }
+        erro: { type: [string, 'null'] }
 
     Regua:
       type: object

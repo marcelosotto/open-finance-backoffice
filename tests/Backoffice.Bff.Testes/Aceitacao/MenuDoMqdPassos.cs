@@ -246,6 +246,83 @@ public sealed class MenuDoMqdPassos(ContextoDaBusca c)
         Assert.Equal(estado, c.Corpo!["estado"]!.GetValue<string>());
     }
 
+    private const string Dezembro = "de=2026-12-01T00%3A00%3A00.000Z&ate=2027-01-01T00%3A00%3A00.000Z";
+
+    [Given("que o Validador MQD agrupa a conformidade do banco {string} por endpoint")]
+    public void DadoAgrupada(string organisationId) =>
+        c.Modulos.RespostasDoMqd["/api/v1/indicadores/conformidade"] = new JsonObject
+        {
+            ["itens"] = new JsonArray(new JsonObject { ["periodo"] = "2026-12-01T00:00:00.000Z", ["role"] = "CLIENT", ["contraparte"] = organisationId, ["endpoint"] = "/open-banking/accounts/v2/accounts", ["ic"] = 0.61 }),
+            ["limiares"] = new JsonObject { ["verde"] = 0.99, ["amarelo"] = 0.95, ["oficial"] = 0.95, ["coberturaMinima"] = 0.8, ["validadasMinimas"] = 30 },
+        };
+
+    [Given("que o Validador MQD tem o corpo mascarado da interação {string}")]
+    public void DadoOCorpo(string fapi) =>
+        c.Modulos.RespostasDoMqd[$"/api/v1/respostas/{fapi}/corpo"] = new JsonObject
+        {
+            ["fapiInteractionId"] = fapi,
+            ["role"] = "CLIENT",
+            ["origem"] = "amostra",
+            ["mascarado"] = true,
+            ["destaques"] = new JsonArray("/data/0/creditDebitType"),
+            ["corpo"] = new JsonObject { ["data"] = new JsonArray(new JsonObject { ["creditDebitType"] = "X" }) },
+            ["disponivelAte"] = "2026-12-10T00:00:00.000Z",
+        };
+
+    [When("Igor abre a conformidade do banco {string} agrupada por {string} em dezembro")]
+    public Task QuandoAbreAgrupada(string organisationId, string agrupar) =>
+        Igor(HttpMethod.Get, $"/v1/mqd/conformidade?role=CLIENT&contraparte={organisationId}&agrupar={agrupar}&{Dezembro}");
+
+    [When("Igor abre os erros do banco {string} em dezembro por impacto")]
+    public Task QuandoAbreOsErrosDoBanco(string organisationId) =>
+        Igor(HttpMethod.Get, $"/v1/mqd/erros?role=CLIENT&contraparte={organisationId}&ordem=impacto&{Dezembro}");
+
+    [When("Igor abre os alertas abertos do banco {string}")]
+    public Task QuandoAbreOsAlertasDoBanco(string organisationId) => Igor(HttpMethod.Get, $"/v1/mqd/alertas?estado=aberto&contraparte={organisationId}");
+
+    [When("Igor abre o corpo da interação {string} no papel {string}")]
+    public Task QuandoAbreOCorpo(string fapi, string role) => Igor(HttpMethod.Get, $"/v1/engenharia/chamadas/{fapi}/corpo?role={role}");
+
+    [Then("o Validador MQD deve receber {string} e {string}")]
+    public void EntaoMqdRecebeOsFiltros(string a, string b)
+    {
+        var url = Assert.Single(c.Modulos.Pedidos, p => p.Modulo == "mqd").Url;
+        Assert.Contains(a, url, StringComparison.Ordinal);
+        Assert.Contains(b, url, StringComparison.Ordinal);
+    }
+
+    [Then("ele deve ver o limiar oficial {double} e o amarelo {double}")]
+    public void EntaoVeOsLimiares(double oficial, double amarelo)
+    {
+        Assert.Equal(HttpStatusCode.OK, c.Resposta!.StatusCode);
+        Assert.Equal((oficial, amarelo), (c.Corpo!["limiares"]!["oficial"]!.GetValue<double>(), c.Corpo["limiares"]!["amarelo"]!.GetValue<double>()));
+        Assert.Equal("/open-banking/accounts/v2/accounts", c.Corpo["itens"]![0]!["endpoint"]!.GetValue<string>());
+    }
+
+    [Then("o Validador MQD deve receber {string}, {string} e o período de dezembro")]
+    public void EntaoMqdRecebeOsErros(string ordem, string contraparte)
+    {
+        var url = Assert.Single(c.Modulos.Pedidos, p => p.Modulo == "mqd").Url;
+        Assert.Contains(ordem, url, StringComparison.Ordinal);
+        Assert.Contains(contraparte, url, StringComparison.Ordinal);
+        Assert.Contains("de=2026-12-01T00%3A00%3A00.000Z", url, StringComparison.Ordinal);
+        Assert.Contains("ate=2027-01-01T00%3A00%3A00.000Z", url, StringComparison.Ordinal);
+    }
+
+    [Then("o Validador MQD deve receber {string} nos alertas")]
+    public void EntaoMqdRecebeAContraparte(string contraparte) =>
+        Assert.Contains(contraparte, Assert.Single(c.Modulos.Pedidos, p => p.Modulo == "mqd").Url, StringComparison.Ordinal);
+
+    [Then("ele deve ver o corpo mascarado com o caminho em destaque {string}")]
+    public void EntaoVeOCorpo(string caminho)
+    {
+        Assert.Equal(HttpStatusCode.OK, c.Resposta!.StatusCode);
+        Assert.Equal(caminho, c.Corpo!["destaques"]![0]!.GetValue<string>());
+        Assert.Equal("X", c.Corpo["corpo"]!["data"]![0]!["creditDebitType"]!.GetValue<string>());
+        Assert.Equal("no-store", c.Resposta.Headers.CacheControl!.ToString());
+        Assert.Contains("role=CLIENT", Assert.Single(c.Modulos.Pedidos, p => p.Modulo == "mqd").Url, StringComparison.Ordinal);
+    }
+
     private Task Reconhecer(string alertaId, string? versao, string motivo)
     {
         _motivo = motivo;

@@ -83,6 +83,9 @@ internal static class Problemas
     public static IResult VersaoMudou(HttpContext contexto) => Criar(contexto, 412,
         "urn:backoffice:versao-mudou", "Alguém mudou este item antes de você. Recarregue para ver o valor atual.");
 
+    public static IResult CorpoIndisponivel(HttpContext contexto) => Criar(contexto, 410,
+        "urn:backoffice:corpo-indisponivel", "O corpo desta resposta não está mais disponível.");
+
     public static IResult SemVersao(HttpContext contexto) => Criar(contexto, 428,
         "urn:backoffice:sem-versao", "Recarregue o item para ver o valor atual antes de mudar.");
 

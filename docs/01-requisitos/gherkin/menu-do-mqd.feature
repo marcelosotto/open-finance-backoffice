@@ -87,3 +87,31 @@ Funcionalidade: Menu MQD no BFF
   Cenário: Atendimento não vê o menu MQD
     Quando Bruna, do Atendimento, abre a prévia do IQD de "2026-12"
     Então ela deve receber 403
+
+  # Spec 010 (zoom da instituição): T12 → banco → endpoint → erro → evidência
+  Cenário: Onde a nota do banco cai, por endpoint, com os limiares
+    Dado que o Validador MQD agrupa a conformidade do banco "5a17c312-66de-4249-a161-e8939fa6b129" por endpoint
+    Quando Igor abre a conformidade do banco "5a17c312-66de-4249-a161-e8939fa6b129" agrupada por "endpoint" em dezembro
+    Então o Validador MQD deve receber "agrupar=endpoint" e "contraparte=5a17c312-66de-4249-a161-e8939fa6b129"
+    E ele deve ver o limiar oficial 0,95 e o amarelo 0,95
+
+  # Spec 010 (zoom da instituição)
+  Cenário: Erros do banco no mês, do que mais tirou da nota para o que menos tirou
+    Quando Igor abre os erros do banco "5a17c312-66de-4249-a161-e8939fa6b129" em dezembro por impacto
+    Então o Validador MQD deve receber "ordem=impacto", "contraparte=5a17c312-66de-4249-a161-e8939fa6b129" e o período de dezembro
+
+  # Spec 010 (zoom da instituição)
+  Cenário: Alertas do banco
+    Quando Igor abre os alertas abertos do banco "5a17c312-66de-4249-a161-e8939fa6b129"
+    Então o Validador MQD deve receber "contraparte=5a17c312-66de-4249-a161-e8939fa6b129" nos alertas
+
+  # Spec 010 (zoom da instituição), M-05, RN43
+  Cenário: A resposta real, mascarada, como evidência
+    Dado que o Validador MQD tem o corpo mascarado da interação "aaaaaaaa-0000-4000-8000-000000000001"
+    Quando Igor abre o corpo da interação "aaaaaaaa-0000-4000-8000-000000000001" no papel "CLIENT"
+    Então ele deve ver o corpo mascarado com o caminho em destaque "/data/0/creditDebitType"
+
+  # Spec 010 (zoom da instituição), RN43
+  Cenário: Corpo que já saiu da retenção
+    Quando Igor abre o corpo da interação "aaaaaaaa-0000-4000-8000-000000000009" no papel "CLIENT"
+    Então ele deve receber 410

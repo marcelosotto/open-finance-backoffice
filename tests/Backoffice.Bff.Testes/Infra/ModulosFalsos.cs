@@ -198,6 +198,8 @@ public sealed class ModulosFalsos
             {
                 case ("GET", _) when modulos.RespostasDoMqd.TryGetValue(caminho, out var fixa):
                     return Resposta(HttpStatusCode.OK, (JsonObject)fixa.DeepClone());
+                case ("GET", ["api", "v1", "respostas", _, "corpo"]):
+                    return Resposta(HttpStatusCode.Gone, new JsonObject { ["status"] = 410 });
                 case ("GET", ["api", "v1", "erros" or "reprocessamentos", _]):
                     return Resposta(HttpStatusCode.NotFound, new JsonObject { ["status"] = 404 });
                 case ("POST", ["api", "v1", "alertas", var id, "reconhecimento"]):

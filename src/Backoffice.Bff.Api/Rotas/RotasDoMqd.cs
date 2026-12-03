@@ -41,7 +41,30 @@ internal static class RotasDoMqd
         ["registrarRetornoOficial"] = RegistrarRetornoOficial,
         ["pedirReprocessamentoMqd"] = PedirReprocessamento,
         ["obterReprocessamentoMqd"] = Reprocessamento,
+        ["obterCorpoMascarado"] = CorpoMascarado,
     };
+
+    /// <summary>O corpo mascarado pelo MQD (M-05), a evidência do zoom da instituição; 410 depois da retenção.</summary>
+    private static async Task<object> CorpoMascarado(HttpContext contexto)
+    {
+        var role = contexto.Request.Query["role"].ToString();
+        if (!PedidosDoMqd.FiltroValido(role, PedidosDoMqd.Roles))
+        {
+            return Problemas.Invalido(contexto, "Confira o papel.", [new ErroDoProblema("role", "Use CLIENT ou SERVER.")]);
+        }
+
+        contexto.Response.Headers.CacheControl = "no-store";
+        var caminho = $"/api/v1/respostas/{Uri.EscapeDataString(Rota(contexto, "fapiInteractionId"))}/corpo{(role.Length > 0 ? $"?role={role}" : "")}";
+        var (status, json) = await Cliente(contexto).Enviar(ModulosHttp.Mqd, HttpMethod.Get, caminho, null, Quem(contexto), contexto.RequestAborted).ConfigureAwait(false);
+        return status switch
+        {
+            HttpStatusCode.OK when json is JsonObject corpo => new RespostaDoBff(corpo),
+            HttpStatusCode.NotFound => Problemas.NaoEncontrado(contexto),
+            HttpStatusCode.Conflict => Problemas.Conflito(contexto, "A resposta existe nos dois papéis.", "Escolha o papel (CLIENT ou SERVER)."),
+            HttpStatusCode.Gone => Problemas.CorpoIndisponivel(contexto),
+            _ => Problemas.ModuloIndisponivel(contexto),
+        };
+    }
 
     private static Task<object> PreviaIqd(HttpContext contexto) =>
         Conferido(contexto, Mes(contexto)) ?? Ler(contexto, $"/api/v1/indicadores/previa-iqd{Consulta(contexto, ("mes", "mes"))}", nomes: false);
@@ -55,14 +78,16 @@ internal static class RotasDoMqd
         var erros = new List<ErroDoProblema>();
         Filtro(erros, "role", consulta["role"], PedidosDoMqd.Roles, "Use CLIENT ou SERVER.");
         Filtro(erros, "granularidade", consulta["granularidade"], PedidosDoMqd.Granularidades, "Use hora ou dia.");
+        Filtro(erros, "agrupar", consulta["agrupar"], PedidosDoMqd.Agrupamentos, "Use familia ou endpoint.");
         if (erros.Count > 0)
         {
             return Task.FromResult<object>(Problemas.Invalido(contexto, "Confira os filtros da conformidade.", erros));
         }
 
         var role = consulta["role"].ToString() is { Length: > 0 } r ? r : "SERVER";
-        var resto = Consulta(contexto, ("contraparte", "contraparte"), ("familia", "family"), ("endpoint", "endpoint"), ("de", "de"), ("ate", "ate"), ("granularidade", "granularidade"));
-        return Ler(contexto, $"/api/v1/indicadores/conformidade?role={role}{(resto.Length > 0 ? "&" + resto[1..] : "")}", nomes: true);
+        var agrupar = consulta["agrupar"].ToString() switch { "familia" => "&agrupar=family", "endpoint" => "&agrupar=endpoint", _ => "" };
+        var resto = Consulta(contexto, ("contraparte", "contraparte"), ("familia", "family"), ("endpoint", "endpoint"), ("de", "de"), ("ate", "ate"), ("granularidade", "granularidade")) + agrupar;
+        return Ler(contexto, $"/api/v1/indicadores/conformidade?role={role}{(resto.Length > 0 ? "&" + resto.TrimStart('?', '&') : "")}", nomes: true);
     }
 
     private static Task<object> Instituicoes(HttpContext contexto) =>
@@ -74,9 +99,10 @@ internal static class RotasDoMqd
         var erros = new List<ErroDoProblema>();
         Filtro(erros, "estado", consulta["estado"], PedidosDoMqd.EstadosDoErro, "Use novo, ativo, resolvido ou reaberto.");
         Filtro(erros, "role", consulta["role"], PedidosDoMqd.Roles, "Use CLIENT ou SERVER.");
+        Filtro(erros, "ordem", consulta["ordem"], PedidosDoMqd.OrdensDosErros, "Use recentes ou impacto.");
         return erros.Count > 0
             ? Task.FromResult<object>(Problemas.Invalido(contexto, "Confira os filtros dos erros.", erros))
-            : Ler(contexto, $"/api/v1/erros{Consulta(contexto, ("estado", "estado"), ("role", "role"), ("contraparte", "contraparte"), ("endpoint", "endpoint"), ("cursor", "cursor"), ("limite", "limite"))}", nomes: true);
+            : Ler(contexto, $"/api/v1/erros{Consulta(contexto, ("estado", "estado"), ("role", "role"), ("contraparte", "contraparte"), ("endpoint", "endpoint"), ("de", "de"), ("ate", "ate"), ("ordem", "ordem"), ("cursor", "cursor"), ("limite", "limite"))}", nomes: true);
     }
 
     private static Task<object> Erro(HttpContext contexto) =>
@@ -90,7 +116,7 @@ internal static class RotasDoMqd
         Filtro(erros, "nivel", consulta["nivel"], PedidosDoMqd.NiveisDoAlerta, "Use informativo, amarelo ou vermelho.");
         return erros.Count > 0
             ? Task.FromResult<object>(Problemas.Invalido(contexto, "Confira os filtros dos alertas.", erros))
-            : Ler(contexto, $"/api/v1/alertas{Consulta(contexto, ("estado", "estado"), ("nivel", "nivel"), ("cursor", "cursor"), ("limite", "limite"))}", nomes: true);
+            : Ler(contexto, $"/api/v1/alertas{Consulta(contexto, ("estado", "estado"), ("nivel", "nivel"), ("contraparte", "contraparte"), ("cursor", "cursor"), ("limite", "limite"))}", nomes: true);
     }
 
     private static Task<object> RetornosOficiais(HttpContext contexto) =>
