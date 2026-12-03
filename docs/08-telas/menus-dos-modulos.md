@@ -20,7 +20,7 @@ Legenda de perfis: **E** = Engenharia. Até 01/12/2026, os painéis agregados ta
 │  Cobertura 97% · amostra insuficiente: nenhuma família               │
 └──────────────────────────────────────────────────────────────────────┘
 ```
-Fonte: [M-07](../01-requisitos/apis-necessarias-dos-modulos.md#m-07) e `GET /api/v1/indicadores/saude` ([M-14](../01-requisitos/apis-necessarias-dos-modulos.md#m-14)), pelo BFF em `GET /v1/mqd/saude`. FC sem as métricas do cliente oficial aparece como "não informado". Vazio: "Ainda não há respostas validadas neste mês."
+Fonte: [M-07](../01-requisitos/apis-necessarias-dos-modulos.md#m-07) e `GET /api/v1/indicadores/saude` ([M-14](../01-requisitos/apis-necessarias-dos-modulos.md#m-14)), pelo BFF em `GET /v1/mqd/saude`. FC sem as métricas do cliente oficial aparece como "não informado". Vazio: "Ainda não há respostas validadas neste mês." No ambiente local, o dado vem do banco do Simulador que faz o papel da própria instituição ([execução local](../02-arquitetura/execucao-local.md#a-própria-instituição-e-a-prévia-do-iqd)).
 
 ### <a id="seletor-de-periodo"></a>Seletor de período (T11, T12 com o zoom e T13)
 No padrão do CloudWatch e do Dynatrace (spec 011 do BFF, spec 012 do portal):

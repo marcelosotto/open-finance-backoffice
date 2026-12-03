@@ -71,6 +71,13 @@ services:
       Simulador__ReceptoraPadrao__Nome: Instituição A
       # Os consentimentos apontam os bancos pelo nome na rede do compose, para o Coletor coletar daqui.
       Simulador__Proxy__EnderecoDosBancos: http://simulador:8080
+      # O Banco Estável faz o papel da própria instituição como transmissora: as respostas dele vão ao Validador MQD
+      # como SERVER de tráfego, e a prévia do IQD (T10) passa a ter dado (RN131 do Simulador, spec 012 do back-office).
+      # No perfil "dubles" não há ingestor: os lotes falham, são descartados e só ficam no log.
+      Simulador__Captura__Instituicao: ${INSTITUICAO_PROPRIA:-banco-estavel}
+      Simulador__Captura__Url: http://mqd-ingestor:8080
+      Simulador__Captura__Credencial: token-de-servico-local
+      Simulador__Captura__Ambiente: local
     depends_on:
       mongo-simulador:
         condition: service_healthy
@@ -303,6 +310,10 @@ services:
       Mqd__Mongo__Conexao: mongodb://coletor-mongodb:27017/?replicaSet=rs0&directConnection=true
       Mqd__Mongo__Banco: mqd
       Mqd__Indicadores__AmbienteDaPrevia: local
+      # O organisationId do banco que faz o papel da própria instituição (o Banco Estável do Simulador): a coleta dele
+      # sai das outras instituições, do A4 e da lista de erros (RN58 do MQD). Se a base do Simulador for recriada, o
+      # organisationId muda: leia em GET http://127.0.0.1:8081/admin/instituicoes/banco-estavel.
+      Mqd__Indicadores__InstituicaoPropria: ${INSTITUICAO_PROPRIA_ORG:-1f2f6585-091f-499e-924a-ac4b8e3b95d6}
       Mqd__Alertas__RitmoLongo: "00:10:00"
     mem_limit: 512m
     depends_on:

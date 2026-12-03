@@ -12,7 +12,8 @@ O back-office roda 100% local com `docker compose` ([PR10](../00-visao-geral/pre
 | `simulador` | Simulador, no papel dos outros bancos. As APIs Open Finance em 8080 e a administração em 8081, que o BFF chama pela rede do compose (`simulador:8081`) | `8080`, `127.0.0.1:8081` |
 | `mqd`, `pcm`, `coletor` | **Perfil `dubles`**: servidores falsos gerados do OpenAPI de cada módulo, com respostas de exemplo | — |
 | `mqd`, `pcm-local` | **Perfil `coletor`**: os dublês do MQD e do PCM ao lado do Coletor real. O `pcm-local` atende por `pcm` e responde à consulta de chamadas com a lista vazia (`dubles/respostas/pcm-local.json`), para a busca do Atendimento mostrar só o que o Coletor trouxe do cliente; o `pcm.json` do perfil `dubles` tem chamadas fixas de bancos fictícios | — |
-| `coletor-real` e `coletor-*` | **Perfil `coletor`**: o Coletor de verdade, montado do repositório `open-finance-coletor` ao lado deste, com MongoDB (replica set), Redis, ClickHouse, Redpanda, os ingestores falsos dos Validadores e o proxy falso. Ele coleta do **mesmo** `simulador` que o BFF usa e atende por `coletor` na rede do compose, no lugar do dublê. O MQD e o PCM seguem dublês | `127.0.0.1:8180` (API de operação) |
+| `coletor-real` e `coletor-*` | **Perfil `coletor`**: o Coletor de verdade, montado do repositório `open-finance-coletor` ao lado deste, com MongoDB (replica set), Redis, ClickHouse, Redpanda, os ingestores falsos dos Validadores e o proxy falso. Ele coleta do **mesmo** `simulador` que o BFF usa e atende por `coletor` na rede do compose, no lugar do dublê |
+| `mqd-ingestor`, `mqd-worker`, `mqd-api` | **Perfil `coletor`**: o Validador MQD de verdade, do repositório `open-finance-mqd`, que recebe a coleta (`CLIENT`) e o banco que faz o papel da própria instituição (`SERVER`, [abaixo](#a-própria-instituição-e-a-prévia-do-iqd)) | `127.0.0.1:8095` (API, com `Bearer token-de-servico-local`) | `127.0.0.1:8180` (API de operação) |
 
 ## Subir tudo com o Coletor real
 Um comando sobe o BFF, o portal, o Simulador e o Coletor real com as dependências dele (não misturar com o perfil `dubles`). Com a 8080 da máquina ocupada, a variável troca a porta das APIs dos bancos simulados:
@@ -32,6 +33,17 @@ Ela cria quatro bancos simulados fictícios com perfis diferentes (Banco Alfa `e
 O Coletor relê a lista de consentimentos a cada minuto enquanto a base dele está vazia e, depois, de hora em hora. Em poucos minutos o portal (`http://localhost:5173`, perfil `engenharia`) mostra a coleta no **T00** (situação) e no **T30** (saúde do Coletor), banco a banco. Para ver a coleta reagir, mude o perfil de um banco no **T41** (Simulador) ou ligue uma anomalia: o Coletor sente na rodada seguinte.
 
 Para derrubar: `docker compose --profile coletor down` (com `-v` apaga também os dados).
+
+## A própria instituição e a prévia do IQD
+A prévia do IQD (**T10**) só conta as respostas da própria instituição como **transmissora**: `role` `SERVER`, `source` `trafego` e o ambiente da prévia (RN15 e RN50 do Validador MQD). A coleta é o outro lado (`CLIENT`), então, sem mais nada, a T10 fica vazia no ambiente local.
+
+No compose, o **Banco Estável** do Simulador faz o papel da própria instituição:
+- **O Simulador** (`Simulador__Captura__*`, RN131 do Simulador) envia cada resposta `GET` 2XX desse banco ao `mqd-ingestor` como `SERVER` de tráfego, como a biblioteca de captura das APIs de verdade faria. As regras de defeito do T41 ligadas nesse banco derrubam a T10.
+- **O Validador MQD** (`Mqd__Indicadores__InstituicaoPropria`, RN58 do MQD) tira a coleta desse banco (`CLIENT`) das outras instituições (**T12**), do alerta A4 e da lista de erros: a instituição não se avalia como se fosse outra.
+
+Para escolher outro banco, troque os dois juntos: `INSTITUICAO_PROPRIA` (o endereço do banco no Simulador) e `INSTITUICAO_PROPRIA_ORG` (o `organisationId`, em `GET http://127.0.0.1:8081/admin/instituicoes/{banco}`). Se a base do Simulador for recriada, o `organisationId` muda e precisa ser atualizado.
+
+Em homologação, um dos bancos da coleta aponta para os endpoints de verdade da instituição: quem envia o `SERVER` é a biblioteca de captura das APIs, a captura do Simulador fica desligada, e só o `Mqd__Indicadores__InstituicaoPropria` continua.
 
 ## Perfil fixo de teste
 No modo local, o BFF aceita a identidade por cabeçalho, sem token ([RN05](../01-requisitos/regras-de-negocio.md#rn05)). `X-Perfil-Teste` aceita mais de um perfil, separados por vírgula:
