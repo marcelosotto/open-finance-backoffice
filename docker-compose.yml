@@ -78,6 +78,8 @@ services:
       Simulador__Captura__Url: http://mqd-ingestor:8080
       Simulador__Captura__Credencial: token-de-servico-local
       Simulador__Captura__Ambiente: local
+      # O Coletor chama pelo proxy, com a receptora fictícia do proxy: o clientOrgId vai como o do Coletor.
+      Simulador__Captura__ReceptoraPadrao: aaaaaaaa-1111-4111-8111-111111111111
     depends_on:
       mongo-simulador:
         condition: service_healthy
