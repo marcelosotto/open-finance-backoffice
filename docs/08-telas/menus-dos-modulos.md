@@ -35,6 +35,14 @@ No padrão do CloudWatch e do Dynatrace (spec 011 do BFF, spec 012 do portal):
 
 A T10 (prévia do IQD) continua mensal: o indicador oficial é medido por mês.
 
+### <a id="t10-zoom"></a>T10 — Zoom da própria instituição (E)
+"Investigar" em cada família da prévia abre os problemas **da própria instituição como transmissora** (`role` `SERVER`), com os mesmos níveis do zoom da [T12](#t12) e o [seletor de período](#seletor-de-periodo), que começa no mês da prévia (spec 013 do portal):
+- **Família:** IC, conformidade ampliada, cobertura e respostas validadas, o porquê da cor numa frase, "O que mais derruba a nota" (os erros da família por impacto) e "Onde a nota cai" (os endpoints da pior nota para a melhor). A prévia conta só o tráfego de produção nos endpoints do escopo oficial; o zoom conta tudo o que o Validador MQD recebeu da família no período, e a tela avisa.
+- **Endpoint** e **erro:** iguais aos da T12, com a resposta mascarada no papel `SERVER` e a evidência em nome da própria instituição.
+- A trilha volta a "Prévia do IQD"; os níveis ficam no endereço (`#T10?familia=…&endpoint=…&erro=…&periodo=…`).
+
+É aqui que se investigam os problemas da instituição: a T12 é só a visão de cliente, sem a própria instituição ([RN58 do MQD](../02-arquitetura/execucao-local.md#a-própria-instituição-e-a-prévia-do-iqd)).
+
 ### <a id="t11"></a>T11 — Conformidade por endpoint (E)
 Tabela por endpoint e versão, `role` `SERVER`: recebidas, validadas, IC, cobertura, conformidade ampliada, semáforo e "amostra insuficiente", no período do [seletor](#seletor-de-periodo). A série sai por minuto até 1 hora, por hora até 3 dias e por dia acima disso; "Por" troca entre as resoluções que cabem na janela (por minuto até 6 horas, por hora até 31 dias). Fonte: [M-08](../01-requisitos/apis-necessarias-dos-modulos.md#m-08).
 
