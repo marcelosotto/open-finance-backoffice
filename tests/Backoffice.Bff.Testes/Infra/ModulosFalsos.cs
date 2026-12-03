@@ -91,6 +91,15 @@ public sealed class ModulosFalsos
     /// <summary>As regras de cenário (T42).</summary>
     public List<JsonObject> RegrasDeCenario { get; } = [];
 
+    /// <summary>As leituras do Validador MQD por caminho, sem a consulta (spec 009).</summary>
+    public Dictionary<string, JsonObject> RespostasDoMqd { get; } = [];
+
+    /// <summary>Os alertas do Validador MQD com a versão, para o reconhecimento com If-Match.</summary>
+    public Dictionary<string, (JsonObject Alerta, string Versao)> AlertasDoMqd { get; } = [];
+
+    /// <summary>Os arquivos que chegaram ao Validador MQD: tipo e bytes.</summary>
+    public List<(string Tipo, string NomeDoArquivo, byte[] Bytes)> ArquivosDoMqd { get; } = [];
+
     public HttpMessageHandler Manipulador(string modulo) => new Falso(this, modulo);
 
     private sealed class Falso(ModulosFalsos modulos, string modulo) : HttpMessageHandler
@@ -124,6 +133,11 @@ public sealed class ModulosFalsos
             if (modulo == "coletor" && caminho == "/api/v1/fluxos/reativacoes")
             {
                 return modulos.ReativacaoFora ? Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }) : Reativar(corpo);
+            }
+
+            if (modulo == "mqd" && await Mqd(request, caminho) is { } doMqd)
+            {
+                return doMqd;
             }
 
             if (modulo == "simulador" && !modulos.SimuladorFora && modulos.RespostasDoSimulador.TryGetValue($"{request.Method.Method} {caminho}", out var fixa))
@@ -174,6 +188,87 @@ public sealed class ModulosFalsos
                 }),
                 _ => Resposta(HttpStatusCode.NotFound, new JsonObject { ["status"] = 404 }),
             };
+        }
+
+        /// <summary>O Validador MQD da spec 009: leituras fixas, reconhecimento com If-Match, retorno oficial e reprocessamento.</summary>
+        private async Task<HttpResponseMessage?> Mqd(HttpRequestMessage pedido, string caminho)
+        {
+            var partes = caminho.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            switch (pedido.Method.Method, partes)
+            {
+                case ("GET", _) when modulos.RespostasDoMqd.TryGetValue(caminho, out var fixa):
+                    return Resposta(HttpStatusCode.OK, (JsonObject)fixa.DeepClone());
+                case ("GET", ["api", "v1", "erros" or "reprocessamentos", _]):
+                    return Resposta(HttpStatusCode.NotFound, new JsonObject { ["status"] = 404 });
+                case ("POST", ["api", "v1", "alertas", var id, "reconhecimento"]):
+                    if (!modulos.AlertasDoMqd.TryGetValue(id, out var atual))
+                    {
+                        return Resposta(HttpStatusCode.NotFound, new JsonObject { ["status"] = 404 });
+                    }
+
+                    var versao = pedido.Headers.IfMatch.ToString();
+                    if (versao.Length == 0)
+                    {
+                        return Resposta(HttpStatusCode.PreconditionRequired, new JsonObject { ["status"] = 428 });
+                    }
+
+                    if (versao != atual.Versao)
+                    {
+                        return Resposta(HttpStatusCode.PreconditionFailed, new JsonObject { ["status"] = 412 });
+                    }
+
+                    var reconhecido = (JsonObject)atual.Alerta.DeepClone();
+                    reconhecido["estado"] = "reconhecido";
+                    reconhecido["versao"] = "\"v9\"";
+                    modulos.AlertasDoMqd[id] = (reconhecido, "\"v9\"");
+                    return Resposta(HttpStatusCode.OK, (JsonObject)reconhecido.DeepClone());
+                case ("POST", ["api", "v1", "retornos-oficiais"]) when pedido.Content is MultipartFormDataContent formulario:
+                    string? tipo = null;
+                    (string Nome, byte[] Bytes)? arquivo = null;
+                    foreach (var parte in formulario)
+                    {
+                        var nome = parte.Headers.ContentDisposition?.Name?.Trim('"');
+                        if (nome == "tipo")
+                        {
+                            tipo = await parte.ReadAsStringAsync();
+                        }
+                        else if (nome == "arquivo")
+                        {
+                            arquivo = (parte.Headers.ContentDisposition!.FileName!.Trim('"'), await parte.ReadAsByteArrayAsync());
+                        }
+                    }
+
+                    modulos.ArquivosDoMqd.Add((tipo!, arquivo!.Value.Nome, arquivo.Value.Bytes));
+                    return Resposta(HttpStatusCode.Created, new JsonObject
+                    {
+                        ["id"] = "rt-1",
+                        ["tipo"] = tipo,
+                        ["periodo"] = "2026-11",
+                        ["sha256"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(arquivo.Value.Bytes)),
+                        ["nomeDoArquivo"] = arquivo.Value.Nome,
+                        ["tamanho"] = arquivo.Value.Bytes.Length,
+                        ["linhas"] = 1,
+                        ["registradoPor"] = pedido.Headers.GetValues("X-Usuario").Single(),
+                        ["em"] = "2026-11-23T12:00:00.000Z",
+                        ["resumo"] = null,
+                    });
+                case ("POST", ["api", "v1", "reprocessamentos"]):
+                    var corpo = JsonNode.Parse(await pedido.Content!.ReadAsStringAsync())!.AsObject();
+                    return Resposta(HttpStatusCode.Accepted, new JsonObject
+                    {
+                        ["id"] = "rp-1",
+                        ["estado"] = "pendente",
+                        ["de"] = corpo["de"]?.DeepClone(),
+                        ["ate"] = corpo["ate"]?.DeepClone(),
+                        ["reguaId"] = corpo["reguaId"]?.DeepClone(),
+                        ["pedidoEm"] = "2026-11-23T12:00:00.000Z",
+                        ["usuario"] = pedido.Headers.GetValues("X-Usuario").Single(),
+                        ["lidas"] = 0,
+                        ["gravadas"] = 0,
+                    });
+                default:
+                    return null;
+            }
         }
 
         /// <summary>A configuração do Coletor com estado: ler com ETag, trocar com If-Match (412/428) e cadastrar (409).</summary>

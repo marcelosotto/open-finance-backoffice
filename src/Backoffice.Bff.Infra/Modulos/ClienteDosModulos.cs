@@ -27,8 +27,14 @@ public sealed class ClienteDosModulos(IHttpClientFactory clientes, OpcoesDosModu
     }
 
     /// <summary>Como <see cref="Enviar"/>, devolvendo também o <c>ETag</c> do módulo (RN31: a versão é a do módulo dono).</summary>
-    public async Task<(HttpStatusCode? Status, JsonNode? Json, string? Versao)> EnviarComVersao(
+    public Task<(HttpStatusCode? Status, JsonNode? Json, string? Versao)> EnviarComVersao(
         string modulo, HttpMethod metodo, string caminho, JsonNode? corpo, QuemPede quem, CancellationToken cancelamento,
+        IReadOnlyDictionary<string, string>? extras = null) =>
+        EnviarConteudo(modulo, metodo, caminho, corpo is null ? null : JsonContent.Create(corpo), quem, cancelamento, extras);
+
+    /// <summary>Como <see cref="EnviarComVersao"/>, com um conteúdo qualquer (o arquivo do retorno oficial do MQD vai em multipart).</summary>
+    public async Task<(HttpStatusCode? Status, JsonNode? Json, string? Versao)> EnviarConteudo(
+        string modulo, HttpMethod metodo, string caminho, HttpContent? conteudo, QuemPede quem, CancellationToken cancelamento,
         IReadOnlyDictionary<string, string>? extras = null)
     {
         ArgumentNullException.ThrowIfNull(quem);
@@ -58,10 +64,7 @@ public sealed class ClienteDosModulos(IHttpClientFactory clientes, OpcoesDosModu
             pedido.Headers.TryAddWithoutValidation(nome, valor);
         }
 
-        if (corpo is not null)
-        {
-            pedido.Content = JsonContent.Create(corpo);
-        }
+        pedido.Content = conteudo;
 
         try
         {

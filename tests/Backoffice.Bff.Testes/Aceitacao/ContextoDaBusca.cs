@@ -263,6 +263,18 @@ public sealed partial class ContextoDaBusca : IDisposable
         await Enviar(pedido);
     }
 
+    /// <summary>Um pedido com um conteúdo qualquer (o multipart do retorno oficial do MQD).</summary>
+    public async Task PedirConteudo(HttpMethod metodo, string caminho, HttpContent conteudo, IReadOnlyDictionary<string, string>? cabecalhos = null)
+    {
+        using var pedido = new HttpRequestMessage(metodo, caminho) { Content = conteudo };
+        foreach (var (nome, valor) in cabecalhos ?? new Dictionary<string, string>())
+        {
+            pedido.Headers.TryAddWithoutValidation(nome, valor);
+        }
+
+        await Enviar(pedido);
+    }
+
     public async Task Reabrir(string? buscaId = null)
     {
         using var pedido = new HttpRequestMessage(HttpMethod.Get, $"/v1/atendimento/buscas/{buscaId ?? BuscaId}");

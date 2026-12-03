@@ -381,12 +381,14 @@ paths:
     get:
       tags: [MQD]
       operationId: obterPreviaIqd
-      summary: Prévia do IQD do mês (Validador MQD, M-07)
+      summary: Prévia do IQD do mês (Validador MQD, M-07; T10)
+      description: Repassa a prévia do Validador MQD. Sem resposta validada no mês, `familias` vem vazia e `iqd` nulo.
       x-perfis: [engenharia]
       x-rota-no-modulo: ['mqd GET /api/v1/indicadores/previa-iqd']
       parameters:
         - name: mes
           in: query
+          description: Mês em AAAA-MM. Sem ele, o mês corrente em UTC.
           schema: { type: string, pattern: '^\d{4}-\d{2}$' }
         - $ref: '#/components/parameters/CorrelationId'
       responses:
@@ -396,13 +398,14 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PreviaIqd' }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
         '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/mqd/saude:
     get:
       tags: [MQD]
       operationId: obterSaudeDoMqd
-      summary: Cobertura, atraso de ingestão e saúde do cliente oficial (Validador MQD, M-14)
+      summary: Cobertura, atraso de ingestão e saúde do cliente oficial (Validador MQD, M-14; T10)
       x-perfis: [engenharia]
       x-rota-no-modulo: ['mqd GET /api/v1/indicadores/saude']
       parameters:
@@ -412,18 +415,7 @@ paths:
           description: Saúde do Validador MQD
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  cobertura: { type: [number, 'null'], x-classe: agregado }
-                  atrasoDeIngestaoSegundos: { type: [integer, 'null'], x-classe: agregado }
-                  clienteOficial:
-                    type: object
-                    x-classe: agregado
-                    properties:
-                      diasSemReporteNoMes: { type: [integer, 'null'], x-classe: agregado }
-                      fc: { type: [number, 'null'], x-classe: agregado }
-                      fcNaoInformado: { type: boolean, x-classe: agregado }
+              schema: { $ref: '#/components/schemas/SaudeDoMqd' }
         '403': { $ref: '#/components/responses/SemPermissao' }
         '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
@@ -431,16 +423,26 @@ paths:
     get:
       tags: [MQD]
       operationId: obterConformidade
-      summary: IC, cobertura e semáforo por endpoint (Validador MQD, M-08)
+      summary: IC, cobertura e semáforo por período (Validador MQD, M-08; T11)
+      description: >-
+        Uma linha por período (hora ou dia) com os filtros pedidos. Sem `role`, o `SERVER` (a instituição como
+        transmissora). A contraparte vem também pelo nome do cadastro de transmissoras do Coletor.
       x-perfis: [engenharia]
-      x-rota-no-modulo: ['mqd GET /api/v1/indicadores/conformidade', 'mqd GET /api/v1/endpoints-nao-suportados']
+      x-rota-no-modulo: ['mqd GET /api/v1/indicadores/conformidade', 'coletor GET /api/v1/transmissoras']
       parameters:
         - name: role
           in: query
           schema: { $ref: '#/components/schemas/Role' }
+        - name: contraparte
+          in: query
+          schema: { type: string, maxLength: 100 }
         - name: familia
           in: query
-          schema: { type: string }
+          description: A família do Validador MQD (`accounts`, `credit-cards-accounts`...).
+          schema: { type: string, maxLength: 100 }
+        - name: endpoint
+          in: query
+          schema: { type: string, maxLength: 300 }
         - $ref: '#/components/parameters/De'
         - $ref: '#/components/parameters/Ate'
         - name: granularidade
@@ -449,7 +451,7 @@ paths:
         - $ref: '#/components/parameters/CorrelationId'
       responses:
         '200':
-          description: Conformidade por endpoint
+          description: Conformidade por período
           content:
             application/json:
               schema:
@@ -457,14 +459,17 @@ paths:
                 properties:
                   itens: { type: array, items: { $ref: '#/components/schemas/ConformidadeMqd' }, x-classe: agregado }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/mqd/instituicoes:
     get:
       tags: [MQD]
       operationId: listarQualidadeDasInstituicoes
-      summary: Qualidade das outras instituições, role CLIENT (Validador MQD, M-09)
+      summary: Qualidade das outras instituições, role CLIENT (Validador MQD, M-09; T12)
+      description: Uma linha por transmissora no mês, com o nome do cadastro de transmissoras do Coletor.
       x-perfis: [engenharia]
-      x-rota-no-modulo: ['mqd GET /api/v1/instituicoes']
+      x-rota-no-modulo: ['mqd GET /api/v1/instituicoes', 'coletor GET /api/v1/transmissoras']
       parameters:
         - name: mes
           in: query
@@ -480,14 +485,16 @@ paths:
                 properties:
                   itens: { type: array, items: { $ref: '#/components/schemas/ConformidadeMqd' }, x-classe: tecnico }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/mqd/erros:
     get:
       tags: [MQD]
       operationId: listarErrosMqd
-      summary: Erros de qualidade e ciclo de vida (Validador MQD, M-10)
+      summary: Erros de qualidade e ciclo de vida (Validador MQD, M-10; T13)
       x-perfis: [engenharia]
-      x-rota-no-modulo: ['mqd GET /api/v1/erros']
+      x-rota-no-modulo: ['mqd GET /api/v1/erros', 'coletor GET /api/v1/transmissoras']
       parameters:
         - name: estado
           in: query
@@ -495,6 +502,12 @@ paths:
         - name: role
           in: query
           schema: { $ref: '#/components/schemas/Role' }
+        - name: contraparte
+          in: query
+          schema: { type: string, maxLength: 100 }
+        - name: endpoint
+          in: query
+          schema: { type: string, maxLength: 300 }
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limite'
         - $ref: '#/components/parameters/CorrelationId'
@@ -509,19 +522,21 @@ paths:
                   itens: { type: array, items: { $ref: '#/components/schemas/ErroMqd' }, x-classe: tecnico }
                   proximoCursor: { type: [string, 'null'], x-classe: tecnico }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/mqd/erros/{chave}:
     get:
       tags: [MQD]
       operationId: obterErroMqd
-      summary: Detalhe do erro com evidência (Validador MQD, M-10)
+      summary: Detalhe do erro com a evidência por hora (Validador MQD, M-10; T13)
       x-perfis: [engenharia]
-      x-rota-no-modulo: ['mqd GET /api/v1/erros/{chave}']
+      x-rota-no-modulo: ['mqd GET /api/v1/erros/{chave}', 'coletor GET /api/v1/transmissoras']
       parameters:
         - name: chave
           in: path
           required: true
-          schema: { type: string }
+          schema: { type: string, maxLength: 1000 }
         - $ref: '#/components/parameters/CorrelationId'
       responses:
         '200':
@@ -531,14 +546,15 @@ paths:
               schema: { $ref: '#/components/schemas/ErroMqd' }
         '403': { $ref: '#/components/responses/SemPermissao' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/mqd/alertas:
     get:
       tags: [MQD]
       operationId: listarAlertasMqd
-      summary: Alertas do Validador MQD (M-11)
+      summary: Alertas do Validador MQD (M-11; T14)
       x-perfis: [engenharia]
-      x-rota-no-modulo: ['mqd GET /api/v1/alertas']
+      x-rota-no-modulo: ['mqd GET /api/v1/alertas', 'coletor GET /api/v1/transmissoras']
       parameters:
         - name: estado
           in: query
@@ -560,19 +576,25 @@ paths:
                   itens: { type: array, items: { $ref: '#/components/schemas/Alerta' }, x-classe: tecnico }
                   proximoCursor: { type: [string, 'null'], x-classe: tecnico }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/mqd/alertas/{alertaId}/reconhecimento:
     post:
       tags: [MQD]
       operationId: reconhecerAlertaMqd
-      summary: Reconhece um alerta, com motivo (RN47)
+      summary: Reconhece um alerta, com motivo e If-Match (M-11, RN47; T14)
+      description: >-
+        O `If-Match` é a `versao` do alerta lida na lista; o BFF o repassa ao Validador MQD e põe o motivo em `X-Motivo`.
+        A ação fica na auditoria com o tipo "operacao".
       x-perfis: [engenharia]
       x-rota-no-modulo: ['mqd POST /api/v1/alertas/{alertaId}/reconhecimento']
       parameters:
         - name: alertaId
           in: path
           required: true
-          schema: { type: string }
+          schema: { type: string, maxLength: 100 }
+        - $ref: '#/components/parameters/IfMatch'
         - $ref: '#/components/parameters/CorrelationId'
       requestBody:
         required: true
@@ -586,13 +608,43 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Alerta' }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
         '409': { $ref: '#/components/responses/Conflito' }
+        '412': { $ref: '#/components/responses/VersaoMudou' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '428': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/mqd/retornos-oficiais:
+    get:
+      tags: [MQD]
+      operationId: listarRetornosOficiais
+      summary: As cargas do retorno oficial (M-15; T15)
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['mqd GET /api/v1/retornos-oficiais']
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limite'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Cargas, da mais nova para a mais antiga
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: { type: array, items: { $ref: '#/components/schemas/RetornoOficialMqd' }, x-classe: tecnico }
+                  proximoCursor: { type: [string, 'null'], x-classe: tecnico }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
     post:
       tags: [MQD]
       operationId: registrarRetornoOficial
-      summary: Carga do arquivo de tickets ou IQD oficial, como veio (M-15)
+      summary: Carga do arquivo de tickets ou do IQD oficial, como veio (M-15, RN47; T15)
+      description: >-
+        O BFF repassa o arquivo ao Validador MQD, que o guarda sem alteração e devolve o resumo (no IQD, a conciliação do
+        mês). O motivo vai em `X-Motivo`, e a carga fica na auditoria com o tipo "operacao". Limite de 5 MB.
       x-perfis: [engenharia]
       x-rota-no-modulo: ['mqd POST /api/v1/retornos-oficiais']
       parameters:
@@ -603,22 +655,28 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              required: [tipo, periodo, arquivo]
+              required: [tipo, arquivo, motivo]
               properties:
                 tipo: { type: string, enum: [tickets, iqd] }
-                periodo: { type: string }
-                arquivo: { type: string, contentMediaType: application/octet-stream }
+                arquivo: { type: string, contentMediaType: text/csv }
+                motivo: { type: string, minLength: 10, maxLength: 500 }
       responses:
-        '202':
-          description: Arquivo aceito pelo Validador MQD
+        '201':
+          description: Arquivo registrado pelo Validador MQD
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RetornoOficialMqd' }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '409': { $ref: '#/components/responses/Conflito' }
         '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/mqd/reprocessamentos:
     post:
       tags: [MQD]
       operationId: pedirReprocessamentoMqd
-      summary: Reprocessar um período com outra régua (M-15, RN47)
+      summary: Reprocessar um período com uma régua (M-15, RN47; T16)
+      description: O motivo vai em `X-Motivo`, e o pedido fica na auditoria com o tipo "operacao".
       x-perfis: [engenharia]
       x-rota-no-modulo: ['mqd POST /api/v1/reprocessamentos']
       parameters:
@@ -627,21 +685,22 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/NovoReprocessamento' }
+            schema: { $ref: '#/components/schemas/NovoReprocessamentoMqd' }
       responses:
         '202':
           description: Reprocessamento aceito
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Reprocessamento' }
+              schema: { $ref: '#/components/schemas/ReprocessamentoMqd' }
         '403': { $ref: '#/components/responses/SemPermissao' }
         '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/mqd/reprocessamentos/{reprocessamentoId}:
     get:
       tags: [MQD]
       operationId: obterReprocessamentoMqd
-      summary: Situação de um reprocessamento do MQD (M-15)
+      summary: Situação de um reprocessamento do MQD (M-15; T16)
       x-perfis: [engenharia]
       x-rota-no-modulo: ['mqd GET /api/v1/reprocessamentos/{id}']
       parameters:
@@ -652,9 +711,10 @@ paths:
           description: Reprocessamento
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Reprocessamento' }
+              schema: { $ref: '#/components/schemas/ReprocessamentoMqd' }
         '403': { $ref: '#/components/responses/SemPermissao' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/pcm/indicadores:
     get:
@@ -2398,33 +2458,52 @@ components:
       type: object
       properties:
         mes: { type: string, x-classe: agregado }
-        provisorio: { type: boolean, x-classe: agregado }
         iqd: { type: [number, 'null'], x-classe: agregado }
-        classificacao: { type: string, enum: [CONFORME, NAO_CONFORME, SEM_DADO], x-classe: agregado }
+        classificacao: { type: [string, 'null'], enum: [CONFORME, NAO_CONFORME, null], x-classe: agregado }
+        riscoDeDesconformidade: { type: boolean, x-classe: agregado }
+        avisos: { type: array, items: { type: string }, x-classe: agregado }
         familias:
           type: array
           x-classe: agregado
           items:
             type: object
             properties:
-              familia: { type: string, x-classe: agregado }
+              family: { type: string, x-classe: agregado }
               ic: { type: [number, 'null'], x-classe: agregado }
               ir: { type: [number, 'null'], x-classe: agregado }
               fc: { type: [number, 'null'], x-classe: agregado }
               fcNaoInformado: { type: boolean, x-classe: agregado }
               iqf: { type: [number, 'null'], x-classe: agregado }
               ia: { type: [number, 'null'], x-classe: agregado }
-              classificacao: { type: string, x-classe: agregado }
-        cobertura: { type: number, x-classe: agregado }
+              classificacao: { type: [string, 'null'], x-classe: agregado }
+
+    SaudeDoMqd:
+      type: object
+      properties:
+        cobertura: { type: [number, 'null'], x-classe: agregado }
+        atrasoDeIngestaoSegundos: { type: [integer, 'null'], x-classe: agregado }
+        lagDoLog: { type: [integer, 'null'], x-classe: agregado }
+        clienteOficial:
+          type: object
+          x-classe: agregado
+          properties:
+            metricasDisponiveis: { type: boolean, x-classe: agregado }
+            diasComRelatorio: { type: [integer, 'null'], x-classe: agregado }
+            diasFechados: { type: [integer, 'null'], x-classe: agregado }
+            disponibilidade: { type: [number, 'null'], x-classe: agregado }
+            fc: { type: [number, 'null'], x-classe: agregado }
+            fcNaoInformado: { type: boolean, x-classe: agregado }
+            riscoDeDesconformidade: { type: boolean, x-classe: agregado }
 
     ConformidadeMqd:
       type: object
       properties:
+        periodo: { type: string, format: date-time, x-classe: agregado }
         role: { $ref: '#/components/schemas/Role', x-classe: agregado }
-        contraparte: { type: [string, 'null'], description: Nome do participante, x-classe: agregado }
-        familia: { type: string, x-classe: agregado }
-        endpoint: { type: string, x-classe: agregado }
-        versaoApi: { type: string, x-classe: agregado }
+        contraparte: { type: [string, 'null'], description: organisationId da contraparte, x-classe: agregado }
+        contraparteNome: { type: [string, 'null'], description: "Nome do cadastro de transmissoras do Coletor; sem cadastro, nulo", x-classe: agregado }
+        family: { type: [string, 'null'], x-classe: agregado }
+        endpoint: { type: [string, 'null'], x-classe: agregado }
         recebidas: { type: integer, x-classe: agregado }
         validadas: { type: integer, x-classe: agregado }
         invalidasSchema: { type: integer, x-classe: agregado }
@@ -2433,7 +2512,7 @@ components:
         ic: { type: [number, 'null'], x-classe: agregado }
         cobertura: { type: [number, 'null'], x-classe: agregado }
         conformidadeAmpliada: { type: [number, 'null'], x-classe: agregado }
-        semaforo: { $ref: '#/components/schemas/Cor', x-classe: agregado }
+        semaforo: { type: string, enum: [verde, amarelo, vermelho, cinza], x-classe: agregado }
         amostraInsuficiente: { type: boolean, x-classe: agregado }
 
     ErroMqd:
@@ -2442,23 +2521,89 @@ components:
         chave: { type: string, x-classe: tecnico }
         role: { $ref: '#/components/schemas/Role', x-classe: tecnico }
         contraparte: { type: string, x-classe: tecnico }
+        contraparteNome: { type: [string, 'null'], x-classe: tecnico }
         endpoint: { type: string, x-classe: tecnico }
-        erro: { $ref: '#/components/schemas/ErroDeValidacao', x-classe: tecnico }
+        family: { type: string, x-classe: tecnico }
+        origemRegra: { type: string, enum: [schema, header, business], x-classe: tecnico }
+        campo: { type: string, examples: [data.transactionAmount.amount], x-classe: tecnico }
+        tipoOficial: { type: string, examples: [pattern], x-classe: tecnico }
         estado: { type: string, enum: [novo, ativo, resolvido, reaberto], x-classe: tecnico }
         primeiraVez: { type: string, format: date-time, x-classe: tecnico }
         ultimaVez: { type: string, format: date-time, x-classe: tecnico }
-        primeiraEvidencia: { type: string, format: uuid, x-classe: tecnico }
-        fapiInteractionIds: { type: array, maxItems: 50, items: { type: string, format: uuid }, x-classe: tecnico }
+        corrigidoEm: { type: [string, 'null'], format: date-time, x-classe: tecnico }
+        primeiraEvidencia: { type: string, x-classe: tecnico }
+        esperado: { type: string, x-classe: tecnico }
+        valorMascarado: { type: string, x-classe: corpo }
+        caminhoExemplo: { type: string, examples: [/data/37/transactionAmount/amount], x-classe: tecnico }
+        respostas: { type: integer, x-classe: tecnico }
+        ocorrencias: { type: integer, x-classe: tecnico }
+        instituicoesAfetadas: { type: array, items: { type: string }, x-classe: tecnico }
+        interacoesPorHora:
+          type: array
+          description: Até 50 fapiInteractionId por hora (RN29); só no detalhe.
+          x-classe: tecnico
+          items:
+            type: object
+            properties:
+              hora: { type: string, format: date-time, x-classe: tecnico }
+              fapiInteractionIds: { type: array, maxItems: 50, items: { type: string }, x-classe: tecnico }
 
     Alerta:
       type: object
       properties:
         alertaId: { type: string, x-classe: tecnico }
-        gatilho: { type: string, examples: [A2], x-classe: tecnico }
+        gatilho: { type: string, enum: [A1, A2, A3, A4, A5], x-classe: tecnico }
         nivel: { $ref: '#/components/schemas/NivelDeAlerta', x-classe: tecnico }
         estado: { type: string, enum: [aberto, reconhecido, encerrado], x-classe: tecnico }
-        evidencia: { type: object, x-classe: tecnico }
+        role: { $ref: '#/components/schemas/Role', x-classe: tecnico }
+        contraparte: { type: [string, 'null'], x-classe: tecnico }
+        contraparteNome: { type: [string, 'null'], x-classe: tecnico }
+        endpoint: { type: [string, 'null'], x-classe: tecnico }
         abertoEm: { type: string, format: date-time, x-classe: tecnico }
+        atualizadoEm: { type: string, format: date-time, x-classe: tecnico }
+        evidencia: { type: object, x-classe: tecnico }
+        versao: { type: string, description: O valor para o If-Match do reconhecimento, x-classe: tecnico }
+
+    RetornoOficialMqd:
+      type: object
+      properties:
+        id: { type: string, x-classe: tecnico }
+        tipo: { type: string, enum: [tickets, iqd], x-classe: tecnico }
+        periodo: { type: string, x-classe: tecnico }
+        sha256: { type: string, x-classe: tecnico }
+        nomeDoArquivo: { type: string, x-classe: tecnico }
+        tamanho: { type: integer, x-classe: tecnico }
+        linhas: { type: integer, x-classe: tecnico }
+        registradoPor: { type: string, x-classe: tecnico }
+        em: { type: string, format: date-time, x-classe: tecnico }
+        resumo: { type: [object, 'null'], x-classe: tecnico }
+
+    NovoReprocessamentoMqd:
+      type: object
+      required: [de, ate, reguaId, motivo]
+      properties:
+        de: { type: string, format: date-time }
+        ate: { type: string, format: date-time }
+        reguaId: { type: string, maxLength: 64 }
+        motivo: { type: string, minLength: 10, maxLength: 500 }
+
+    ReprocessamentoMqd:
+      type: object
+      properties:
+        id: { type: string, x-classe: tecnico }
+        estado: { type: string, enum: [pendente, em_andamento, concluido, falhou], x-classe: tecnico }
+        de: { type: string, format: date-time, x-classe: tecnico }
+        ate: { type: string, format: date-time, x-classe: tecnico }
+        reguaId: { type: string, x-classe: tecnico }
+        pedidoEm: { type: string, format: date-time, x-classe: tecnico }
+        usuario: { type: string, x-classe: tecnico }
+        iniciadoEm: { type: [string, 'null'], format: date-time, x-classe: tecnico }
+        concluidoEm: { type: [string, 'null'], format: date-time, x-classe: tecnico }
+        lidas: { type: integer, x-classe: tecnico }
+        gravadas: { type: integer, x-classe: tecnico }
+        icAntes: { type: [object, 'null'], x-classe: tecnico }
+        icDepois: { type: [object, 'null'], x-classe: tecnico }
+        erro: { type: [string, 'null'], x-classe: tecnico }
 
     Motivo:
       type: object
