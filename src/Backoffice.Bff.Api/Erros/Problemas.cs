@@ -80,6 +80,13 @@ internal static class Problemas
     public static IResult SemDadoBruto(HttpContext contexto) => Criar(contexto, 503,
         "urn:backoffice:sem-dado-bruto", "O dado bruto não está disponível neste ambiente.");
 
+    /// <summary>
+    /// 503 do zoom dos erros da coleta onde a base de transações do Coletor está desligada: os erros e as chamadas ficam
+    /// na tabela de execuções dela (ADR-012 do Coletor).
+    /// </summary>
+    public static IResult SemErrosDaColeta(HttpContext contexto) => Criar(contexto, 503,
+        "urn:backoffice:sem-erros-da-coleta", "Os erros da coleta não estão disponíveis neste ambiente.");
+
     /// <summary>404 das rotas do Simulador onde ele não existe (RN40).</summary>
     public static IResult SimuladorAusente(HttpContext contexto) => Criar(contexto, 404,
         "urn:backoffice:simulador-ausente", "O Simulador não existe neste ambiente.");

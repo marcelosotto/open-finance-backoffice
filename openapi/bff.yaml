@@ -1085,10 +1085,11 @@ paths:
       operationId: obterUltimaFalhaDoFluxo
       summary: A última falha guardada no fluxo, com a chamada que falhou (spec 013); o nível 4 do zoom dos erros na T30
       description: >-
-        A última coleta sem sucesso do fluxo, como o Coletor guarda (a falha seguinte sobrescreve a anterior). A
+        A última coleta sem sucesso do fluxo, como o Coletor guarda na tabela de execuções. A
         transmissora vem pelo nome cadastrado e o organisationId vem à parte. Sem chamada (sem cota, consentimento
         inativo), chamada vem nula; fluxo que nunca falhou vem com ultimaFalha nula. O corpo só vem quando é o envelope
-        de erro oficial, até 4 KB; sem ele, motivoSemCorpo diz por quê.
+        de erro oficial, até 4 KB; sem ele, motivoSemCorpo diz por quê. Os dados vêm da tabela de execuções da base de transações do Coletor (ADR-012 dele): onde ela está desligada, como
+        em produção até a Q12 do Coletor, a resposta é 503 com "Os erros da coleta não estão disponíveis neste ambiente."
       x-perfis: [engenharia]
       x-rota-no-modulo: ['coletor GET /api/v1/fluxos/falha', 'coletor GET /api/v1/transmissoras']
       parameters:
@@ -1115,10 +1116,11 @@ paths:
       operationId: obterErrosDaColeta
       summary: As coletas sem sucesso por transmissora, endpoint, desfecho e código, do maior impacto para o menor (spec 013); o zoom dos erros na T30
       description: >-
-        Repassa o resumo dos erros do Coletor. Com horas=1, os últimos 60 minutos cheios, como a saúde; com mais, as
+        Repassa o resumo dos erros do Coletor. Com horas=1, os últimos 60 minutos, como a saúde; com mais, as
         horas cheias e a hora corrente. Em cada item, a transmissora vem pelo nome cadastrado e o organisationId vem à
         parte, como nos fluxos. totais.comFalha é o "com erro" da saúde; totais.semSucesso conta todos os desfechos que
-        não são sucesso.
+        não são sucesso. Os dados vêm da tabela de execuções da base de transações do Coletor (ADR-012 dele): onde ela está desligada, como
+        em produção até a Q12 do Coletor, a resposta é 503 com "Os erros da coleta não estão disponíveis neste ambiente."
       x-perfis: [engenharia]
       x-rota-no-modulo: ['coletor GET /api/v1/erros', 'coletor GET /api/v1/transmissoras']
       parameters:
@@ -1146,7 +1148,8 @@ paths:
       description: >-
         Uma linha por hora, da mais velha para a mais nova; a última é a hora corrente. coletas e comFalha usam os
         filtros de transmissora, família, fluxo e endpoint; ocorrencias usa também desfecho e código. Os filtros vão ao
-        Coletor como vieram.
+        Coletor como vieram. Os dados vêm da tabela de execuções da base de transações do Coletor (ADR-012 dele): onde ela está desligada, como
+        em produção até a Q12 do Coletor, a resposta é 503 com "Os erros da coleta não estão disponíveis neste ambiente."
       x-perfis: [engenharia]
       x-rota-no-modulo: ['coletor GET /api/v1/erros/evolucao']
       parameters:

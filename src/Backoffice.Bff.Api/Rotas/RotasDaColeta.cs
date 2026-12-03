@@ -259,6 +259,11 @@ internal static class RotasDaColeta
             return Problemas.NaoEncontrado(contexto);
         }
 
+        if (status == HttpStatusCode.ServiceUnavailable)
+        {
+            return Problemas.SemErrosDaColeta(contexto);
+        }
+
         if (status != HttpStatusCode.OK || json is not JsonObject corpo)
         {
             return Problemas.ModuloIndisponivel(contexto);
@@ -298,12 +303,18 @@ internal static class RotasDaColeta
     }
 
     /// <summary>O 422 do Coletor vira 422 com os campos dele; o resto, módulo indisponível.</summary>
-    private static IResult RecusaOuIndisponivel(HttpContext contexto, HttpStatusCode? status, JsonNode? json) =>
-        status == HttpStatusCode.UnprocessableEntity
-            ? Problemas.Invalido(contexto, "Confira os filtros dos erros.", [.. (json?["errors"] as JsonArray ?? [])
-                .OfType<JsonObject>()
-                .Select(e => new ErroDoProblema(e["campo"]?.ToString() ?? string.Empty, e["mensagem"]?.ToString() ?? string.Empty))])
-            : Problemas.ModuloIndisponivel(contexto);
+    /// <summary>
+    /// O 422 do Coletor vira 422 com os campos; o 503 dele é a base de transações desligada (ADR-012 do Coletor), e o
+    /// resto, o Coletor fora do ar.
+    /// </summary>
+    private static IResult RecusaOuIndisponivel(HttpContext contexto, HttpStatusCode? status, JsonNode? json) => status switch
+    {
+        HttpStatusCode.UnprocessableEntity => Problemas.Invalido(contexto, "Confira os filtros dos erros.", [.. (json?["errors"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .Select(e => new ErroDoProblema(e["campo"]?.ToString() ?? string.Empty, e["mensagem"]?.ToString() ?? string.Empty))]),
+        HttpStatusCode.ServiceUnavailable => Problemas.SemErrosDaColeta(contexto),
+        _ => Problemas.ModuloIndisponivel(contexto),
+    };
 
     /// <summary>O nome cadastrado de cada transmissora, pelo organisationId (C-08). Sem resposta, vazio.</summary>
     private static async Task<Dictionary<string, string>> Cadastro(ClienteDosModulos envio, QuemPede quem, CancellationToken cancelamento)

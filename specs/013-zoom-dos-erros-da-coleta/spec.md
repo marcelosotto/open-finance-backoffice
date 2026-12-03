@@ -35,6 +35,10 @@ Respondidas pela opção recomendada, sem pausa.
 - Q: A lista dos fluxos? → A: Ganha os filtros `fluxo`, `desfecho`, `codigo` e `comFalha` (booleano, 422 fora de true e
   false) e os campos `ultimoCorrelationId`, `ultimaFalhaEm` e `faltamParaQuarentena`. Nada muda para quem não os usa.
 - Q: A última falha sem o fluxo? → A: 400 com o campo `fluxoId`; fluxo que o Coletor não conhece, 404.
+- Q: E onde a base de transações do Coletor está desligada? → A: decisão do usuário: o que é volume (as execuções, a
+  série por hora e a chamada que falhou) vai para o ClickHouse do Coletor, com a mesma chave da base de transações
+  (ADR-012 do Coletor). Desligada, o Coletor responde 503, e o BFF devolve 503 com "Os erros da coleta não estão
+  disponíveis neste ambiente." nas três rotas do zoom; o Coletor fora do ar continua com a frase de módulo indisponível.
 
 ## Cenários de uso e testes *(obrigatório)*
 

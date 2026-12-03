@@ -25,10 +25,10 @@ Funcionalidade: Zoom dos erros da coleta
     Quando Igor abre os erros da coleta
     Então o Coletor deve receber o pedido "/api/v1/erros" sem consulta
 
-  # T30, PR12
-  Cenário: Coletor fora do ar nos erros
+  # T30, PR12, ADR-012 do Coletor
+  Cenário: Com a base de transações do Coletor desligada, os erros não estão disponíveis
     Quando Igor abre os erros da coleta
-    Então a resposta da coleta deve ser 503
+    Então a resposta deve ser 503 com "Os erros da coleta não estão disponíveis neste ambiente."
 
   # T30
   Cenário: A evolução repassa os filtros ao Coletor
