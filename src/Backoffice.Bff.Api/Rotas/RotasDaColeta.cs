@@ -15,16 +15,23 @@ using Backoffice.Bff.Infra.Modulos;
 namespace Backoffice.Bff.Api.Rotas;
 
 /// <summary>
-/// A T00 (<c>GET /v1/situacao</c>) e as leituras da coleta e do Simulador: T30, T31, T34 e T40 a T42 (spec 003).
+/// A T00 (<c>GET /v1/situacao</c>) e as leituras da coleta e do Simulador: T30, T31, T34, T35 e T40 a T42 (specs 003 e 013).
 /// As leituras repassam o JSON do módulo; o corte por campo tira o que o contrato não traz ou o perfil não vê.
 /// </summary>
 internal static class RotasDaColeta
 {
     private static readonly HashSet<string> EstadosDosFluxos = new(StringComparer.Ordinal) { "ativo", "desligado", "em_quarentena", "bloqueado" };
 
-    /// <summary>O que a T31 e a T34 repassam ao Coletor, na ordem em que sai na consulta.</summary>
+    /// <summary>O que a T31, a T34 e a T35 repassam ao Coletor, na ordem em que sai na consulta.</summary>
     private static readonly string[] FiltrosDosFluxos =
-        ["estado", "transmissora", "familia", "consentId", "resourceId", "atrasados", "ordem", "cursor", "limite"];
+        ["estado", "transmissora", "familia", "consentId", "resourceId", "atrasados", "ordem", "cursor", "limite",
+         "fluxo", "desfecho", "codigo", "comFalha"];
+
+    /// <summary>O que a T35 repassa ao resumo dos erros do Coletor (spec 013).</summary>
+    private static readonly string[] FiltrosDosErros = ["transmissora", "horas"];
+
+    /// <summary>O que a T35 repassa à evolução dos erros do Coletor (spec 013).</summary>
+    private static readonly string[] FiltrosDaEvolucao = ["transmissora", "familia", "fluxo", "endpoint", "desfecho", "codigo", "horas"];
 
     public static async Task<object> Situacao(HttpContext contexto)
     {
@@ -108,6 +115,13 @@ internal static class RotasDaColeta
                 [new ErroDoProblema("atrasados", "Use true ou false.")]);
         }
 
+        var comFalha = consulta["comFalha"].ToString();
+        if (comFalha.Length > 0 && comFalha is not ("true" or "false"))
+        {
+            return Problemas.Invalido(contexto, "Escolha se quer só os fluxos com falha.",
+                [new ErroDoProblema("comFalha", "Use true ou false.")]);
+        }
+
         var ordem = consulta["ordem"].ToString();
         if (ordem.Length > 0 && ordem != "proximaColeta")
         {
@@ -115,11 +129,7 @@ internal static class RotasDaColeta
                 [new ErroDoProblema("ordem", "Use proximaColeta.")]);
         }
 
-        var filtros = FiltrosDosFluxos
-            .Where(nome => consulta[nome].ToString().Length > 0)
-            .Select(nome => $"{nome}={Uri.EscapeDataString(consulta[nome].ToString())}")
-            .ToList();
-        var caminho = filtros.Count == 0 ? "/api/v1/fluxos" : $"/api/v1/fluxos?{string.Join('&', filtros)}";
+        var caminho = ComFiltros("/api/v1/fluxos", consulta, FiltrosDosFluxos);
 
         var envio = contexto.RequestServices.GetRequiredService<ClienteDosModulos>();
         var quem = Quem(contexto);
@@ -175,6 +185,125 @@ internal static class RotasDaColeta
 
         return new RespostaDoBff(corpo);
     }
+
+    /// <summary>
+    /// T30 e T35: as coletas sem sucesso por transmissora, endpoint, desfecho e código (spec 013). Em cada item, o
+    /// <c>transmissora</c> do Coletor vira o <c>organisationId</c>, e a transmissora passa a ser o nome cadastrado.
+    /// </summary>
+    public static async Task<object> ErrosDaColeta(HttpContext contexto)
+    {
+        if (HorasInvalidas(contexto) is { } invalido)
+        {
+            return invalido;
+        }
+
+        var envio = contexto.RequestServices.GetRequiredService<ClienteDosModulos>();
+        var quem = Quem(contexto);
+        var erros = envio.Enviar(ModulosHttp.Coletor, HttpMethod.Get, ComFiltros("/api/v1/erros", contexto.Request.Query, FiltrosDosErros),
+            null, quem, contexto.RequestAborted);
+        var cadastro = Cadastro(envio, quem, contexto.RequestAborted);
+        await Task.WhenAll(erros, cadastro).ConfigureAwait(false);
+        var (status, json) = erros.Result;
+        if (status != HttpStatusCode.OK || json is not JsonObject corpo)
+        {
+            return RecusaOuIndisponivel(contexto, status, json);
+        }
+
+        var nomes = await cadastro.ConfigureAwait(false);
+        foreach (var item in (corpo["itens"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            if (item["transmissora"]?.ToString() is { } id)
+            {
+                item["organisationId"] = id;
+                item["transmissora"] = nomes.TryGetValue(id, out var nome) ? nome : item["nome"]?.ToString() ?? id;
+            }
+        }
+
+        return new RespostaDoBff(corpo);
+    }
+
+    /// <summary>T30 e T35: as coletas e as ocorrências de um erro por hora (spec 013). Os filtros vão como vieram.</summary>
+    public static async Task<object> EvolucaoDosErros(HttpContext contexto)
+    {
+        if (HorasInvalidas(contexto) is { } invalido)
+        {
+            return invalido;
+        }
+
+        var envio = contexto.RequestServices.GetRequiredService<ClienteDosModulos>();
+        var (status, json) = await envio.Enviar(ModulosHttp.Coletor, HttpMethod.Get,
+            ComFiltros("/api/v1/erros/evolucao", contexto.Request.Query, FiltrosDaEvolucao), null, Quem(contexto), contexto.RequestAborted)
+            .ConfigureAwait(false);
+        return status == HttpStatusCode.OK && json is JsonObject corpo ? new RespostaDoBff(corpo) : RecusaOuIndisponivel(contexto, status, json);
+    }
+
+    /// <summary>T35, nível 4: a última falha guardada no fluxo, com a chamada (spec 013); o nome cadastrado e o id.</summary>
+    public static async Task<object> UltimaFalhaDoFluxo(HttpContext contexto)
+    {
+        var fluxoId = contexto.Request.Query["fluxoId"].ToString();
+        if (fluxoId.Length == 0)
+        {
+            return Problemas.PedidoIncompleto(contexto, "Escolha o fluxo.",
+                [new ErroDoProblema("fluxoId", "Informe o fluxoId, como na lista dos fluxos.")]);
+        }
+
+        var envio = contexto.RequestServices.GetRequiredService<ClienteDosModulos>();
+        var quem = Quem(contexto);
+        var falha = envio.Enviar(ModulosHttp.Coletor, HttpMethod.Get, $"/api/v1/fluxos/falha?id={Uri.EscapeDataString(fluxoId)}",
+            null, quem, contexto.RequestAborted);
+        var cadastro = Cadastro(envio, quem, contexto.RequestAborted);
+        await Task.WhenAll(falha, cadastro).ConfigureAwait(false);
+        var (status, json) = falha.Result;
+        if (status == HttpStatusCode.NotFound)
+        {
+            return Problemas.NaoEncontrado(contexto);
+        }
+
+        if (status != HttpStatusCode.OK || json is not JsonObject corpo)
+        {
+            return Problemas.ModuloIndisponivel(contexto);
+        }
+
+        var nomes = await cadastro.ConfigureAwait(false);
+        if (corpo["transmissora"]?.ToString() is { } id)
+        {
+            corpo["organisationId"] = id;
+            if (nomes.TryGetValue(id, out var nome))
+            {
+                corpo["transmissora"] = nome;
+            }
+        }
+
+        return new RespostaDoBff(corpo);
+    }
+
+    /// <summary>A janela dos erros, de 1 a 48 horas, como o Coletor aceita; sem ela, vale o padrão do Coletor.</summary>
+    private static IResult? HorasInvalidas(HttpContext contexto)
+    {
+        var horas = contexto.Request.Query["horas"].ToString();
+        return horas.Length == 0
+            || (int.TryParse(horas, NumberStyles.None, CultureInfo.InvariantCulture, out var valor) && valor is >= 1 and <= 48)
+            ? null
+            : Problemas.Invalido(contexto, "Escolha a janela dos erros.", [new ErroDoProblema("horas", "Use de 1 a 48 horas.")]);
+    }
+
+    /// <summary>O caminho no Coletor com os filtros preenchidos, na ordem da lista.</summary>
+    private static string ComFiltros(string caminho, IQueryCollection consulta, string[] nomes)
+    {
+        var filtros = nomes
+            .Where(nome => consulta[nome].ToString().Length > 0)
+            .Select(nome => $"{nome}={Uri.EscapeDataString(consulta[nome].ToString())}")
+            .ToList();
+        return filtros.Count == 0 ? caminho : $"{caminho}?{string.Join('&', filtros)}";
+    }
+
+    /// <summary>O 422 do Coletor vira 422 com os campos dele; o resto, módulo indisponível.</summary>
+    private static IResult RecusaOuIndisponivel(HttpContext contexto, HttpStatusCode? status, JsonNode? json) =>
+        status == HttpStatusCode.UnprocessableEntity
+            ? Problemas.Invalido(contexto, "Confira os filtros dos erros.", [.. (json?["errors"] as JsonArray ?? [])
+                .OfType<JsonObject>()
+                .Select(e => new ErroDoProblema(e["campo"]?.ToString() ?? string.Empty, e["mensagem"]?.ToString() ?? string.Empty))])
+            : Problemas.ModuloIndisponivel(contexto);
 
     /// <summary>O nome cadastrado de cada transmissora, pelo organisationId (C-08). Sem resposta, vazio.</summary>
     private static async Task<Dictionary<string, string>> Cadastro(ClienteDosModulos envio, QuemPede quem, CancellationToken cancelamento)

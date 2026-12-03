@@ -29,7 +29,7 @@ Acima de tudo, para os dois perfis, fica **Situação da plataforma** ([T00](sit
 | T00 | Situação da plataforma: a primeira tela de todos, com cada módulo de pé ou não, em frase | Atendimento, Engenharia | [situacao-da-plataforma.md](situacao-da-plataforma.md) |
 | T01–T03 | Busca, resultado do cliente e escalar (a T04 "Meus chamados" saiu: sem chamado) | Atendimento, Engenharia | [atendimento.md](atendimento.md) |
 | T05–T09 | Caso, chamadas da busca, detalhe da chamada, corpo mascarado e bruto | Engenharia | [engenharia.md](engenharia.md) |
-| T10–T16, T20–T24, T26, T30, T31, T34 | Menus MQD, PCM e Coletor (leitura e operação) | Engenharia | [menus-dos-modulos.md](menus-dos-modulos.md) |
+| T10–T16, T20–T24, T26, T30, T31, T34, T35 | Menus MQD, PCM e Coletor (leitura e operação) | Engenharia | [menus-dos-modulos.md](menus-dos-modulos.md) |
 | T17, T25, T32, T33, T40–T45, T50, T51, T53 | Configuração dos módulos, Simulador (bancos, perfis, cenários, massa, consentimentos e receptoras), alertas, semáforo e auditoria | Configuração; Engenharia só vê | [configuracao.md](configuracao.md) |
 
 ## Regras de tela que valem para todas

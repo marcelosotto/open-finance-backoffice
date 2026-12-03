@@ -33,6 +33,7 @@
     <ReqnrollFeatureFiles Include="..\..\docs\01-requisitos\gherkin\simulador-massa-e-consentimentos.feature" Link="Features\simulador-massa-e-consentimentos.feature" />
     <ReqnrollFeatureFiles Include="..\..\docs\01-requisitos\gherkin\cadastros-do-simulador.feature" Link="Features\cadastros-do-simulador.feature" />
     <ReqnrollFeatureFiles Include="..\..\docs\01-requisitos\gherkin\menu-do-mqd.feature" Link="Features\menu-do-mqd.feature" />
+    <ReqnrollFeatureFiles Include="..\..\docs\01-requisitos\gherkin\zoom-dos-erros.feature" Link="Features\zoom-dos-erros.feature" />
     <None Include="reqnroll.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\dubles\contratos\*.yaml" Link="contratos\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\dubles\respostas\*.json" Link="respostas\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

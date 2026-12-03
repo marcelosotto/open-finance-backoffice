@@ -64,6 +64,10 @@ internal static class Problemas
         return Criar(contexto, 429, "urn:backoffice:muitas-buscas", "Muitas buscas seguidas. Aguarde alguns minutos.");
     }
 
+    /// <summary>400 de um parâmetro obrigatório que faltou, com a frase da tela em <c>title</c> e o campo em <c>errors</c>.</summary>
+    public static IResult PedidoIncompleto(HttpContext contexto, string titulo, IEnumerable<ErroDoProblema> erros) => Criar(contexto, 400,
+        "urn:backoffice:pedido-incompleto", titulo, [.. erros]);
+
     /// <summary>422 de outra tela, com a frase dela em <c>title</c>.</summary>
     public static IResult Invalido(HttpContext contexto, string titulo, IEnumerable<ErroDoProblema> erros) => Criar(contexto, 422,
         "urn:backoffice:invalido", titulo, [.. erros]);

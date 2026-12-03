@@ -184,7 +184,7 @@ public sealed class MontadorDeMenusTestes
         var montador = new MontadorDeMenus(Contrato, true);
         string[] Coletor(Usuario usuario) =>
             [.. montador.Montar(usuario).Single(m => m.Codigo == "coletor").Telas.Select(t => t.Codigo)];
-        Assert.Equal(["T30", "T31", "T34", "T32", "T33"], Coletor(Com(Perfil.Engenharia)));
+        Assert.Equal(["T30", "T31", "T34", "T35", "T32", "T33"], Coletor(Com(Perfil.Engenharia)));
         Assert.DoesNotContain(montador.Montar(Com(Perfil.Atendimento)), m => m.Codigo == "coletor");
         var t34 = montador.Montar(Com(Perfil.Engenharia)).SelectMany(m => m.Telas).Single(t => t.Codigo == "T34");
         Assert.Equal("Agenda da coleta", t34.Nome);

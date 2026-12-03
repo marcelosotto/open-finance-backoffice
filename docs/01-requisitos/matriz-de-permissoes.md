@@ -71,9 +71,10 @@ Todo campo de resposta do BFF tem uma classe, marcada no contrato com `x-classe`
 ## Menu Coletor
 | Tela | Ação | Rota do BFF | Atendimento | Engenharia |
 |---|---|---|---|---|
-| [T30 Saúde](../08-telas/menus-dos-modulos.md#t30) | Resumo, cartões, tabela por transmissora e detalhes técnicos | `GET /v1/coletor/saude`, `GET /v1/coletor/fluxos/resumo` | — | Ver |
+| [T30 Saúde](../08-telas/menus-dos-modulos.md#t30) | Resumo, cartões, tabela por transmissora e detalhes técnicos | `GET /v1/coletor/saude`, `GET /v1/coletor/fluxos/resumo`, `GET /v1/coletor/erros`, `GET /v1/coletor/erros/evolucao` | — | Ver |
 | [T31 Fluxos com atenção](../08-telas/menus-dos-modulos.md#t31) | Ver e reativar fluxos em quarentena ou bloqueados | `GET /v1/coletor/fluxos`, `POST /v1/coletor/fluxos/reativacoes` | — | Ver, Fazer |
 | [T34 Agenda da coleta](../08-telas/menus-dos-modulos.md#t34) | Ver quando cada fluxo vai ser coletado, com filtros | `GET /v1/coletor/fluxos`, `GET /v1/coletor/fluxos/resumo` | — | Ver |
+| [T35 Erros da coleta](../08-telas/menus-dos-modulos.md#t35) | Ver as coletas sem sucesso por banco, endpoint e código, desde quando, os fluxos presos e a última chamada que falhou | `GET /v1/coletor/erros`, `GET /v1/coletor/erros/evolucao`; nos níveis 3 e 4, `GET /v1/coletor/fluxos` e `GET /v1/coletor/fluxos/falha` | — | Ver |
 | [T32 Configuração do Coletor](../08-telas/configuracao.md#t32) | Cota da coleta, filtros da biblioteca, famílias, semáforo | `GET /v1/configuracao/itens/{chave}`, `PUT /v1/configuracao/itens/{chave}` | — | Ver, Alterar |
 | [T33 Instituições e endpoints](../08-telas/configuracao.md#t33) | URL base, QCA, referência do certificado e inativar (não há apagar) | `GET /v1/configuracao/itens/{chave}`, `PUT /v1/configuracao/itens/{chave}` | — | Ver, Alterar |
 

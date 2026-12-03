@@ -1020,6 +1020,22 @@ paths:
         - name: resourceId
           in: query
           schema: { type: string }
+        - name: fluxo
+          in: query
+          description: O fluxo da família, por igualdade, como transacoes ou faturas (spec 013).
+          schema: { type: string }
+        - name: desfecho
+          in: query
+          description: O último desfecho, por igualdade, como timeout ou falha_transitoria (spec 013).
+          schema: { type: string }
+        - name: codigo
+          in: query
+          description: O último código de erro, por igualdade, como 500 ou 429 (spec 013).
+          schema: { type: string }
+        - name: comFalha
+          in: query
+          description: Só os fluxos cujo último desfecho gravado não é sucesso (spec 013).
+          schema: { type: boolean }
         - name: ordem
           in: query
           description: Sem ordem, pelo fluxoId. Com proximaColeta, pela próxima coleta, da mais cedo para a mais tarde.
@@ -1058,6 +1074,109 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ResumoDosFluxos' }
         '403': { $ref: '#/components/responses/SemPermissao' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+
+  /v1/coletor/fluxos/falha:
+    get:
+      tags: [Coletor]
+      operationId: obterUltimaFalhaDoFluxo
+      summary: A última falha guardada no fluxo, com a chamada que falhou (spec 013); o nível 4 da T35
+      description: >-
+        A última coleta sem sucesso do fluxo, como o Coletor guarda (a falha seguinte sobrescreve a anterior). A
+        transmissora vem pelo nome cadastrado e o organisationId vem à parte. Sem chamada (sem cota, consentimento
+        inativo), chamada vem nula; fluxo que nunca falhou vem com ultimaFalha nula. O corpo só vem quando é o envelope
+        de erro oficial, até 4 KB; sem ele, motivoSemCorpo diz por quê.
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['coletor GET /api/v1/fluxos/falha', 'coletor GET /api/v1/transmissoras']
+      parameters:
+        - name: fluxoId
+          in: query
+          required: true
+          description: O fluxoId, como em itens[].fluxoId da lista dos fluxos. Sem ele, 400.
+          schema: { type: string }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: A última falha
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UltimaFalhaDoFluxo' }
+        '400': { $ref: '#/components/responses/PedidoIncompleto' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+
+  /v1/coletor/erros:
+    get:
+      tags: [Coletor]
+      operationId: obterErrosDaColeta
+      summary: As coletas sem sucesso por transmissora, endpoint, desfecho e código, do maior impacto para o menor (spec 013); a T30 e a T35
+      description: >-
+        Repassa o resumo dos erros do Coletor. Com horas=1, os últimos 60 minutos cheios, como a saúde; com mais, as
+        horas cheias e a hora corrente. Em cada item, a transmissora vem pelo nome cadastrado e o organisationId vem à
+        parte, como nos fluxos. totais.comFalha é o "com erro" da saúde; totais.semSucesso conta todos os desfechos que
+        não são sucesso.
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['coletor GET /api/v1/erros', 'coletor GET /api/v1/transmissoras']
+      parameters:
+        - name: transmissora
+          in: query
+          description: O organisationId da transmissora.
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/HorasDosErros1'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Os erros da janela
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrosDaColeta' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+
+  /v1/coletor/erros/evolucao:
+    get:
+      tags: [Coletor]
+      operationId: obterEvolucaoDosErros
+      summary: As coletas e as ocorrências de um erro por hora, com o começo do problema (spec 013); a T30 e a T35
+      description: >-
+        Uma linha por hora, da mais velha para a mais nova; a última é a hora corrente. coletas e comFalha usam os
+        filtros de transmissora, família, fluxo e endpoint; ocorrencias usa também desfecho e código. Os filtros vão ao
+        Coletor como vieram.
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['coletor GET /api/v1/erros/evolucao']
+      parameters:
+        - name: transmissora
+          in: query
+          description: O organisationId da transmissora.
+          schema: { type: string, format: uuid }
+        - name: familia
+          in: query
+          schema: { type: string }
+        - name: fluxo
+          in: query
+          schema: { type: string }
+        - name: endpoint
+          in: query
+          description: O template do endpoint, como em itens[].endpoint dos erros.
+          schema: { type: string }
+        - name: desfecho
+          in: query
+          schema: { type: string }
+        - name: codigo
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/HorasDosErros24'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: A evolução
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvolucaoDosErros' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
         '503': { $ref: '#/components/responses/ModuloIndisponivel' }
 
   /v1/coletor/fluxos/reativacoes:
@@ -2017,6 +2136,16 @@ components:
       required: true
       description: Chave do item, por exemplo pcm.metas, pcm.antecedencias-de-alerta, pcm.versoes-regras, coletor.cota, coletor.filtro-mqd, mqd.semaforo, mqd.retencao (só leitura), coletor.transmissoras.{organisationId}, simulador.instituicoes.{endereco}, alertas.destinos.pcm, bff.semaforo-do-cliente.
       schema: { type: string }
+    HorasDosErros1:
+      name: horas
+      in: query
+      description: A janela em horas, de 1 a 48 (padrão 1). Fora disso, ou sem ser número, 422 com o campo horas.
+      schema: { type: integer, minimum: 1, maximum: 48, default: 1 }
+    HorasDosErros24:
+      name: horas
+      in: query
+      description: A janela em horas, de 1 a 48 (padrão 24). Fora disso, ou sem ser número, 422 com o campo horas.
+      schema: { type: integer, minimum: 1, maximum: 48, default: 24 }
     Cursor:
       name: cursor
       in: query
@@ -2049,6 +2178,11 @@ components:
           schema: { $ref: '#/components/schemas/Problema' }
     CabecalhoDeTesteForaDoLocal:
       description: Cabeçalho X-Perfil-Teste ou X-Usuario-Teste fora do modo local (RN05).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    PedidoIncompleto:
+      description: 'Falta um parâmetro obrigatório, com o campo em errors. Ex.: "Escolha o fluxo."'
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problema' }
@@ -2877,6 +3011,117 @@ components:
         falhasSeguidas: { type: integer, x-classe: tecnico }
         proximoVencimento: { type: [string, 'null'], format: date-time, x-classe: tecnico }
         atrasoMinutos: { type: integer, x-classe: tecnico }
+        ultimoCorrelationId: { type: [string, 'null'], description: 'O correlationId da última coleta (spec 013).', x-classe: tecnico }
+        ultimaFalhaEm: { type: [string, 'null'], format: date-time, description: 'A hora da última falha guardada (spec 013).', x-classe: tecnico }
+        faltamParaQuarentena:
+          type: [integer, 'null']
+          description: 'Quantas falhas seguidas faltam para a quarentena (5 − falhasSeguidas) no fluxo ativo cujo último desfecho conta falha; nulo nos outros (spec 013).'
+          x-classe: tecnico
+
+    ErrosDaColeta:
+      type: object
+      properties:
+        atualizadoEm: { type: string, format: date-time, x-classe: agregado }
+        de: { type: string, format: date-time, x-classe: agregado }
+        ate: { type: string, format: date-time, x-classe: agregado }
+        horas: { type: integer, x-classe: agregado }
+        totais:
+          type: object
+          x-classe: agregado
+          properties:
+            coletas: { type: integer, x-classe: agregado }
+            comFalha: { type: integer, description: 'Os desfechos que contam falha: o "com erro" da saúde.', x-classe: agregado }
+            semSucesso: { type: integer, description: 'Todos os desfechos que não são sucesso.', x-classe: agregado }
+            taxaDeErro: { type: number, description: 'comFalha / coletas, de 0 a 1; 0 sem coletas.', x-classe: agregado }
+        itens:
+          type: array
+          description: Do maior número de ocorrências para o menor; no empate, por transmissora, endpoint e código.
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              organisationId: { type: string, format: uuid, description: 'O id da transmissora, como veio do Coletor; vai no filtro transmissora.', x-classe: agregado }
+              transmissora: { type: string, description: 'O nome cadastrado; sem cadastro, o que o Coletor mandou.', x-classe: agregado }
+              familia: { type: string, x-classe: agregado }
+              fluxo: { type: string, x-classe: agregado }
+              endpoint: { type: [string, 'null'], description: 'O template do endpoint; nulo quando a falha não chegou a uma chamada.', x-classe: agregado }
+              desfecho: { type: string, examples: [falha_transitoria, timeout, em_preparacao], x-classe: agregado }
+              codigo: { type: [string, 'null'], examples: ['500', '429'], x-classe: agregado }
+              contaFalha: { type: boolean, description: 'O desfecho conta como falha, como na saúde.', x-classe: agregado }
+              ocorrencias: { type: integer, x-classe: agregado }
+              coletasDoEndpoint: { type: integer, description: 'As coletas da transmissora, família, fluxo e endpoint na janela.', x-classe: agregado }
+              fluxosAfetados: { type: integer, description: 'Os fluxos que estão agora com esse último desfecho e código.', x-classe: agregado }
+              ultimaEm: { type: [string, 'null'], format: date-time, description: 'O minuto da última ocorrência nas últimas 2 h.', x-classe: agregado }
+              aindaAcontecendo: { type: boolean, description: 'Houve ocorrência nos últimos 10 minutos.', x-classe: agregado }
+              explicacao: { type: string, x-classe: agregado }
+              regra: { type: string, examples: [RN50], x-classe: agregado }
+
+    EvolucaoDosErros:
+      type: object
+      properties:
+        de: { type: string, format: date-time, x-classe: agregado }
+        ate: { type: string, format: date-time, x-classe: agregado }
+        horas: { type: integer, x-classe: agregado }
+        itens:
+          type: array
+          description: Uma por hora, da mais velha para a mais nova.
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              hora: { type: string, format: date-time, x-classe: agregado }
+              coletas: { type: integer, x-classe: agregado }
+              comFalha: { type: integer, x-classe: agregado }
+              ocorrencias: { type: integer, x-classe: agregado }
+        inicioDoProblema: { type: [string, 'null'], format: date-time, description: 'O começo da sequência de horas seguidas com ocorrência que chega à hora mais recente com ocorrência.', x-classe: agregado }
+        comecouAntesDaJanela: { type: boolean, description: 'A sequência começa na primeira hora da janela.', x-classe: agregado }
+        ultimaEm: { type: [string, 'null'], format: date-time, x-classe: agregado }
+        aindaAcontecendo: { type: boolean, x-classe: agregado }
+
+    UltimaFalhaDoFluxo:
+      type: object
+      properties:
+        fluxoId: { type: string, x-classe: tecnico }
+        transmissora: { type: string, description: 'O nome cadastrado; sem cadastro, o organisationId.', x-classe: tecnico }
+        organisationId: { type: string, format: uuid, x-classe: tecnico }
+        consentId: { type: string, x-classe: tecnico }
+        resourceId: { type: [string, 'null'], x-classe: tecnico }
+        familia: { type: string, x-classe: tecnico }
+        fluxo: { type: string, x-classe: tecnico }
+        estado: { type: string, enum: [ativo, desligado, bloqueado, em_quarentena], x-classe: tecnico }
+        falhasSeguidas: { type: integer, x-classe: tecnico }
+        faltamParaQuarentena: { type: [integer, 'null'], x-classe: tecnico }
+        proximoVencimento: { type: [string, 'null'], format: date-time, x-classe: tecnico }
+        ultimaFalha:
+          type: [object, 'null']
+          description: Nula no fluxo que nunca falhou ou que falhou antes do Coletor 0.7.0.
+          x-classe: tecnico
+          properties:
+            em: { type: string, format: date-time, x-classe: tecnico }
+            desfecho: { type: string, x-classe: tecnico }
+            codigo: { type: [string, 'null'], x-classe: tecnico }
+            explicacao: { type: string, x-classe: tecnico }
+            regra: { type: string, examples: [RN50], x-classe: tecnico }
+            chamada:
+              type: [object, 'null']
+              description: Nula quando não houve chamada (sem cota, consentimento inativo).
+              x-classe: tecnico
+              properties:
+                metodo: { type: string, x-classe: tecnico }
+                url: { type: string, description: 'O caminho e a consulta como foram ao proxy do fornecedor de Open Finance.', x-classe: tecnico }
+                endpoint: { type: [string, 'null'], description: 'O template do endpoint.', x-classe: tecnico }
+                status: { type: [integer, 'null'], description: 'Nulo no timeout e na falha de rede.', x-classe: tecnico }
+                timeout: { type: boolean, x-classe: tecnico }
+                fapiInteractionId: { type: string, description: 'O x-fapi-interaction-id enviado.', x-classe: tecnico }
+                fapiRecebido: { type: [string, 'null'], description: 'O x-fapi-interaction-id que voltou.', x-classe: tecnico }
+                correlationId: { type: string, x-classe: tecnico }
+                repeticoes: { type: integer, description: 'As repetições da mesma URL antes de desistir.', x-classe: tecnico }
+                inicioEm: { type: string, format: date-time, x-classe: tecnico }
+                duracaoMs: { type: [integer, 'null'], x-classe: tecnico }
+                errosOficiais: { type: array, items: { type: string }, description: 'Os errors[].code do envelope oficial.', x-classe: tecnico }
+                corpo: { type: [string, 'null'], description: 'O corpo, só quando é o envelope de erro oficial, até 4 KB.', x-classe: tecnico }
+                corpoTruncado: { type: boolean, x-classe: tecnico }
+                motivoSemCorpo: { type: [string, 'null'], enum: [sem_resposta, vazio, fora_do_envelope, acima_do_teto, null], x-classe: tecnico }
 
     ContagemDeFluxos:
       type: object

@@ -43,6 +43,15 @@ public sealed class ModulosFalsos
     /// <summary>O resumo dos fluxos por transmissora (C-05, C-06); nulo, o Coletor responde 503.</summary>
     public JsonObject? ResumoDosFluxos { get; set; }
 
+    /// <summary>O resumo dos erros (<c>GET /api/v1/erros</c>, spec 013); nulo, o Coletor responde 503.</summary>
+    public JsonObject? ErrosDoColetor { get; set; }
+
+    /// <summary>A evolução dos erros por hora (<c>GET /api/v1/erros/evolucao</c>, spec 013); nula, o Coletor responde 503.</summary>
+    public JsonObject? EvolucaoDosErros { get; set; }
+
+    /// <summary>A última falha de cada fluxo, por <c>fluxoId</c> (<c>GET /api/v1/fluxos/falha</c>); sem ela, 404.</summary>
+    public Dictionary<string, JsonObject> FalhasDosFluxos { get; } = [];
+
     /// <summary>Os registros guardados da última coleta, por <c>fluxoId</c> (<c>GET /api/v1/fluxos/registros</c>).</summary>
     public Dictionary<string, JsonObject> Registros { get; } = [];
 
@@ -104,7 +113,12 @@ public sealed class ModulosFalsos
 
     private sealed class Falso(ModulosFalsos modulos, string modulo) : HttpMessageHandler
     {
-        private static readonly string[] FiltrosDosFluxos = ["estado", "consentId", "resourceId"];
+        /// <summary>Os filtros de igualdade da lista dos fluxos: o nome na consulta e o campo do fluxo.</summary>
+        private static readonly (string Filtro, string Campo)[] FiltrosDosFluxos =
+        [
+            ("estado", "estado"), ("consentId", "consentId"), ("resourceId", "resourceId"), ("fluxo", "fluxo"),
+            ("desfecho", "ultimoDesfecho"), ("codigo", "ultimoCodigoDeErro"),
+        ];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -169,9 +183,16 @@ public sealed class ModulosFalsos
                 ("coletor", "/api/v1/saude") when modulos.SaudeDoColetor is { } saude => Resposta(HttpStatusCode.OK, (JsonObject)saude.DeepClone()),
                 ("coletor", "/api/v1/saude") => Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }),
                 ("coletor", "/api/v1/alertas") => Pagina(modulos.Alertas),
-                // Como o Coletor: sem estado, todos; consentId e resourceId por igualdade.
+                // Como o Coletor: sem estado, todos; os outros filtros por igualdade; comFalha, o último desfecho gravado e sem sucesso.
                 ("coletor", "/api/v1/fluxos") => Pagina([.. modulos.Fluxos.Where(f =>
-                    FiltrosDosFluxos.All(campo => consulta[campo] is not { } valor || f[campo]?.ToString() == valor))]),
+                    FiltrosDosFluxos.All(par => consulta[par.Filtro] is not { } valor || f[par.Campo]?.ToString() == valor)
+                    && (consulta["comFalha"] != "true" || f["ultimoDesfecho"]?.ToString() is { } desfecho && desfecho != "sucesso"))]),
+                ("coletor", "/api/v1/erros") when modulos.ErrosDoColetor is { } erros => Resposta(HttpStatusCode.OK, (JsonObject)erros.DeepClone()),
+                ("coletor", "/api/v1/erros") => Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }),
+                ("coletor", "/api/v1/erros/evolucao") when modulos.EvolucaoDosErros is { } evolucao => Resposta(HttpStatusCode.OK, (JsonObject)evolucao.DeepClone()),
+                ("coletor", "/api/v1/erros/evolucao") => Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }),
+                ("coletor", "/api/v1/fluxos/falha") when consulta["id"] is { } id && modulos.FalhasDosFluxos.TryGetValue(id, out var falha) =>
+                    Resposta(HttpStatusCode.OK, (JsonObject)falha.DeepClone()),
                 ("coletor", "/api/v1/fluxos/registros") => RegistrosDoFluxo(consulta["id"], consulta["limite"]),
                 ("coletor", "/api/v1/fluxos/resumo") when modulos.ResumoDosFluxos is { } resumo => Resposta(HttpStatusCode.OK, (JsonObject)resumo.DeepClone()),
                 ("coletor", "/api/v1/fluxos/resumo") => Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }),
