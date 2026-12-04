@@ -12,7 +12,9 @@ x-coletor-ambiente: &coletor-ambiente
   # O Validador MQD de verdade (projeto of-mqd), com o token fixo do ambiente local.
   Coletor__Envio__Destinos__ValidadorMqd__Url: http://mqd-ingestor:8080
   Coletor__Envio__Destinos__ValidadorMqd__Credencial: token-de-servico-local
-  Coletor__Envio__Destinos__ValidadorPcm__Url: http://coletor-ingestor-pcm:8080
+  # O Validador PCM de verdade (projeto of-pcm), com o mesmo token fixo.
+  Coletor__Envio__Destinos__ValidadorPcm__Url: http://pcm-ingestor:8080
+  Coletor__Envio__Destinos__ValidadorPcm__Credencial: token-de-servico-local
   # O gateway repassa ao proxy do fornecedor; no local, o Simulador faz esse papel (RN125 do Simulador).
   Coletor__Gateway__Proxy__Url: http://simulador:8080/proxy
   Coletor__Kafka__Servidores: coletor-redpanda:9092

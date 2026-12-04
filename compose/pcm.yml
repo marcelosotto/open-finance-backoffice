@@ -1,13 +1,36 @@
-# Projeto of-pcm: o Validador PCM, ainda em dublês (execucao-local.md).
-# Perfil "coletor": o "pcm-local", que atende por "pcm" (as chamadas fixas do pcm.json são dos bancos fictícios do perfil
-# "dubles" e apareceriam na busca de qualquer cliente real do Coletor), e o ingestor falso do PCM, do repositório do
-# Coletor, que recebe os eventos que o Coletor envia.
-# Perfil "dubles": o dublê do PCM com as chamadas fixas.
-# Sobe com tools/ambiente.sh. Os recursos vêm de compose/perfis/{leve,carga}.env.
+# Projeto of-pcm: o Validador PCM e a infraestrutura dele (Redpanda, ClickHouse e MongoDB próprios), sem dividir nada com
+# o Coletor (execucao-local.md).
+# Perfil "coletor": o Validador PCM de verdade, montado do repositório dele ao lado deste (../open-finance-pcm). A mesma
+# imagem sobe os três papéis: ingestor (recebe o Coletor), worker (grava no ClickHouse e lê as transmissoras do Coletor)
+# e API (atende o BFF por "pcm").
+# Perfil "dubles": só o dublê do PCM, com as chamadas fixas de bancos fictícios (pcm.json).
+# Token é o fictício do local. Sobe com tools/ambiente.sh. Os recursos vêm de compose/perfis/{leve,carga}.env.
 name: of-pcm
+
+x-pcm-ambiente: &pcm-ambiente
+  Pcm__Papeis: ingestor
+  Pcm__TokenDeServico: token-de-servico-local
+  Pcm__Ambiente: local
+  Pcm__Kafka__Servidores: pcm-redpanda:9092
+  # Partições do tópico pcm.chamada.capturada. Só vale na criação do tópico (base vazia).
+  Pcm__Kafka__Particoes: ${PCM_PARTICOES:-3}
+  Pcm__ClickHouse__Url: http://pcm-clickhouse:8123/
+  Pcm__ClickHouse__Usuario: pcm
+  Pcm__ClickHouse__Senha: pcm-local
+  Pcm__ClickHouse__Banco: pcm
+  Pcm__Mongo__Conexao: mongodb://pcm-mongo:27017
+  Pcm__Mongo__Banco: pcm
+  # O cadastro de participantes vem das transmissoras do Coletor (PA32 do PCM); a própria instituição é o clientOrgId
+  # da coleta e do gateway (compose/coleta.yml).
+  Pcm__Coletor__Url: http://coletor:8080
+  Pcm__Coletor__Token: token-de-servico-local
+  Pcm__Coletor__Intervalo: "00:01:00"
+  Pcm__Participantes__InstituicaoPropria__OrganisationId: aaaaaaaa-1111-4111-8111-111111111111
+  Pcm__Participantes__InstituicaoPropria__Nome: Instituição A
 
 services:
   pcm:
+    # Dublê do PCM, montado do contrato publicado.
     profiles: ["dubles"]
     build:
       context: ..
@@ -18,34 +41,127 @@ services:
       Dubles__Contrato: /contratos/validador-pcm.yaml
       Dubles__Respostas: /respostas/pcm.json
 
-  pcm-local:
+  pcm-ingestor:
     profiles: ["coletor"]
-    build:
-      context: ..
-      dockerfile: tools/Backoffice.Dubles/Dockerfile
-    image: dubles-dos-modulos:local
+    build: ../../open-finance-pcm
+    image: open-finance-pcm:local
+    restart: unless-stopped
+    environment: *pcm-ambiente
+    mem_limit: ${PCM_INGESTOR_MEMORIA:-512m}
+    cpus: ${PCM_INGESTOR_CPUS:-0}
+    depends_on:
+      pcm-redpanda:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "dotnet", "Pcm.Host.dll", "--verificar", "http://localhost:8080/saude/vivo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  pcm-worker:
+    profiles: ["coletor"]
+    image: open-finance-pcm:local
+    restart: unless-stopped
+    environment:
+      <<: *pcm-ambiente
+      Pcm__Papeis: worker
+    mem_limit: ${PCM_WORKER_MEMORIA:-512m}
+    cpus: ${PCM_WORKER_CPUS:-0}
+    depends_on:
+      pcm-ingestor:
+        condition: service_healthy
+      pcm-clickhouse:
+        condition: service_healthy
+      pcm-mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "dotnet", "Pcm.Host.dll", "--verificar", "http://localhost:8080/saude/vivo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  pcm-api:
+    profiles: ["coletor"]
+    image: open-finance-pcm:local
     restart: unless-stopped
     networks:
       default:
-        aliases: [pcm]
+        aliases: [pcm] # o BFF chama http://pcm:8080, sem mudar a configuração dele
+    ports:
+      - "127.0.0.1:8105:8080" # API do Validador PCM, para conferir à mão (Bearer token-de-servico-local)
     environment:
-      Dubles__Contrato: /contratos/validador-pcm.yaml
-      Dubles__Respostas: /respostas/pcm-local.json
-
-  coletor-ingestor-pcm:
-    profiles: ["coletor"]
-    build:
-      context: ../../open-finance-coletor
-      dockerfile: tools/OpenFinance.Coletor.IngestorFalso/Dockerfile
-    image: open-finance-coletor-ingestor-falso:local
-    restart: unless-stopped
-    # --guardar-ate: o falso guarda cada evento recebido para inspeção; sem teto, guardava todos e chegou a 7 GB com
-    # 30 mil clientes. A contagem por minuto não depende dessa lista e continua sem teto.
-    command: ["--destino", "pcm", "--porta", "8080", "--guardar-ate", "1000"]
-    mem_limit: ${PCM_INGESTOR_MEMORIA:-512m}
-    cpus: ${PCM_INGESTOR_CPUS:-0}
+      <<: *pcm-ambiente
+      Pcm__Papeis: api
+    mem_limit: ${PCM_API_MEMORIA:-512m}
+    depends_on:
+      pcm-worker:
+        condition: service_started
     healthcheck:
-      test: ["CMD", "dotnet", "OpenFinance.Coletor.IngestorFalso.dll", "--verificar", "http://localhost:8080/saude"]
+      test: ["CMD", "dotnet", "Pcm.Host.dll", "--verificar", "http://localhost:8080/saude/vivo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  pcm-redpanda:
+    profiles: ["coletor"]
+    image: redpandadata/redpanda:v25.2.9
+    restart: unless-stopped
+    # Com volume: o log segura os eventos aceitos enquanto o worker estiver parado (ADR-002 do PCM).
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=${PCM_REDPANDA_SMP:-1}
+      - --memory=${PCM_REDPANDA_MEMORIA_INTERNA:-512M}
+      - --reserve-memory=0M
+      - --kafka-addr=internal://0.0.0.0:9092
+      - --advertise-kafka-addr=internal://pcm-redpanda:9092
+    mem_limit: ${PCM_REDPANDA_MEMORIA:-1g}
+    volumes:
+      - dados-redpanda-pcm:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  pcm-clickhouse:
+    profiles: ["coletor"]
+    image: clickhouse/clickhouse-server:25.8
+    restart: unless-stopped
+    # O ClickHouse ajusta o próprio teto ao limite do contêiner; sem ele, toma a memória da máquina virtual inteira.
+    mem_limit: ${PCM_CLICKHOUSE_MEMORIA:-1g}
+    cpus: ${PCM_CLICKHOUSE_CPUS:-0}
+    ports:
+      - "127.0.0.1:18126:8123" # para abrir o banco pcm num cliente da máquina: usuário pcm, senha pcm-local
+    environment:
+      CLICKHOUSE_USER: pcm
+      CLICKHOUSE_PASSWORD: pcm-local
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+      # Lidos por compose/clickhouse/caches.xml, em bytes.
+      CH_MARK_CACHE: ${PCM_CLICKHOUSE_MARK_CACHE:-134217728}
+      CH_UNCOMPRESSED_CACHE: ${PCM_CLICKHOUSE_UNCOMPRESSED_CACHE:-67108864}
+    volumes:
+      - dados-clickhouse-pcm:/var/lib/clickhouse
+      - ./clickhouse/caches.xml:/etc/clickhouse-server/config.d/caches.xml:ro
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--user", "pcm", "--password", "pcm-local", "--query", "SELECT 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  pcm-mongo:
+    profiles: ["coletor"]
+    image: mongo:8.0
+    restart: unless-stopped
+    command: ["--wiredTigerCacheSizeGB", "${PCM_MONGO_CACHE_GB:-0.25}"]
+    mem_limit: ${PCM_MONGO_MEMORIA:-512m}
+    environment:
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
+    volumes:
+      - dados-mongo-pcm:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -54,3 +170,8 @@ networks:
   default:
     name: open-finance-local
     external: true
+
+volumes:
+  dados-redpanda-pcm:
+  dados-clickhouse-pcm:
+  dados-mongo-pcm:
