@@ -66,6 +66,7 @@ Todo campo de resposta do BFF tem uma classe, marcada no contrato com `x-classe`
 | [T23 Investigar chamada](../08-telas/menus-dos-modulos.md#t23) | Tudo sobre um `fapiInteractionId` | `GET /v1/engenharia/chamadas/{fapiInteractionId}` | — | Ver |
 | [T24 Contrapartes](../08-telas/menus-dos-modulos.md#t24) | Divergências por participante | `GET /v1/pcm/contrapartes` | — | Ver |
 | [T25 Regras e metas do PCM](../08-telas/configuracao.md#t25) | Metas, margem amarela, antecedência dos alertas e regras versionadas | `GET /v1/configuracao/itens/{chave}`, `PUT /v1/configuracao/itens/{chave}` | — | Ver, Alterar |
+| [T27 Desempenho das transmissoras](../08-telas/menus-dos-modulos.md#t27) | Disponibilidade e tempo de resposta por banco e endpoint, pela regra oficial, com zoom até as chamadas | `GET /v1/pcm/desempenho/transmissoras`, `/endpoints`, `/dias`, `/horas`, `/erros` e `/evidencias` | — | Ver |
 | [T26 Reprocessar](../08-telas/menus-dos-modulos.md#t26) | Aplicar uma versão de regra ao passado | `POST` e `GET /v1/pcm/reprocessamentos`, `GET /v1/pcm/reprocessamentos/{reprocessamentoId}` | — | Fazer |
 
 ## Menu Coletor

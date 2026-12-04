@@ -776,6 +776,159 @@ paths:
                   itens: { type: array, items: { $ref: '#/components/schemas/IndicadorPcm' }, x-classe: agregado }
         '403': { $ref: '#/components/responses/SemPermissao' }
 
+  /v1/pcm/desempenho/transmissoras:
+    get:
+      tags: [PCM]
+      operationId: listarDesempenhoDasTransmissoras
+      summary: 'Desempenho das transmissoras no mês (T27, UI10 do PCM)'
+      description: >-
+        Uma linha por transmissora com chamadas no mês, pela regra oficial da PCM (P-11), com o nome do cadastro de transmissoras do Coletor.
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm GET /api/v1/desempenho/transmissoras', 'coletor GET /api/v1/transmissoras']
+      parameters:
+        - { name: mes, in: query, schema: { type: string, pattern: '^\d{4}-\d{2}$' }, description: 'AAAA-MM; sem ele, o mês corrente (UTC).' }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Pela medição da instituição (RN49 do PCM)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesempenhoPcmTransmissoras' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+
+  /v1/pcm/desempenho/endpoints:
+    get:
+      tags: [PCM]
+      operationId: listarDesempenhoDosEndpoints
+      summary: 'Endpoints de uma transmissora no mês (T27, UI11 do PCM)'
+      description: >-
+        Uma linha por endpoint, método e versão, com a situação do mês e um quadrado por dia; o pior primeiro.
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm GET /api/v1/desempenho/endpoints', 'coletor GET /api/v1/transmissoras']
+      parameters:
+        - { name: mes, in: query, schema: { type: string, pattern: '^\d{4}-\d{2}$' }, description: 'AAAA-MM; sem ele, o mês corrente (UTC).' }
+        - { name: transmissora, in: query, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Pela medição da instituição (RN49 do PCM)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesempenhoPcmEndpoints' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+
+  /v1/pcm/desempenho/dias:
+    get:
+      tags: [PCM]
+      operationId: listarDesempenhoDosDias
+      summary: 'Dias de um endpoint (T27, UI12 do PCM)'
+      description: >-
+        Um item por dia do mês: chamadas, P95 contra o SLA, disponibilidade, situação, erros, recusas, limites e as validações apontadas.
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm GET /api/v1/desempenho/dias']
+      parameters:
+        - { name: mes, in: query, schema: { type: string, pattern: '^\d{4}-\d{2}$' }, description: 'AAAA-MM; sem ele, o mês corrente (UTC).' }
+        - { name: transmissora, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: endpoint, in: query, required: true, schema: { type: string }, description: 'Template; vazio é o endpoint desconhecido.' }
+        - { name: metodo, in: query, required: true, schema: { type: string } }
+        - { name: versao, in: query, required: true, schema: { type: string }, description: 'Versão major, como v2.' }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Pela medição da instituição (RN49 do PCM)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesempenhoPcmDias' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+
+  /v1/pcm/desempenho/horas:
+    get:
+      tags: [PCM]
+      operationId: listarDesempenhoDasHoras
+      summary: 'Horas de um dia de um endpoint (T27, UI12 do PCM)'
+      description: >-
+        24 itens com chamadas, erros, disponibilidade, P95 e limites.
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm GET /api/v1/desempenho/horas']
+      parameters:
+        - { name: dia, in: query, required: true, schema: { type: string, format: date } }
+        - { name: transmissora, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: endpoint, in: query, required: true, schema: { type: string }, description: 'Template; vazio é o endpoint desconhecido.' }
+        - { name: metodo, in: query, required: true, schema: { type: string } }
+        - { name: versao, in: query, required: true, schema: { type: string }, description: 'Versão major, como v2.' }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Pela medição da instituição (RN49 do PCM)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesempenhoPcmHoras' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+
+  /v1/pcm/desempenho/erros:
+    get:
+      tags: [PCM]
+      operationId: listarErrosDoDesempenho
+      summary: 'Erros, recusas e limites de uma transmissora (T27, UI12 do PCM)'
+      description: >-
+        Agrupados por status, código e outcome, com a primeira e a última ocorrência e se ainda está acontecendo; janela de até 90 dias.
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm GET /api/v1/desempenho/erros']
+      parameters:
+        - $ref: '#/components/parameters/De'
+        - $ref: '#/components/parameters/Ate'
+        - { name: transmissora, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: endpoint, in: query, schema: { type: string } }
+        - { name: metodo, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Pela medição da instituição (RN49 do PCM)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesempenhoPcmErros' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+
+  /v1/pcm/desempenho/evidencias:
+    get:
+      tags: [PCM]
+      operationId: listarEvidenciasDoDesempenho
+      summary: 'Chamadas de exemplo (T27, UI13 do PCM)'
+      description: >-
+        Até 5 chamadas de um dia; exatamente um entre statusCode, errorCode, outcome e lentas=true. Cada uma abre a investigação pelo fapiInteractionId.
+      x-perfis: [engenharia]
+      x-rota-no-modulo: ['pcm GET /api/v1/desempenho/evidencias']
+      parameters:
+        - { name: dia, in: query, required: true, schema: { type: string, format: date } }
+        - { name: transmissora, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: endpoint, in: query, required: true, schema: { type: string }, description: 'Template; vazio é o endpoint desconhecido.' }
+        - { name: metodo, in: query, required: true, schema: { type: string } }
+        - { name: versao, in: query, required: true, schema: { type: string }, description: 'Versão major, como v2.' }
+        - { name: statusCode, in: query, schema: { type: integer } }
+        - { name: errorCode, in: query, schema: { type: string } }
+        - { name: outcome, in: query, schema: { type: string } }
+        - { name: lentas, in: query, schema: { type: boolean } }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Pela medição da instituição (RN49 do PCM)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesempenhoPcmEvidencias' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '422': { $ref: '#/components/responses/Invalido' }
+        '503': { $ref: '#/components/responses/ModuloIndisponivel' }
+
   /v1/pcm/prazo-de-hoje:
     get:
       tags: [PCM]
@@ -2247,6 +2400,134 @@ components:
           schema: { $ref: '#/components/schemas/Problema' }
 
   schemas:
+    DesempenhoPcmTransmissoras:
+      type: object
+      properties:
+        base: { type: string, const: medicao-da-instituicao, description: 'Pela medição da instituição: a parte dela no número oficial.', x-classe: agregado }
+        mes: { type: string, x-classe: agregado }
+        situacao: { type: string, enum: [provisorio, fechado], x-classe: agregado }
+        itens:
+          type: array
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              organisationId: { type: string, format: uuid, x-classe: agregado }
+              nome: { type: [string, 'null'], description: Do cadastro de transmissoras do Coletor, x-classe: agregado }
+              chamadas: { type: integer, x-classe: agregado }
+              conformes: { type: integer, x-classe: agregado }
+              dentroDaTolerancia: { type: integer, description: Endpoints em risco no mês aberto, x-classe: agregado }
+              naoConformes: { type: integer, x-classe: agregado }
+              disponibilidadeDoMes: { type: [number, 'null'], x-classe: agregado }
+              disponibilidadeLonga: { type: [number, 'null'], x-classe: agregado }
+              situacaoDaDisponibilidadeLonga: { type: [string, 'null'], x-classe: agregado }
+              validacoes: { type: array, description: Validações do PCM apontadas (VAL-65 a VAL-68), x-classe: agregado }
+              piorP95: { type: [object, 'null'], description: 'p95, sla, endpoint, httpMethod e versao do pior endpoint.', x-classe: agregado }
+              limites: { type: object, description: 'Quantidades de 429, 423, 529 e 202.', x-classe: agregado }
+    DesempenhoPcmEndpoints:
+      type: object
+      properties:
+        base: { type: string, const: medicao-da-instituicao, description: 'Pela medição da instituição: a parte dela no número oficial.', x-classe: agregado }
+        mes: { type: string, x-classe: agregado }
+        situacao: { type: string, enum: [provisorio, fechado], x-classe: agregado }
+        organisationId: { type: string, format: uuid, x-classe: agregado }
+        nome: { type: [string, 'null'], x-classe: agregado }
+        itens:
+          type: array
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              endpoint: { type: string, x-classe: agregado }
+              httpMethod: { type: string, x-classe: agregado }
+              versao: { type: string, x-classe: agregado }
+              frequencyClass: { type: string, x-classe: agregado }
+              sla: { type: [integer, 'null'], x-classe: agregado }
+              chamadas: { type: integer, x-classe: agregado }
+              disponibilidade: { type: [number, 'null'], x-classe: agregado }
+              p95DoPiorDia: { type: [integer, 'null'], x-classe: agregado }
+              situacaoDoMes: { type: string, enum: [conforme, em-risco, nao-conforme], x-classe: agregado }
+              emRisco: { type: boolean, x-classe: agregado }
+              validacoes: { type: array, description: Validações do PCM apontadas (VAL-65 a VAL-68), x-classe: agregado }
+              dias: { type: array, description: 'Um quadrado por dia: dia e situacaoDoTempo.', x-classe: agregado }
+              limites: { type: object, description: 'Quantidades de 429, 423, 529 e 202.', x-classe: agregado }
+    DesempenhoPcmDias:
+      type: object
+      properties:
+        base: { type: string, const: medicao-da-instituicao, description: 'Pela medição da instituição: a parte dela no número oficial.', x-classe: agregado }
+        mes: { type: string, x-classe: agregado }
+        itens:
+          type: array
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              dia: { type: string, format: date, x-classe: agregado }
+              situacao: { type: string, enum: [provisorio, fechado], x-classe: agregado }
+              chamadas: { type: integer, x-classe: agregado }
+              chamadasDoP95: { type: integer, x-classe: agregado }
+              p95: { type: [integer, 'null'], x-classe: agregado }
+              sla: { type: [integer, 'null'], x-classe: agregado }
+              situacaoDoTempo: { type: string, enum: [conforme, dentro-da-tolerancia, nao-conforme, sem-sla, sem-chamada], x-classe: agregado }
+              disponibilidade: { type: [number, 'null'], x-classe: agregado }
+              situacaoDaDisponibilidade: { type: [string, 'null'], x-classe: agregado }
+              sucessos: { type: integer, x-classe: agregado }
+              erros: { type: integer, x-classe: agregado }
+              recusas: { type: integer, x-classe: agregado }
+              limites: { type: object, description: 'Quantidades de 429, 423, 529 e 202.', x-classe: agregado }
+              validacoes: { type: array, description: Validações do PCM apontadas (VAL-65 a VAL-68), x-classe: agregado }
+    DesempenhoPcmHoras:
+      type: object
+      properties:
+        base: { type: string, const: medicao-da-instituicao, description: 'Pela medição da instituição: a parte dela no número oficial.', x-classe: agregado }
+        dia: { type: string, format: date, x-classe: agregado }
+        itens:
+          type: array
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              hora: { type: integer, x-classe: agregado }
+              chamadas: { type: integer, x-classe: agregado }
+              erros: { type: integer, x-classe: agregado }
+              disponibilidade: { type: [number, 'null'], x-classe: agregado }
+              p95: { type: [integer, 'null'], x-classe: agregado }
+              limites: { type: object, description: 'Quantidades de 429, 423, 529 e 202.', x-classe: agregado }
+    DesempenhoPcmErros:
+      type: object
+      properties:
+        base: { type: string, const: medicao-da-instituicao, description: 'Pela medição da instituição: a parte dela no número oficial.', x-classe: agregado }
+        itens:
+          type: array
+          x-classe: agregado
+          items:
+            type: object
+            properties:
+              tipo: { type: string, enum: [erro, limite, recusa], x-classe: agregado }
+              statusCode: { type: [integer, 'null'], x-classe: agregado }
+              errorCode: { type: [string, 'null'], x-classe: agregado }
+              outcome: { type: string, x-classe: agregado }
+              ocorrencias: { type: integer, x-classe: agregado }
+              primeiraEm: { type: string, format: date-time, x-classe: agregado }
+              ultimaEm: { type: string, format: date-time, x-classe: agregado }
+              aindaAcontecendo: { type: boolean, x-classe: agregado }
+    DesempenhoPcmEvidencias:
+      type: object
+      properties:
+        base: { type: string, const: medicao-da-instituicao, description: 'Pela medição da instituição: a parte dela no número oficial.', x-classe: agregado }
+        itens:
+          type: array
+          x-classe: tecnico
+          items:
+            type: object
+            properties:
+              fapiInteractionId: { type: string, format: uuid, x-classe: tecnico }
+              timestamp: { type: string, format: date-time, x-classe: tecnico }
+              statusCode: { type: [integer, 'null'], x-classe: tecnico }
+              outcome: { type: string, x-classe: tecnico }
+              processTimespan: { type: integer, x-classe: tecnico }
+              attempt: { type: integer, x-classe: tecnico }
+              correlationId: { type: [string, 'null'], x-classe: tecnico }
     Problema:
       type: object
       description: RFC 9457. title traz a frase para a tela.

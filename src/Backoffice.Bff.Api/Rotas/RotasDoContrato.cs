@@ -54,6 +54,9 @@ internal static class RotasDoContrato
     /// <summary>O menu MQD (spec 009).</summary>
     private static readonly Dictionary<string, Func<HttpContext, Task<object>>> DoMqd = RotasDoMqd.Operacoes();
 
+    /// <summary>O desempenho das transmissoras do Validador PCM (spec 014, T27).</summary>
+    private static readonly Dictionary<string, Func<HttpContext, Task<object>>> DoPcm = RotasDoPcm.Operacoes();
+
     public static void MapearContrato(this WebApplication app, ContratoDoBff contrato)
     {
         foreach (var operacao in contrato.Operacoes)
@@ -61,6 +64,7 @@ internal static class RotasDoContrato
             var manipulador = Implementadas.GetValueOrDefault(operacao.OperationId)
                 ?? DoSimulador.GetValueOrDefault(operacao.OperationId)
                 ?? DoMqd.GetValueOrDefault(operacao.OperationId)
+                ?? DoPcm.GetValueOrDefault(operacao.OperationId)
                 ?? (contexto => Task.FromResult<object>(Problemas.NaoImplementada(contexto)));
             app.MapMethods(operacao.Rota, [operacao.Metodo], (Delegate)((HttpContext contexto) => manipulador(contexto)))
                 .WithMetadata(operacao)

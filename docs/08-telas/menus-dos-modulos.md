@@ -91,6 +91,13 @@ Campo de `fapiInteractionId` que abre o [T07](engenharia.md#t07). Fonte: [P-03](
 ### <a id="t24"></a>T24 — Contrapartes (E)
 Uma linha por participante: volume, pareamento estimado e divergências abertas, "para levar ao fórum do ecossistema". Fonte: [P-07](../01-requisitos/apis-necessarias-dos-modulos.md#p-07).
 
+### <a id="t27"></a>T27 — Desempenho das transmissoras (E)
+O que a PCM oficial vai apontar de cada banco, calculado antes, com a medição da instituição (a etiqueta "pela medição da instituição" fica no topo). Fonte: [P-11](../01-requisitos/apis-necessarias-dos-modulos.md#p-11). Zoom no endereço (`#T27?mes=&banco=&endpoint=&metodo=&versao=&dia=`), como a T12:
+1. **Bancos do mês:** chamadas, endpoints conformes, em risco e não conformes, disponibilidade do mês e dos 90 dias, pior P95 contra o SLA e limites (429, 423, 529). Os piores primeiro.
+2. **Endpoints de um banco:** a situação do mês e um quadrado por dia (conforme, dentro da tolerância, não conforme, sem SLA).
+3. **Um endpoint:** a tabela dos dias (chamadas, P95, SLA, disponibilidade, validações), o gráfico por hora do dia escolhido e os erros agrupados por status, código e outcome, com "ainda acontecendo".
+4. **Chamadas de exemplo:** até 5 do dia (as mais lentas) ou do erro escolhido, com o `fapiInteractionId`.
+
 ### <a id="t26"></a>T26 — Reprocessar (E)
 Período, versão da regra e motivo; lista dos pedidos, progresso e resumo do que abriu e fechou. Fonte: [P-10](../01-requisitos/apis-necessarias-dos-modulos.md#p-10).
 

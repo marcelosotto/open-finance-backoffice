@@ -57,6 +57,12 @@ public static class CatalogoDeTelas
         T("T23", "Investigar chamada", "pcm", ver: ["obterDetalheDaChamada"]),
         T("T24", "Contrapartes", "pcm", ver: ["listarContrapartes"]),
         T("T25", "Regras e metas do PCM", "pcm", ver: [ObterItem], alterar: [AlterarItem]),
+        T("T27", "Desempenho das transmissoras", "pcm",
+            ver:
+            [
+                "listarDesempenhoDasTransmissoras", "listarDesempenhoDosEndpoints", "listarDesempenhoDosDias",
+                "listarDesempenhoDasHoras", "listarErrosDoDesempenho", "listarEvidenciasDoDesempenho",
+            ]),
         T("T26", "Reprocessar", "pcm", fazer: ["listarReprocessamentosPcm", "pedirReprocessamentoPcm", "obterReprocessamentoPcm"]),
 
         // O zoom dos erros fica dentro da T30 (spec 013, decisão do usuário em 03/12/2026): os níveis 1 e 2 são

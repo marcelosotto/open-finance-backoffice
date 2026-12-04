@@ -100,6 +100,12 @@ public sealed class ModulosFalsos
     /// <summary>As regras de cenário (T42).</summary>
     public List<JsonObject> RegrasDeCenario { get; } = [];
 
+    /// <summary>As leituras do desempenho do Validador PCM por caminho, sem a consulta (spec 014); com o status, para o 422.</summary>
+    public Dictionary<string, (HttpStatusCode Status, JsonObject Corpo)> RespostasDoPcm { get; } = [];
+
+    /// <summary>Os caminhos com consulta que chegaram ao Validador PCM.</summary>
+    public List<string> PedidosAoPcm { get; } = [];
+
     /// <summary>As leituras do Validador MQD por caminho, sem a consulta (spec 009).</summary>
     public Dictionary<string, JsonObject> RespostasDoMqd { get; } = [];
 
@@ -147,6 +153,14 @@ public sealed class ModulosFalsos
             if (modulo == "coletor" && caminho == "/api/v1/fluxos/reativacoes")
             {
                 return modulos.ReativacaoFora ? Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }) : Reativar(corpo);
+            }
+
+            if (modulo == "pcm" && caminho.StartsWith("/api/v1/desempenho/", StringComparison.Ordinal))
+            {
+                modulos.PedidosAoPcm.Add(request.RequestUri.PathAndQuery);
+                return modulos.RespostasDoPcm.TryGetValue(caminho, out var doPcm)
+                    ? Resposta(doPcm.Status, (JsonObject)doPcm.Corpo.DeepClone())
+                    : Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 });
             }
 
             if (modulo == "mqd" && await Mqd(request, caminho) is { } doMqd)
