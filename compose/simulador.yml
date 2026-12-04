@@ -1,0 +1,83 @@
+# Projeto of-simulador: o Simulador, no papel dos outros bancos, com o MongoDB e o Redis dele (execucao-local.md).
+# Montado do repositório dele, ao lado deste (../open-finance-simulator), sem mudança nele.
+# Sobe com tools/ambiente.sh. Os recursos vêm de compose/perfis/{leve,carga}.env.
+name: of-simulador
+
+services:
+  simulador:
+    build: ../../open-finance-simulator
+    image: open-finance-simulator:local
+    # Volta sozinho se cair, por exemplo por falta de memória com uma massa grande: sem ele, o Coletor
+    # não relê a lista de consentimentos e nada novo é coletado.
+    restart: unless-stopped
+    # Sem limite, o .NET enxerga a memória toda da máquina virtual do Docker e chegou a 8 GB com uma massa
+    # pequena, travando a máquina. Com 2 GB ele fica estável perto de 1,6 GB.
+    mem_limit: ${SIMULADOR_MEMORIA:-2g}
+    cpus: ${SIMULADOR_CPUS:-0}
+    ports:
+      # APIs Open Finance dos bancos simulados. A 18080 porque a 8080 da máquina costuma estar ocupada.
+      - "${SIMULADOR_PORTA:-18080}:8080"
+      - "127.0.0.1:8081:8081" # Administração, que o BFF chama
+    environment:
+      Simulador__Mongo__Conexao: mongodb://mongo-simulador:27017
+      Simulador__Redis__Conexao: redis-simulador:6379
+      Simulador__MarcaDoAmbiente: hml
+      # Nome fictício da receptora padrão (PR11).
+      Simulador__ReceptoraPadrao__Nome: Instituição A
+      # Os consentimentos apontam os bancos pelo nome na rede comum, para o Coletor coletar daqui.
+      Simulador__Proxy__EnderecoDosBancos: http://simulador:8080
+      # O Banco Estável faz o papel da própria instituição como transmissora: as respostas dele vão ao Validador MQD
+      # como SERVER de tráfego, e a prévia do IQD (T10) passa a ter dado (RN131 do Simulador, spec 012 do back-office).
+      # Sem o of-mqd no ar (ou no modo dublês), os lotes falham, são descartados e só ficam no log.
+      Simulador__Captura__Instituicao: ${INSTITUICAO_PROPRIA:-banco-estavel}
+      Simulador__Captura__Url: http://mqd-ingestor:8080
+      Simulador__Captura__Credencial: token-de-servico-local
+      Simulador__Captura__Ambiente: local
+      # O Coletor chama pelo proxy, com a receptora fictícia do proxy: o clientOrgId vai como o do Coletor.
+      Simulador__Captura__ReceptoraPadrao: aaaaaaaa-1111-4111-8111-111111111111
+    depends_on:
+      mongo-simulador:
+        condition: service_healthy
+      redis-simulador:
+        condition: service_healthy
+    # A imagem não tem curl: o bash pede /saude/vivo direto pela porta.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /saude/vivo HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  mongo-simulador:
+    image: mongo:8.0
+    restart: unless-stopped
+    environment:
+      # O MongoDB 8.0 recusa iniciar em kernel novo com cache por CPU (SERVER-121912).
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
+    volumes:
+      - dados-mongo-simulador:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis-simulador:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+networks:
+  default:
+    name: open-finance-local
+    external: true
+
+volumes:
+  # O volume de antes da separação, com o nome antigo, para não perder a massa. O tools/ambiente.sh cria se faltar.
+  dados-mongo-simulador:
+    name: open-finance-backoffice_dados-mongo-simulador
+    external: true

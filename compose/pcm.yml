@@ -1,0 +1,56 @@
+# Projeto of-pcm: o Validador PCM, ainda em dublês (execucao-local.md).
+# Perfil "coletor": o "pcm-local", que atende por "pcm" (as chamadas fixas do pcm.json são dos bancos fictícios do perfil
+# "dubles" e apareceriam na busca de qualquer cliente real do Coletor), e o ingestor falso do PCM, do repositório do
+# Coletor, que recebe os eventos que o Coletor envia.
+# Perfil "dubles": o dublê do PCM com as chamadas fixas.
+# Sobe com tools/ambiente.sh. Os recursos vêm de compose/perfis/{leve,carga}.env.
+name: of-pcm
+
+services:
+  pcm:
+    profiles: ["dubles"]
+    build:
+      context: ..
+      dockerfile: tools/Backoffice.Dubles/Dockerfile
+    image: dubles-dos-modulos:local
+    restart: unless-stopped
+    environment:
+      Dubles__Contrato: /contratos/validador-pcm.yaml
+      Dubles__Respostas: /respostas/pcm.json
+
+  pcm-local:
+    profiles: ["coletor"]
+    build:
+      context: ..
+      dockerfile: tools/Backoffice.Dubles/Dockerfile
+    image: dubles-dos-modulos:local
+    restart: unless-stopped
+    networks:
+      default:
+        aliases: [pcm]
+    environment:
+      Dubles__Contrato: /contratos/validador-pcm.yaml
+      Dubles__Respostas: /respostas/pcm-local.json
+
+  coletor-ingestor-pcm:
+    profiles: ["coletor"]
+    build:
+      context: ../../open-finance-coletor
+      dockerfile: tools/OpenFinance.Coletor.IngestorFalso/Dockerfile
+    image: open-finance-coletor-ingestor-falso:local
+    restart: unless-stopped
+    # --guardar-ate: o falso guarda cada evento recebido para inspeção; sem teto, guardava todos e chegou a 7 GB com
+    # 30 mil clientes. A contagem por minuto não depende dessa lista e continua sem teto.
+    command: ["--destino", "pcm", "--porta", "8080", "--guardar-ate", "1000"]
+    mem_limit: ${PCM_INGESTOR_MEMORIA:-512m}
+    cpus: ${PCM_INGESTOR_CPUS:-0}
+    healthcheck:
+      test: ["CMD", "dotnet", "OpenFinance.Coletor.IngestorFalso.dll", "--verificar", "http://localhost:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+networks:
+  default:
+    name: open-finance-local
+    external: true

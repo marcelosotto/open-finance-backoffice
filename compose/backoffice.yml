@@ -1,0 +1,69 @@
+# Projeto of-backoffice: o BFF, o MongoDB dele e o portal (RNF08, execucao-local.md, spec 001).
+# Os módulos ficam nos outros projetos, na mesma rede comum, e o BFF fala com eles só por HTTP.
+# Sobe com tools/ambiente.sh. Os recursos vêm de compose/perfis/{leve,carga}.env.
+name: of-backoffice
+
+services:
+  bff:
+    build: ..
+    image: backoffice-bff:local
+    restart: unless-stopped
+    mem_limit: ${BFF_MEMORIA:-1g}
+    cpus: ${BFF_CPUS:-0}
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      Bff__Ambiente: local
+      Bff__ModoLocal: "true"
+      Bff__Mongo__Conexao: mongodb://mongo-bff:27017
+      Bff__Modulos__Mqd__Url: http://mqd:8080
+      Bff__Modulos__Pcm__Url: http://pcm:8080
+      Bff__Modulos__Coletor__Url: http://coletor:8080
+      Bff__Modulos__Simulador__Url: http://simulador:8081
+      Bff__CorpoBruto__Habilitado: "false" # até o jurídico aprovar (Q03)
+      # Token de teste fixo dos módulos e a chave FALSA do HMAC do local, a mesma do Coletor (ADR-005).
+      # Nunca usar fora do local.
+      Bff__Modulos__TokenDeServico: token-de-servico-local
+      Bff__Pseudonimo__Versoes__0__Versao: local-1
+      Bff__Pseudonimo__Versoes__0__Estado: ativa
+      Bff__Pseudonimo__Versoes__0__Chave: Y29sZXRvci1jaGF2ZS1mYWxzYS1kby1hbWJpZW50ZS1sb2NhbA==
+    depends_on:
+      mongo-bff:
+        condition: service_healthy
+
+  # As telas em React (ADR-010), montadas do repositório do portal, ao lado deste (../open-finance-portal).
+  # O portal só fala com o BFF: o nginx dele repassa /v1 para bff:8090.
+  portal:
+    build: ../../open-finance-portal
+    image: open-finance-portal:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      - bff
+
+  mongo-bff:
+    image: mongo:8.0
+    restart: unless-stopped
+    mem_limit: ${MONGO_BFF_MEMORIA:-1g}
+    environment:
+      # O MongoDB 8.0 recusa iniciar em kernel novo com cache por CPU (SERVER-121912).
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
+    volumes:
+      - dados-mongo-bff:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+networks:
+  default:
+    name: open-finance-local
+    external: true
+
+volumes:
+  # O volume de antes da separação, com o nome antigo, para não perder os dados. O tools/ambiente.sh cria se faltar.
+  dados-mongo-bff:
+    name: open-finance-backoffice_dados-mongo-bff
+    external: true

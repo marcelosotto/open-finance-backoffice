@@ -1,0 +1,225 @@
+# Projeto of-mqd: o Validador MQD e a infraestrutura dele (Redpanda, ClickHouse, MongoDB e Redis próprios), sem dividir
+# nada com o Coletor (execucao-local.md).
+# Perfil "coletor": o Validador MQD de verdade, montado do repositório dele ao lado deste (../open-finance-mqd). A mesma
+# imagem sobe os três papéis: ingestor, worker com o avaliador, e API.
+# Perfil "dubles": só o dublê do MQD, montado do contrato publicado.
+# Token e chaves são os fictícios do local. Sobe com tools/ambiente.sh. Os recursos vêm de compose/perfis/{leve,carga}.env.
+name: of-mqd
+
+x-mqd-ambiente: &mqd-ambiente
+  Mqd__Papeis: ingestor
+  Mqd__TokenDeServico: token-de-servico-local
+  Mqd__GravarPseudonimos: "true" # chave de implantação: ligada só no local, até o jurídico (PA04)
+  Mqd__Kafka__Servidores: mqd-redpanda:9092
+  # Partições dos tópicos mqd.*: um worker por partição, no máximo. Só vale na criação do tópico (base vazia).
+  Mqd__Kafka__Particoes: ${MQD_PARTICOES:-3}
+  # Retenção do corpo bruto nos tópicos, em dias (RN44: 7, pendente do jurídico). Também só vale na criação.
+  Mqd__Kafka__RetencaoEmDias: ${MQD_RETENCAO_DIAS:-7}
+  Mqd__ClickHouse__Url: http://mqd-clickhouse:8123/
+  Mqd__ClickHouse__Usuario: mqd
+  Mqd__ClickHouse__Senha: mqd-local
+  Mqd__ClickHouse__Banco: mqd
+  # Idempotência e cota de amostras (spec 005 do MQD).
+  Mqd__Redis__Conexao: mqd-redis:6379
+  Mqd__Redis__Prefixo: "mqd:"
+  # Validade das chaves de idempotência (mqd:evento:*). Ignorada até o Validador MQD aceitar a chave.
+  Mqd__Redis__TtlDaIdempotencia: ${MQD_IDEMPOTENCIA_TTL:-8.00:00:00}
+  # Estado dos erros e alertas (spec 006 do MQD). O tráfego local é do ambiente "local", e o ritmo longo dos alertas fica
+  # em 10 minutos para ver o resultado sem esperar uma hora.
+  Mqd__Mongo__Conexao: mongodb://mqd-mongo:27017
+  Mqd__Mongo__Banco: mqd
+  Mqd__Indicadores__AmbienteDaPrevia: local
+  # O organisationId do banco que faz o papel da própria instituição (o Banco Estável do Simulador): a coleta dele
+  # sai das outras instituições, do A4 e da lista de erros (RN58 do MQD). Se a base do Simulador for recriada, o
+  # organisationId muda: leia em GET http://127.0.0.1:8081/admin/instituicoes/banco-estavel.
+  Mqd__Indicadores__InstituicaoPropria: ${INSTITUICAO_PROPRIA_ORG:-1f2f6585-091f-499e-924a-ac4b8e3b95d6}
+  Mqd__Alertas__RitmoLongo: "00:10:00"
+
+services:
+  mqd:
+    # Dublê do MQD, montado do contrato publicado (contracts/dubles.md da spec 001).
+    profiles: ["dubles"]
+    build:
+      context: ..
+      dockerfile: tools/Backoffice.Dubles/Dockerfile
+    image: dubles-dos-modulos:local
+    restart: unless-stopped
+    environment:
+      Dubles__Contrato: /contratos/validador-mqd.yaml
+      Dubles__Respostas: /respostas/mqd.json
+
+  mqd-ingestor:
+    profiles: ["coletor"]
+    build: ../../open-finance-mqd
+    image: open-finance-mqd:local
+    restart: unless-stopped
+    environment: *mqd-ambiente
+    mem_limit: ${MQD_INGESTOR_MEMORIA:-512m}
+    cpus: ${MQD_INGESTOR_CPUS:-0}
+    depends_on:
+      mqd-redpanda:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "dotnet", "Mqd.Host.dll", "--verificar", "http://localhost:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mqd-worker:
+    # Valida em série, uma partição por worker: para escalar, MQD_WORKER_REPLICAS até MQD_PARTICOES.
+    profiles: ["coletor"]
+    image: open-finance-mqd:local
+    restart: unless-stopped
+    deploy:
+      replicas: ${MQD_WORKER_REPLICAS:-1}
+    environment:
+      <<: *mqd-ambiente
+      Mqd__Papeis: worker
+    mem_limit: ${MQD_WORKER_MEMORIA:-768m}
+    cpus: ${MQD_WORKER_CPUS:-0}
+    depends_on:
+      mqd-mongo:
+        condition: service_healthy
+      mqd-ingestor:
+        condition: service_healthy
+      mqd-clickhouse:
+        condition: service_healthy
+      mqd-redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "dotnet", "Mqd.Host.dll", "--verificar", "http://localhost:8080/saude/vivo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mqd-avaliador:
+    # Os alertas e os indicadores: uma instância só, para não avaliar duas vezes.
+    profiles: ["coletor"]
+    image: open-finance-mqd:local
+    restart: unless-stopped
+    environment:
+      <<: *mqd-ambiente
+      Mqd__Papeis: avaliador
+    mem_limit: ${MQD_AVALIADOR_MEMORIA:-512m}
+    depends_on:
+      mqd-mongo:
+        condition: service_healthy
+      mqd-clickhouse:
+        condition: service_healthy
+      mqd-redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "dotnet", "Mqd.Host.dll", "--verificar", "http://localhost:8080/saude/vivo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mqd-api:
+    profiles: ["coletor"]
+    image: open-finance-mqd:local
+    restart: unless-stopped
+    networks:
+      default:
+        aliases: [mqd] # o BFF chama http://mqd:8080, sem mudar a configuração dele
+    ports:
+      - "127.0.0.1:8095:8080" # API do Validador MQD, para conferir à mão (Bearer token-de-servico-local)
+    environment:
+      <<: *mqd-ambiente
+      Mqd__Papeis: api
+    mem_limit: ${MQD_API_MEMORIA:-512m}
+    depends_on:
+      mqd-worker:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "dotnet", "Mqd.Host.dll", "--verificar", "http://localhost:8080/saude/vivo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mqd-redpanda:
+    profiles: ["coletor"]
+    image: redpandadata/redpanda:v25.2.9
+    restart: unless-stopped
+    # Com volume: a investigação do MQD relê o corpo bruto no log pela posição gravada no ClickHouse.
+    # --memory é o que o Redpanda usa; o contêiner precisa de folga acima.
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=${MQD_REDPANDA_SMP:-1}
+      - --memory=${MQD_REDPANDA_MEMORIA_INTERNA:-512M}
+      - --reserve-memory=0M
+      - --kafka-addr=internal://0.0.0.0:9092
+      - --advertise-kafka-addr=internal://mqd-redpanda:9092
+    mem_limit: ${MQD_REDPANDA_MEMORIA:-1g}
+    volumes:
+      - dados-redpanda-mqd:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  mqd-clickhouse:
+    profiles: ["coletor"]
+    image: clickhouse/clickhouse-server:25.8
+    restart: unless-stopped
+    # O ClickHouse ajusta o próprio teto ao limite do contêiner; sem ele, toma a memória da máquina virtual inteira.
+    mem_limit: ${MQD_CLICKHOUSE_MEMORIA:-1g}
+    cpus: ${MQD_CLICKHOUSE_CPUS:-0}
+    ports:
+      - "127.0.0.1:18124:8123" # para abrir o banco mqd num cliente da máquina: usuário mqd, senha mqd-local
+    environment:
+      CLICKHOUSE_USER: mqd
+      CLICKHOUSE_PASSWORD: mqd-local
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+      # Lidos por compose/clickhouse/caches.xml, em bytes.
+      CH_MARK_CACHE: ${MQD_CLICKHOUSE_MARK_CACHE:-134217728}
+      CH_UNCOMPRESSED_CACHE: ${MQD_CLICKHOUSE_UNCOMPRESSED_CACHE:-67108864}
+    volumes:
+      - dados-clickhouse-mqd:/var/lib/clickhouse
+      - ./clickhouse/caches.xml:/etc/clickhouse-server/config.d/caches.xml:ro
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--user", "mqd", "--password", "mqd-local", "--query", "SELECT 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  mqd-mongo:
+    profiles: ["coletor"]
+    image: mongo:8.0
+    restart: unless-stopped
+    command: ["--wiredTigerCacheSizeGB", "${MQD_MONGO_CACHE_GB:-0.5}"]
+    mem_limit: ${MQD_MONGO_MEMORIA:-1g}
+    environment:
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
+    volumes:
+      - dados-mongo-mqd:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mqd-redis:
+    profiles: ["coletor"]
+    image: redis:7.4
+    restart: unless-stopped
+    # maxmemory 0 é sem teto. Com teto, noeviction: perder chave de idempotência gravaria evento repetido.
+    command: ["redis-server", "--maxmemory", "${MQD_REDIS_MAXMEMORY:-0}", "--maxmemory-policy", "noeviction"]
+    mem_limit: ${MQD_REDIS_MEMORIA:-512m}
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+networks:
+  default:
+    name: open-finance-local
+    external: true
+
+volumes:
+  dados-redpanda-mqd:
+  dados-clickhouse-mqd:
+  dados-mongo-mqd:

@@ -1,0 +1,228 @@
+# Projeto of-coleta: o Coletor e a infraestrutura dele, sem dividir nada com os outros módulos (execucao-local.md).
+# Perfil "coletor": o Coletor de verdade, montado do repositório dele ao lado deste (../open-finance-coletor), coletando
+# do Simulador do of-simulador. Na rede comum ele atende por "coletor", então o BFF não muda nada.
+# Perfil "dubles": só o dublê do Coletor, montado do contrato publicado.
+# Identificadores, token e chave são os fictícios do ambiente local do Coletor. Nunca usar fora do local.
+# Sobe com tools/ambiente.sh. Os recursos vêm de compose/perfis/{leve,carga}.env.
+name: of-coleta
+
+x-coletor-ambiente: &coletor-ambiente
+  Coletor__Mongo__Conexao: mongodb://coletor-mongodb:27017/?replicaSet=rs0
+  Coletor__Redis__Conexao: coletor-redis:6379
+  # O Validador MQD de verdade (projeto of-mqd), com o token fixo do ambiente local.
+  Coletor__Envio__Destinos__ValidadorMqd__Url: http://mqd-ingestor:8080
+  Coletor__Envio__Destinos__ValidadorMqd__Credencial: token-de-servico-local
+  Coletor__Envio__Destinos__ValidadorPcm__Url: http://coletor-ingestor-pcm:8080
+  # O gateway repassa ao proxy do fornecedor; no local, o Simulador faz esse papel (RN125 do Simulador).
+  Coletor__Gateway__Proxy__Url: http://simulador:8080/proxy
+  Coletor__Kafka__Servidores: coletor-redpanda:9092
+  # A lista de consentimentos e a coleta ativa vêm do Simulador.
+  Coletor__Consentimentos__Lista__Url: http://simulador:8081/admin/proxy/consentimentos
+  # No ambiente local, o que mudou na lista é conferido a cada 2 minutos (o padrão é 1 hora), para a coleta de um consentimento novo aparecer logo.
+  Coletor__Consentimentos__Conferencia__Intervalo: "00:02:00"
+  # Coletas ao mesmo tempo por banco (o padrão do Coletor é 4): com a latência simulada, 4 deixavam uma massa grande
+  # na fila por horas. O teto por TPM do banco continua valendo.
+  Coletor__Agendamento__Concorrencia: ${COLETOR_CONCORRENCIA:-16}
+  Coletor__Coleta__Proxy__Url: http://simulador:8080/proxy
+  # Quanto a coleta espera entre as conferências do aceite dos ingestores, e quanto o envio espera para fechar um lote.
+  # A vaga da coleta fica presa nessa espera, então valores menores aumentam a vazão (perfil carga).
+  Coletor__Coleta__Aceite__Intervalo: ${COLETOR_ACEITE_INTERVALO:-00:00:02}
+  Coletor__Envio__Lote__MaxEspera: ${COLETOR_LOTE_MAX_ESPERA:-00:00:01}
+  Coletor__Coleta__Proxy__Token: token-do-proxy-local
+  Coletor__Coleta__ClientOrgId: aaaaaaaa-1111-4111-8111-111111111111
+  Coletor__Coleta__ClientSSId: cccccccc-3333-4333-8333-333333333333
+  Coletor__BaseDeTransacoes__Ligada: "true"
+  Coletor__BaseDeTransacoes__Url: http://coletor-clickhouse:8123/
+  Coletor__BaseDeTransacoes__Usuario: coletor
+  Coletor__BaseDeTransacoes__Senha: coletor-local
+  Coletor__Gateway__ClientOrgId: aaaaaaaa-1111-4111-8111-111111111111
+  Coletor__Gateway__ClientSSId: cccccccc-3333-4333-8333-333333333333
+  Coletor__Pseudonimo__Versoes__0__Versao: local-1
+  Coletor__Pseudonimo__Versoes__0__Estado: ativa
+  Coletor__Pseudonimo__Versoes__0__Chave: Y29sZXRvci1jaGF2ZS1mYWxzYS1kby1hbWJpZW50ZS1sb2NhbA==
+  Coletor__Operacao__Token: token-de-servico-local
+  Coletor__Operacao__CanaisDeAlerta__0: plataforma-de-alertas:plantao
+  Coletor__Operacao__CanaisDeAlerta__1: plataforma-de-alertas:time-de-open-finance
+
+x-coletor-dependencias: &coletor-dependencias
+  coletor-topico:
+    condition: service_completed_successfully
+  coletor-clickhouse:
+    condition: service_healthy
+  coletor-mongodb:
+    condition: service_healthy
+  coletor-redis:
+    condition: service_healthy
+
+services:
+  coletor:
+    # Dublê do Coletor, montado do contrato publicado (contracts/dubles.md da spec 001).
+    profiles: ["dubles"]
+    build:
+      context: ..
+      dockerfile: tools/Backoffice.Dubles/Dockerfile
+    image: dubles-dos-modulos:local
+    restart: unless-stopped
+    environment:
+      Dubles__Contrato: /contratos/coletor-operacao.yaml
+      Dubles__Respostas: /respostas/coletor.json
+
+  coletor-real:
+    # Todos os papéis (coleta, operação e gateway). Atende por "coletor" e expõe a API de operação.
+    profiles: ["coletor"]
+    build: ../../open-finance-coletor
+    image: open-finance-coletor:local
+    restart: unless-stopped
+    mem_limit: ${COLETOR_MEMORIA:-2g}
+    cpus: ${COLETOR_CPUS:-0}
+    ports:
+      - "127.0.0.1:8180:8080" # API de operação, para conferir à mão (Bearer token-de-servico-local)
+    networks:
+      default:
+        aliases: [coletor]
+    environment: *coletor-ambiente
+    depends_on: *coletor-dependencias
+    # A imagem não tem curl: o bash pede /saude/vivo direto pela porta.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /saude/vivo HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  coletor-coleta:
+    # Instâncias extras só com o papel coleta, para escalar a coleta (COLETOR_REPLICAS_COLETA; 0 no perfil leve).
+    # A fila de fluxos tem claim e lease, então várias instâncias dividem o trabalho sem coletar duas vezes.
+    profiles: ["coletor"]
+    image: open-finance-coletor:local
+    restart: unless-stopped
+    deploy:
+      replicas: ${COLETOR_REPLICAS_COLETA:-0}
+    mem_limit: ${COLETOR_MEMORIA:-2g}
+    cpus: ${COLETOR_CPUS:-0}
+    environment:
+      <<: *coletor-ambiente
+      Coletor__Papeis__0: coleta
+    depends_on:
+      <<: *coletor-dependencias
+      coletor-real:
+        condition: service_started
+    # A imagem não tem curl: o bash pede /saude/vivo direto pela porta.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /saude/vivo HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  coletor-mongodb:
+    profiles: ["coletor"]
+    image: mongo:8.0
+    restart: unless-stopped
+    # O cache do WiredTiger e o teto do contêiner andam juntos: sem eles, o Mongo cresce até metade da memória da máquina
+    # virtual do Docker e, com uma massa grande, junto com os outros, a esgota e trava tudo.
+    command: ["--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "${COLETOR_MONGO_CACHE_GB:-1}"]
+    mem_limit: ${COLETOR_MONGO_MEMORIA:-2g}
+    cpus: ${COLETOR_MONGO_CPUS:-0}
+    environment:
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
+    volumes:
+      - dados-mongo-coletor:/data/db
+    healthcheck:
+      # Inicia o replica set de um nó na primeira vez e confere que ele está de pé.
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'coletor-mongodb:27017'}]}).ok }"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+
+  coletor-redis:
+    profiles: ["coletor"]
+    image: redis:7.4
+    restart: unless-stopped
+    # maxmemory 0 é sem teto. Com teto, noeviction: o Redis recusa escrita em vez de apagar contadores do TPM e da cota.
+    command: ["redis-server", "--maxmemory", "${COLETOR_REDIS_MAXMEMORY:-0}", "--maxmemory-policy", "noeviction"]
+    mem_limit: ${COLETOR_REDIS_MEMORIA:-512m}
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  coletor-clickhouse:
+    profiles: ["coletor"]
+    image: clickhouse/clickhouse-server:25.8
+    restart: unless-stopped
+    # O ClickHouse ajusta o próprio teto ao limite do contêiner; sem ele, toma a memória da máquina virtual inteira.
+    mem_limit: ${COLETOR_CLICKHOUSE_MEMORIA:-2g}
+    cpus: ${COLETOR_CLICKHOUSE_CPUS:-0}
+    ports:
+      # Para abrir a base de transações num cliente da máquina (DBeaver, DataGrip): usuário coletor, senha coletor-local.
+      # Portas 18123 e 19000 porque a 8123 e a 9000 costumam estar ocupadas na máquina.
+      - "127.0.0.1:18123:8123" # HTTP
+      - "127.0.0.1:19000:9000" # protocolo nativo
+    environment:
+      CLICKHOUSE_DB: coletor
+      CLICKHOUSE_USER: coletor
+      CLICKHOUSE_PASSWORD: coletor-local
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+      # Lidos por compose/clickhouse/caches.xml, em bytes.
+      CH_MARK_CACHE: ${COLETOR_CLICKHOUSE_MARK_CACHE:-268435456}
+      CH_UNCOMPRESSED_CACHE: ${COLETOR_CLICKHOUSE_UNCOMPRESSED_CACHE:-134217728}
+    volumes:
+      - dados-clickhouse-coletor:/var/lib/clickhouse
+      - ./clickhouse/caches.xml:/etc/clickhouse-server/config.d/caches.xml:ro
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--user", "coletor", "--password", "coletor-local", "--query", "SELECT 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  coletor-redpanda:
+    profiles: ["coletor"]
+    image: redpandadata/redpanda:v25.2.9
+    restart: unless-stopped
+    # Leva só o tópico dos eventos de consentimento. --memory é o que o Redpanda usa; o contêiner precisa de folga acima.
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=${COLETOR_REDPANDA_SMP:-1}
+      - --memory=${COLETOR_REDPANDA_MEMORIA_INTERNA:-512M}
+      - --reserve-memory=0M
+      - --kafka-addr=internal://0.0.0.0:9092
+      - --advertise-kafka-addr=internal://coletor-redpanda:9092
+    mem_limit: ${COLETOR_REDPANDA_MEMORIA:-1g}
+    volumes:
+      - dados-redpanda-coletor:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  coletor-topico:
+    # Cria o tópico dos eventos de consentimento do Coletor e termina; se já existe, só confere.
+    profiles: ["coletor"]
+    image: redpandadata/redpanda:v25.2.9
+    entrypoint: ["/bin/sh", "-c", "rpk topic create consentimentos -p 3 --brokers coletor-redpanda:9092 || rpk topic describe consentimentos --brokers coletor-redpanda:9092"]
+    depends_on:
+      coletor-redpanda:
+        condition: service_healthy
+    restart: "no"
+
+networks:
+  default:
+    name: open-finance-local
+    external: true
+
+volumes:
+  # Os volumes de antes da separação, com o nome antigo, para não perder os dados. O tools/ambiente.sh cria se faltarem.
+  dados-mongo-coletor:
+    name: open-finance-backoffice_dados-mongo-coletor
+    external: true
+  dados-clickhouse-coletor:
+    name: open-finance-backoffice_dados-clickhouse-coletor
+    external: true
+  # Novo na separação, do projeto of-coleta: os eventos de consentimento e as posições sobrevivem a um reinício.
+  dados-redpanda-coletor:

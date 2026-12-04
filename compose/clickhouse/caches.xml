@@ -1,0 +1,5 @@
+<!-- Caches do ClickHouse vindos do ambiente, em bytes (compose/perfis/{leve,carga}.env). -->
+<clickhouse>
+    <mark_cache_size from_env="CH_MARK_CACHE"/>
+    <uncompressed_cache_size from_env="CH_UNCOMPRESSED_CACHE"/>
+</clickhouse>
