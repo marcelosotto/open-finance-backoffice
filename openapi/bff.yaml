@@ -952,7 +952,7 @@ paths:
       operationId: listarOcorrencias
       summary: Ocorrências do Validador PCM (P-06)
       x-perfis: [engenharia]
-      x-rota-no-modulo: ['pcm GET /api/v1/ocorrencias']
+      x-rota-no-modulo: ['pcm GET /api/v1/ocorrencias', 'coletor GET /api/v1/transmissoras']
       parameters:
         - name: severidade
           in: query
@@ -963,6 +963,11 @@ paths:
         - name: role
           in: query
           schema: { $ref: '#/components/schemas/Role' }
+        - { name: nivel, in: query, schema: { type: string, enum: [informativo, amarelo, vermelho] } }
+        - { name: validacao, in: query, schema: { type: string, examples: [VAL-65] } }
+        - { name: organizacao, in: query, schema: { type: string, format: uuid } }
+        - { name: endpoint, in: query, schema: { type: string } }
+        - { name: dia, in: query, schema: { type: string, format: date } }
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limite'
         - $ref: '#/components/parameters/CorrelationId'
@@ -984,7 +989,7 @@ paths:
       operationId: obterOcorrencia
       summary: Ocorrência com evidência e histórico (P-06)
       x-perfis: [engenharia]
-      x-rota-no-modulo: ['pcm GET /api/v1/ocorrencias/{ocorrenciaId}']
+      x-rota-no-modulo: ['pcm GET /api/v1/ocorrencias/{ocorrenciaId}', 'coletor GET /api/v1/transmissoras']
       parameters:
         - $ref: '#/components/parameters/OcorrenciaId'
         - $ref: '#/components/parameters/CorrelationId'
@@ -3146,6 +3151,17 @@ components:
         dia: { type: string, format: date, x-classe: tecnico }
         contagem: { type: integer, x-classe: tecnico }
         evidencias: { type: array, maxItems: 5, items: { type: string, format: uuid }, x-classe: tecnico }
+        nivel: { type: string, enum: [informativo, amarelo, vermelho], x-classe: tecnico }
+        role: { type: string, x-classe: tecnico }
+        organizacaoNome: { type: [string, 'null'], description: Do cadastro de transmissoras do Coletor, x-classe: tecnico }
+        apiVersion: { type: string, x-classe: tecnico }
+        descricao: { type: string, x-classe: tecnico }
+        primeiroDia: { type: string, format: date, x-classe: tecnico }
+        dias: { type: array, description: 'Os dias com a falha e a contagem de cada um.', x-classe: tecnico }
+        alertas: { type: array, description: 'Os alertas enviados (quando, nível e destinos), um por abertura.', x-classe: tecnico }
+        abertaEm: { type: string, format: date-time, x-classe: tecnico }
+        atualizadaEm: { type: string, format: date-time, x-classe: tecnico }
+        historico: { type: array, description: 'Só no detalhe: as mudanças com autor, motivo, antes e depois (RN72).', x-classe: tecnico }
 
     Contraparte:
       type: object

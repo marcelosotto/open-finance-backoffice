@@ -106,6 +106,12 @@ public sealed class ModulosFalsos
     /// <summary>Os caminhos com consulta que chegaram ao Validador PCM.</summary>
     public List<string> PedidosAoPcm { get; } = [];
 
+    /// <summary>Os cabeçalhos e o corpo da última escrita no Validador PCM.</summary>
+    public (Dictionary<string, string> Cabecalhos, string? Corpo)? UltimaEscritaNoPcm { get; set; }
+
+    /// <summary>O ETag que o Validador PCM devolve nas respostas, quando dado.</summary>
+    public string? VersaoDoPcm { get; set; }
+
     /// <summary>As leituras do Validador MQD por caminho, sem a consulta (spec 009).</summary>
     public Dictionary<string, JsonObject> RespostasDoMqd { get; } = [];
 
@@ -155,12 +161,23 @@ public sealed class ModulosFalsos
                 return modulos.ReativacaoFora ? Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }) : Reativar(corpo);
             }
 
-            if (modulo == "pcm" && caminho.StartsWith("/api/v1/desempenho/", StringComparison.Ordinal))
+            if (modulo == "pcm" && (caminho.StartsWith("/api/v1/desempenho/", StringComparison.Ordinal) || caminho.StartsWith("/api/v1/ocorrencias", StringComparison.Ordinal)))
             {
                 modulos.PedidosAoPcm.Add(request.RequestUri.PathAndQuery);
-                return modulos.RespostasDoPcm.TryGetValue(caminho, out var doPcm)
+                if (request.Method != HttpMethod.Get)
+                {
+                    modulos.UltimaEscritaNoPcm = (request.Headers.ToDictionary(h => h.Key, h => string.Join(",", h.Value), StringComparer.OrdinalIgnoreCase), corpo);
+                }
+
+                var doPcmResposta = modulos.RespostasDoPcm.TryGetValue(caminho, out var doPcm)
                     ? Resposta(doPcm.Status, (JsonObject)doPcm.Corpo.DeepClone())
                     : Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 });
+                if (modulos.VersaoDoPcm is { } versao)
+                {
+                    doPcmResposta.Headers.TryAddWithoutValidation("ETag", versao);
+                }
+
+                return doPcmResposta;
             }
 
             if (modulo == "mqd" && await Mqd(request, caminho) is { } doMqd)

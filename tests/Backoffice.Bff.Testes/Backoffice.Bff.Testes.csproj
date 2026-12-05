@@ -25,6 +25,7 @@
   <ItemGroup>
     <ReqnrollFeatureFiles Include="..\..\docs\01-requisitos\gherkin\perfis-e-matriz.feature" Link="Features\perfis-e-matriz.feature" />
     <ReqnrollFeatureFiles Include="..\..\docs\01-requisitos\gherkin\desempenho-das-transmissoras.feature" Link="Features\desempenho-das-transmissoras.feature" />
+    <ReqnrollFeatureFiles Include="..\..\docs\01-requisitos\gherkin\ocorrencias-do-pcm.feature" Link="Features\ocorrencias-do-pcm.feature" />
     <ReqnrollFeatureFiles Include="..\..\docs\01-requisitos\gherkin\atendimento.feature" Link="Features\atendimento.feature" />
     <ReqnrollFeatureFiles Include="..\..\docs\01-requisitos\gherkin\privacidade.feature" Link="Features\privacidade.feature" />
     <ReqnrollFeatureFiles Include="..\..\docs\01-requisitos\gherkin\situacao-e-coleta.feature" Link="Features\situacao-e-coleta.feature" />

@@ -123,7 +123,7 @@ public sealed class ErrosTestes
         await using var fabrica = FabricaDoBff.Local();
         var cliente = fabrica.CreateClient();
         cliente.DefaultRequestHeaders.Add("X-Perfil-Teste", "engenharia");
-        using var resposta = await cliente.GetAsync(new Uri("/v1/pcm/ocorrencias", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var resposta = await cliente.GetAsync(new Uri("/v1/pcm/contrapartes", UriKind.Relative), TestContext.Current.CancellationToken);
         var problema = await Problema(resposta, HttpStatusCode.NotImplemented);
         Assert.Equal("Esta tela ainda não está disponível.", problema["title"]!.GetValue<string>());
     }
