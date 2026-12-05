@@ -30,6 +30,11 @@ internal static class RotasDaConfiguracao
             return await RotasDaConfiguracaoDoColetor.Obter(contexto, chave!).ConfigureAwait(false);
         }
 
+        if (RotasDaConfiguracaoDoPcm.Atende(chave))
+        {
+            return await RotasDaConfiguracaoDoPcm.Obter(contexto).ConfigureAwait(false);
+        }
+
         if (CadastroDoSimulador.Membro(chave) is { Colecao: not CadastroDoSimulador.Bancos } membro)
         {
             return await RotasDosCadastrosDoSimulador.Obter(contexto, chave!, membro).ConfigureAwait(false);
@@ -75,6 +80,11 @@ internal static class RotasDaConfiguracao
         if (RotasDaConfiguracaoDoColetor.Atende(chave))
         {
             return await RotasDaConfiguracaoDoColetor.Alterar(contexto, chave!).ConfigureAwait(false);
+        }
+
+        if (RotasDaConfiguracaoDoPcm.Atende(chave))
+        {
+            return await RotasDaConfiguracaoDoPcm.Alterar(contexto).ConfigureAwait(false);
         }
 
         if (CadastroDoSimulador.Membro(chave) is { Colecao: not CadastroDoSimulador.Bancos } membro)

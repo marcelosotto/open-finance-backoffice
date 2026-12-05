@@ -752,18 +752,15 @@ paths:
       tags: [PCM]
       operationId: listarIndicadoresPcm
       summary: Indicadores do dia com meta interna e oficial (Validador PCM, P-04)
+      description: >-
+        Por transmissora, os indicadores do desempenho (disponibilidade do dia e de 90 dias, sucesso e limites) com a cor
+        da RN61 e o nome do cadastro de transmissoras do Coletor. Os indicadores do reporte esperam o lote do fornecedor de Open Finance (PA25).
       x-perfis: [engenharia]
-      x-rota-no-modulo: ['pcm GET /api/v1/indicadores']
+      x-rota-no-modulo: ['pcm GET /api/v1/indicadores', 'coletor GET /api/v1/transmissoras']
       parameters:
-        - name: dia
-          in: query
-          schema: { type: string, format: date }
-        - name: endpoint
-          in: query
-          schema: { type: string }
-        - name: httpMethod
-          in: query
-          schema: { type: string, enum: [GET, POST, PUT, DELETE, PATCH] }
+        - { name: dia, in: query, schema: { type: string, format: date }, description: 'Sem ele, o dia corrente (UTC).' }
+        - { name: organizacao, in: query, schema: { type: string, format: uuid } }
+        - { name: indicador, in: query, schema: { type: string, enum: [disponibilidade_diaria, disponibilidade_longa, sucesso, limites_por_dia] } }
         - $ref: '#/components/parameters/CorrelationId'
       responses:
         '200':
@@ -3104,10 +3101,12 @@ components:
       type: object
       properties:
         dia: { type: string, format: date, x-classe: agregado }
-        organizacao: { type: [string, 'null'], description: Nome do participante, x-classe: agregado }
+        role: { $ref: '#/components/schemas/Role', x-classe: agregado }
+        organizacao: { type: [string, 'null'], format: uuid, description: organisationId da transmissora, x-classe: agregado }
+        organizacaoNome: { type: [string, 'null'], description: Nome do cadastro de transmissoras do Coletor, x-classe: agregado }
         endpoint: { type: [string, 'null'], x-classe: agregado }
         httpMethod: { type: [string, 'null'], x-classe: agregado }
-        indicador: { type: string, examples: [sla_d1, sla_7d, pareamento, additional_info, sucesso], x-classe: agregado }
+        indicador: { type: string, examples: [disponibilidade_diaria, disponibilidade_longa, sucesso, limites_por_dia], x-classe: agregado }
         valor: { type: [number, 'null'], x-classe: agregado }
         metaInterna: { type: [number, 'null'], x-classe: agregado }
         metaOficial: { type: [number, 'null'], x-classe: agregado }
@@ -3115,6 +3114,7 @@ components:
         situacao: { type: string, enum: [provisorio, fechado], x-classe: agregado }
         estimativa: { type: boolean, x-classe: agregado }
         marcaDagua: { type: [string, 'null'], format: date-time, x-classe: agregado }
+        base: { type: string, const: medicao-da-instituicao, x-classe: agregado }
 
     PrazoDeHoje:
       type: object

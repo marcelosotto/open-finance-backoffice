@@ -100,7 +100,7 @@ public sealed class ModulosFalsos
     /// <summary>As regras de cenário (T42).</summary>
     public List<JsonObject> RegrasDeCenario { get; } = [];
 
-    /// <summary>As leituras do desempenho do Validador PCM por caminho, sem a consulta (spec 014); com o status, para o 422.</summary>
+    /// <summary>As respostas do Validador PCM por "MÉTODO /caminho" ou só pelo caminho, sem a consulta (spec 014); com o status, para o 422.</summary>
     public Dictionary<string, (HttpStatusCode Status, JsonObject Corpo)> RespostasDoPcm { get; } = [];
 
     /// <summary>Os caminhos com consulta que chegaram ao Validador PCM.</summary>
@@ -161,7 +161,8 @@ public sealed class ModulosFalsos
                 return modulos.ReativacaoFora ? Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 }) : Reativar(corpo);
             }
 
-            if (modulo == "pcm" && (caminho.StartsWith("/api/v1/desempenho/", StringComparison.Ordinal) || caminho.StartsWith("/api/v1/ocorrencias", StringComparison.Ordinal)))
+            if (modulo == "pcm" && (caminho.StartsWith("/api/v1/desempenho/", StringComparison.Ordinal) || caminho.StartsWith("/api/v1/ocorrencias", StringComparison.Ordinal)
+                || (request.Method == HttpMethod.Get && caminho.StartsWith("/api/v1/chamadas/", StringComparison.Ordinal)) || caminho is "/api/v1/indicadores" or "/api/v1/metas"))
             {
                 modulos.PedidosAoPcm.Add(request.RequestUri.PathAndQuery);
                 if (request.Method != HttpMethod.Get)
@@ -169,7 +170,7 @@ public sealed class ModulosFalsos
                     modulos.UltimaEscritaNoPcm = (request.Headers.ToDictionary(h => h.Key, h => string.Join(",", h.Value), StringComparer.OrdinalIgnoreCase), corpo);
                 }
 
-                var doPcmResposta = modulos.RespostasDoPcm.TryGetValue(caminho, out var doPcm)
+                var doPcmResposta = modulos.RespostasDoPcm.TryGetValue($"{request.Method.Method} {caminho}", out var doPcm) || modulos.RespostasDoPcm.TryGetValue(caminho, out doPcm)
                     ? Resposta(doPcm.Status, (JsonObject)doPcm.Corpo.DeepClone())
                     : Resposta(HttpStatusCode.ServiceUnavailable, new JsonObject { ["status"] = 503 });
                 if (modulos.VersaoDoPcm is { } versao)

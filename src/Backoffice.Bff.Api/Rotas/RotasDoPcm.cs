@@ -30,6 +30,8 @@ internal static class RotasDoPcm
         ["listarOcorrencias"] = ListarOcorrencias,
         ["obterOcorrencia"] = ObterOcorrencia,
         ["mudarEstadoDaOcorrencia"] = MudarEstado,
+        ["listarIndicadoresPcm"] = Indicadores,
+        ["obterDetalheDaChamada"] = DetalheDaChamada,
     };
 
     public const string ChaveDaTransicao = "pcm.ocorrencias.transicoes";
@@ -158,6 +160,118 @@ internal static class RotasDoPcm
             _ => Problemas.RecusadaPeloModulo(contexto, "O Validador PCM recusou a mudança.", detalhe),
         };
     }
+
+    /// <summary>T20: os indicadores do dia por transmissora (P-04), com o nome do banco; sem <c>dia</c>, o dia corrente (UTC).</summary>
+    private static async Task<object> Indicadores(HttpContext contexto)
+    {
+        var consulta = contexto.Request.Query;
+        var dia = consulta.ContainsKey("dia")
+            ? consulta["dia"].ToString()
+            : contexto.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var outros = Consulta(contexto, ["organizacao", "indicador"]);
+        var caminho = $"/api/v1/indicadores?dia={Uri.EscapeDataString(dia)}{(outros.Length == 0 ? "" : "&" + outros[1..])}";
+        var resposta = await LerModulo(contexto, caminho, nomes: true).ConfigureAwait(false);
+        if (resposta.Corpo is not { } corpo)
+        {
+            return resposta.Problema!;
+        }
+
+        foreach (var item in (corpo["itens"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            item["organizacaoNome"] = item["organizacao"] is JsonValue org && resposta.Nomes.TryGetValue(org.ToString(), out var nome) ? nome : null;
+        }
+
+        return new RespostaDoBff(corpo);
+    }
+
+    /// <summary>
+    /// T23: a investigação de uma chamada (RN42), com as medições e as ocorrências do PCM e a validação do MQD. O item do
+    /// lote, a resposta oficial, o pareamento e a contraparte esperam o lote do fornecedor (PA25): saem nulos. Se só um dos
+    /// dois módulos responde, a parte do outro sai vazia com um aviso; 404 quando nenhum conhece a chamada.
+    /// </summary>
+    private static async Task<object> DetalheDaChamada(HttpContext contexto)
+    {
+        var fapi = (contexto.Request.RouteValues["fapiInteractionId"]?.ToString() ?? "").ToLowerInvariant();
+        var quem = Quem(contexto);
+        var cliente = contexto.RequestServices.GetRequiredService<ClienteDosModulos>();
+        var caminho = Uri.EscapeDataString(fapi);
+        var pcm = cliente.Enviar(ModulosHttp.Pcm, HttpMethod.Get, $"/api/v1/chamadas/{caminho}", null, quem, contexto.RequestAborted);
+        var mqd = LerValidacao(cliente, caminho, quem, contexto.RequestAborted);
+        var cadastro = cliente.Enviar(ModulosHttp.Coletor, HttpMethod.Get, "/api/v1/transmissoras?limite=500", null, quem, contexto.RequestAborted);
+        await Task.WhenAll(pcm, mqd, cadastro).ConfigureAwait(false);
+        var (statusPcm, jsonPcm) = pcm.Result;
+        var (statusMqd, jsonMqd) = mqd.Result;
+        var pcmConhece = statusPcm == HttpStatusCode.OK && jsonPcm is JsonObject;
+        var mqdConhece = statusMqd == HttpStatusCode.OK && jsonMqd is JsonObject;
+        var pcmFalhou = !pcmConhece && statusPcm != HttpStatusCode.NotFound;
+        var mqdFalhou = !mqdConhece && statusMqd != HttpStatusCode.NotFound;
+        if (!pcmConhece && !mqdConhece)
+        {
+            return pcmFalhou || mqdFalhou ? Problemas.ModuloIndisponivel(contexto) : Problemas.NaoEncontrado(contexto);
+        }
+
+        var nomes = NomesDasTransmissoras(cadastro.Result.Item2);
+        var ocorrencias = new JsonArray();
+        foreach (var o in (jsonPcm?["ocorrencias"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            var copia = (JsonObject)o.DeepClone();
+            ParaOContrato(copia, nomes);
+            ocorrencias.Add(copia);
+        }
+
+        var avisos = new JsonArray();
+        if (pcmFalhou)
+        {
+            avisos.Add(new JsonObject { ["modulo"] = ModulosHttp.Pcm, ["texto"] = "O Validador PCM está indisponível: as medições e as ocorrências não aparecem agora." });
+        }
+
+        if (mqdFalhou)
+        {
+            avisos.Add(new JsonObject { ["modulo"] = ModulosHttp.Mqd, ["texto"] = "O Validador MQD está indisponível: a validação da resposta não aparece agora." });
+        }
+
+        return new RespostaDoBff(new JsonObject
+        {
+            ["fapiInteractionId"] = fapi,
+            ["medicoes"] = new JsonArray([.. (jsonPcm?["medicoes"] as JsonArray ?? []).OfType<JsonObject>().Select(m => (JsonNode)Medicao(m))]),
+            ["itemDoLote"] = null,
+            ["respostaOficial"] = null,
+            ["previsaoDePareamento"] = null,
+            ["contraparteEstimada"] = null,
+            ["ocorrencias"] = ocorrencias,
+            ["mqd"] = mqdConhece ? Validacao((JsonObject)jsonMqd!) : null,
+            ["avisos"] = avisos,
+        });
+    }
+
+    /// <summary>A validação no MQD; com a chamada nos dois papéis (409), a do papel de cliente, que é o da instituição.</summary>
+    private static async Task<(HttpStatusCode?, JsonNode?)> LerValidacao(ClienteDosModulos cliente, string fapi, QuemPede quem, CancellationToken cancelamento)
+    {
+        var resposta = await cliente.Enviar(ModulosHttp.Mqd, HttpMethod.Get, $"/api/v1/validacoes/{fapi}", null, quem, cancelamento).ConfigureAwait(false);
+        return resposta.Item1 == HttpStatusCode.Conflict
+            ? await cliente.Enviar(ModulosHttp.Mqd, HttpMethod.Get, $"/api/v1/validacoes/{fapi}?role=CLIENT", null, quem, cancelamento).ConfigureAwait(false)
+            : resposta;
+    }
+
+    /// <summary>A medição do PCM nos nomes da <c>ChamadaTecnica</c>: <c>errorCodes</c> e <c>consentId</c> saem do <c>additionalInfo</c>.</summary>
+    private static JsonObject Medicao(JsonObject m)
+    {
+        var copia = (JsonObject)m.DeepClone();
+        var info = m["additionalInfo"] as JsonObject;
+        copia["errorCodes"] = info?["errorCodes"] is JsonArray codigos ? codigos.DeepClone() : new JsonArray();
+        copia["consentId"] = info?["consentId"]?.DeepClone();
+        copia["mqd"] = null;
+        return copia;
+    }
+
+    private static JsonObject Validacao(JsonObject v) => new()
+    {
+        ["resultado"] = v["resultado"]?.DeepClone(),
+        ["motivo"] = v["motivo"]?.DeepClone(),
+        ["regua"] = v["regua"]?.DeepClone(),
+        ["erros"] = v["erros"]?.DeepClone() ?? new JsonArray(),
+        ["corpoDisponivelAte"] = v["corpoDisponivelAte"]?.DeepClone(),
+    };
 
     /// <summary>O <c>id</c> do PCM vira o <c>ocorrenciaId</c> do contrato do BFF, e a organização ganha o nome.</summary>
     private static void ParaOContrato(JsonObject ocorrencia, Dictionary<string, string> nomes)
